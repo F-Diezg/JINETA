@@ -1,0 +1,312 @@
+"""A stand-in for PX4 made of Jineta: the whole loop over the network without PX4.
+
+PX4 software-in-the-loop needs Linux (WSL2 on Windows). Before that, and to
+test `riendas` anywhere, `StandIn` plays PX4's part on the other end of the
+MAVLink link: it speaks as PX4 does on the link meant for a companion computer
+(heartbeats with PX4's modes, ODOMETRY at the rate asked, answers to commands)
+and flies Jineta's reference engine (the Iris on its landing gear, optionally
+with its motor lag and the ground effect) at 100 Hz:
+
+  - disarmed: the motors stop; it stands on the floor;
+  - armed in offboard mode: each SET_ATTITUDE_TARGET's normalised thrust
+    (turned into newtons by `riendas.thrust`, as PX4's allocation means it)
+    and body rates go to Jineta's rate loop (`RatePilot`), as in training;
+  - Hold (PX4's auto loiter): Jineta's velocity autopilot holds still;
+  - Land: the velocity autopilot comes down at 0.7 m/s and disarms once its
+    land detector says it has landed;
+  - offboard mode needs the setpoints: it is refused unless one arrived in
+    the last 0.5 s, and left for Land when none has for `offboard_loss` (1 s;
+    PX4's COM_OF_LOSS_T; what PX4 then does depends on its COM_OBL_RC_ACT).
+
+It is not PX4: its rate loop is Jineta's, its estimate is the true state
+(rounded to float32 by MAVLink), and it checks nothing before arming. What it
+checks is everything on our side of the link: the messages, the order of
+the start, the timing, and the latency from a sample to the command that
+answers it (each command carries its sample's time, `Link.setpoint`), which
+it keeps in `latencies`.
+
+Its time moves with `advance(dt)`: a test passes it as the flight's sleep and
+both run as fast as the computer can, step by step (`lockstep`, deterministic);
+`run()` follows the wall clock, for a flight from another program
+(`python -m riendas.standin`, then `python -m riendas` in another window).
+"""
+
+import argparse
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from jineta.campo.course import Course, load_course
+from jineta.core import quaternion
+from jineta.core.integrators import rk4_step
+from jineta.core.rigid_body import normalize_attitude
+from jineta.jinete.contact import GroundContact, resting_height
+from jineta.jinete.control import Autopilot, RatePilot
+from jineta.jinete.multirotor import Multirotor
+from jineta.jinete.profiles import MULTIROTOR_PROFILES, MultirotorProfile
+from jineta.jinete.proximity import GroundEffect
+from riendas.mavlink import (
+    MAIN_MODE_AUTO,
+    MAIN_MODE_OFFBOARD,
+    MAV,
+    SUB_MODE_AUTO_LAND,
+    SUB_MODE_AUTO_LOITER,
+    mavutil,
+    px4_custom_mode,
+    receive,
+    windows_safe,
+)
+from riendas.thrust import thrust_newtons
+
+LAND_SPEED = 0.7  # [m/s] down, while landing (chosen)
+STREAM_NEEDED = 0.5  # [s]: offboard mode is refused without a setpoint since
+
+
+@dataclass
+class StandIn:
+    """PX4's part, played by Jineta (see the module). `address` is where it
+    sends (pymavlink's form; PX4 SITL sends to UDP 14540)."""
+
+    course: Course
+    address: str = "udpout:127.0.0.1:14540"
+    profile: MultirotorProfile = MULTIROTOR_PROFILES["iris"]
+    motor_lag: bool = False
+    ground_effect: bool = False
+    dt: float = 0.01
+    offboard_loss: float = 1.0
+    heartbeat_period: float = 1.0
+    time: float = field(default=0.0, init=False)
+    armed: bool = field(default=False, init=False)
+    mode: tuple[int, int] = field(
+        default=(MAIN_MODE_AUTO, SUB_MODE_AUTO_LOITER), init=False
+    )
+    latencies: list[float] = field(default_factory=list, init=False)
+    stop: bool = field(default=False, init=False)
+    events: list[str] = field(default_factory=list, init=False)
+
+    def __post_init__(self) -> None:
+        params, gains, gear, _ = self.profile
+        self.connection = mavutil.mavlink_connection(
+            self.address, source_system=1, source_component=1, dialect="common"
+        )
+        windows_safe(self.connection)
+        self.vehicle = Multirotor(
+            params,
+            contact=GroundContact(gear),
+            motor_lag=self.motor_lag,
+            ground_effect=GroundEffect() if self.ground_effect else None,
+        )
+        self.rate_pilot = RatePilot(self.vehicle, gains.rate, self.dt, landed=True)
+        self.autopilot = Autopilot(self.vehicle, gains, self.dt, landed=True)
+        self.state = self.vehicle.initial_state(
+            self.course.start_state(resting_height(gear, params.mass))
+        )
+        self.physics_time = 0.0
+        self.thrust = 0.0
+        self.rates = np.zeros(3)
+        self.last_setpoint = -np.inf
+        self.interval: float | None = None
+        self.next_odometry = 0.0
+        self.next_beat = 0.0
+
+    def close(self) -> None:
+        self.connection.close()
+
+    def advance(self, dt: float) -> None:
+        """Let `dt` [s] pass: read what arrived, fly the physics steps that
+        fit, send the samples and heartbeats that are due."""
+        self.time += dt
+        self.read()
+        self._failsafe()
+        while self.physics_time + self.dt <= self.time + 1e-12:
+            self._step()
+            self.physics_time += self.dt
+            if self.interval is not None and self.physics_time >= (
+                self.next_odometry - 1e-9
+            ):
+                self._send_odometry()
+                self.next_odometry += self.interval
+        if self.time >= self.next_beat:
+            self._heartbeat()
+            self.next_beat = self.time + self.heartbeat_period
+
+    def run(self, seconds: float = np.inf, period: float = 0.0005) -> None:
+        """Follow the wall clock for `seconds` (Ctrl+C, or `stop` set from
+        another thread, ends it sooner)."""
+        start = time.monotonic() - self.time
+        try:
+            while self.time < seconds and not self.stop:
+                self.advance(time.monotonic() - start - self.time)
+                time.sleep(period)
+        except KeyboardInterrupt:
+            pass
+
+    # ---- the link -----------------------------------------------------------
+
+    def read(self) -> None:
+        while (msg := receive(self.connection)) is not None:
+            kind = msg.get_type()
+            if kind == "SET_ATTITUDE_TARGET":
+                self._setpoint(msg)
+            elif kind == "COMMAND_LONG":
+                result = self._command(msg)
+                self.connection.mav.command_ack_send(msg.command, result)
+
+    def _setpoint(self, msg) -> None:
+        if not msg.type_mask & MAV.ATTITUDE_TARGET_TYPEMASK_ATTITUDE_IGNORE:
+            return  # only body rates and thrust are flown here
+        self.last_setpoint = self.time
+        self.thrust = float(np.clip(msg.thrust, 0.0, 1.0))
+        self.rates = np.array(
+            [msg.body_roll_rate, msg.body_pitch_rate, msg.body_yaw_rate]
+        )
+        if self.mode[0] == MAIN_MODE_OFFBOARD and self.armed and msg.thrust > 0:
+            stamp = msg.time_boot_ms / 1000.0
+            if 0.0 < self.time - stamp < 1.0:
+                self.latencies.append(self.time - stamp)
+
+    def _command(self, msg) -> int:
+        accepted, denied = MAV.MAV_RESULT_ACCEPTED, MAV.MAV_RESULT_DENIED
+        if msg.command == MAV.MAV_CMD_SET_MESSAGE_INTERVAL:
+            if msg.param1 == MAV.MAVLINK_MSG_ID_ODOMETRY and msg.param2 > 0:
+                self.interval = max(msg.param2 * 1e-6, self.dt)
+                self.next_odometry = self.physics_time + self.dt
+                return accepted
+            return denied
+        if msg.command == MAV.MAV_CMD_DO_SET_MODE:
+            mode = (int(msg.param2), int(msg.param3))
+            if mode[0] == MAIN_MODE_OFFBOARD:
+                if self.time - self.last_setpoint > STREAM_NEEDED:
+                    self.events.append(f"{self.time:.3f} offboard refused")
+                    return denied
+                mode = (MAIN_MODE_OFFBOARD, 0)
+            self._set_mode(mode)
+            return accepted
+        if msg.command == MAV.MAV_CMD_COMPONENT_ARM_DISARM:
+            if msg.param1 == 1:
+                self.armed = True
+                self.rate_pilot.landed = self.autopilot.landed = True
+                self.events.append(f"{self.time:.3f} armed")
+            else:
+                self._disarm("forced" if msg.param2 == 21196 else "disarmed")
+            return accepted
+        return MAV.MAV_RESULT_UNSUPPORTED
+
+    def _set_mode(self, mode: tuple[int, int]) -> None:
+        if mode != self.mode:
+            self.mode = mode
+            self.events.append(f"{self.time:.3f} mode {mode}")
+            if mode[0] == MAIN_MODE_AUTO:
+                landed = self.rate_pilot.landed
+                self.autopilot.reset()
+                self.autopilot.landed = landed
+                self.autopilot.yaw_command = quaternion.to_euler(self.state[6:10])[2]
+
+    def _disarm(self, how: str) -> None:
+        self.armed = False
+        self.events.append(f"{self.time:.3f} {how}")
+
+    def _failsafe(self) -> None:
+        if (
+            self.armed
+            and self.mode[0] == MAIN_MODE_OFFBOARD
+            and self.time - self.last_setpoint > self.offboard_loss
+        ):
+            self.events.append(f"{self.time:.3f} offboard lost")
+            self._set_mode((MAIN_MODE_AUTO, SUB_MODE_AUTO_LAND))
+
+    def _heartbeat(self) -> None:
+        base = MAV.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED
+        if self.armed:
+            base |= MAV.MAV_MODE_FLAG_SAFETY_ARMED
+        self.connection.mav.heartbeat_send(
+            MAV.MAV_TYPE_QUADROTOR,
+            MAV.MAV_AUTOPILOT_PX4,
+            base,
+            px4_custom_mode(*self.mode),
+            MAV.MAV_STATE_ACTIVE,
+        )
+
+    def _send_odometry(self) -> None:
+        y = self.state
+        self.connection.mav.odometry_send(
+            round(self.physics_time * 1e6),
+            MAV.MAV_FRAME_LOCAL_NED,
+            MAV.MAV_FRAME_LOCAL_NED,
+            *y[0:3],
+            list(y[6:10]),
+            *y[3:6],
+            *y[10:13],
+            [float("nan")] * 21,
+            [float("nan")] * 21,
+            0,
+            MAV.MAV_ESTIMATOR_TYPE_AUTOPILOT,
+            100,
+        )
+
+    # ---- the physics --------------------------------------------------------
+
+    def _step(self) -> None:
+        """One physics step from `physics_time`, with what PX4 would command."""
+        t, y = self.physics_time, self.state
+        if not self.armed:
+            self.vehicle.rotor_speed_command = np.zeros(len(self.vehicle.params.rotors))
+        elif self.mode[0] == MAIN_MODE_OFFBOARD:
+            self.rate_pilot.thrust_command = float(
+                thrust_newtons(self.thrust, self.profile.params)
+            )
+            self.rate_pilot.rate_command = self.rates
+            self.rate_pilot(t, y)
+        else:
+            down = LAND_SPEED if self.mode[1] == SUB_MODE_AUTO_LAND else 0.0
+            self.autopilot.velocity_command = np.array([0.0, 0.0, down])
+            self.autopilot(t, y)
+            if self.mode[1] == SUB_MODE_AUTO_LAND and self.autopilot.landed:
+                self._disarm("landed")
+        self.state = normalize_attitude(
+            rk4_step(self.vehicle.derivative, t, y, self.dt)
+        )
+
+
+def summary(stand_in: StandIn) -> str:
+    """The latencies measured, in a line."""
+    lat = np.array(stand_in.latencies) * 1000.0
+    if len(lat) == 0:
+        return "no commands answered a sample"
+    return (
+        f"{len(lat)} commands; latency from sample to command: median "
+        f"{np.median(lat):.1f} ms, 95 % {np.percentile(lat, 95):.1f} ms, "
+        f"max {np.max(lat):.1f} ms"
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Jineta playing PX4 on the companion computer's MAVLink link"
+    )
+    parser.add_argument("--course", default="courses/first_course.yaml")
+    parser.add_argument("--address", default="udpout:127.0.0.1:14540")
+    parser.add_argument("--motor-lag", action="store_true")
+    parser.add_argument("--ground-effect", action="store_true")
+    parser.add_argument("--seconds", type=float, default=np.inf)
+    args = parser.parse_args()
+    stand_in = StandIn(
+        load_course(Path(args.course)),
+        args.address,
+        motor_lag=args.motor_lag,
+        ground_effect=args.ground_effect,
+    )
+    print(f"Jineta as PX4, sending to {args.address}; Ctrl+C to stop")
+    try:
+        stand_in.run(args.seconds)
+    finally:
+        stand_in.close()
+    for event in stand_in.events:
+        print(" ", event)
+    print(summary(stand_in))
+
+
+if __name__ == "__main__":
+    main()

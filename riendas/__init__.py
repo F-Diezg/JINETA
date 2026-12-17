@@ -14,7 +14,10 @@ itself in software-in-the-loop.
                  lap judged, safety, the commands for PX4, a recorded lap
     mavlink.py   PX4 over MAVLink (pymavlink): its estimate in, the pilot's
                  commands out, offboard mode, arming, the end of a lap
+    standin.py   Jineta playing PX4 on the other end of the link (python -m
+                 riendas.standin), to fly the whole loop without PX4
+    __main__.py  python -m riendas: a policy flown through PX4, recorded
 
 Dependency rule: riendas imports jineta; nothing in jineta (or tribuna)
-imports riendas. Only mavlink.py needs pymavlink.
+imports riendas. Only mavlink.py (and what uses it) needs pymavlink.
 """

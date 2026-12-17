@@ -97,7 +97,10 @@ code should be clear and every concept explained before it is used.
   same warnings as `ruff check .`
 - Run examples from repo root: `python -m examples.<name>`; the viewer:
   `python -m tribuna <run folder>` (phase 13), in another window while a
-  training runs (`--browser`: in the web browser instead of a window).
+  training runs (`--browser`: in the web browser instead of a window); a
+  policy flown through PX4 over MAVLink: `python -m riendas` (phase 14), with
+  PX4 SITL or the stand-in `python -m riendas.standin` running in another
+  window.
 - Save all open files (Ctrl+S) before running tests: pytest runs what is on disk.
 - Before every commit run `ruff format .` (not only `--check`): it adds the final
   newline and fixes blank lines that are easy to lose when pasting code. In VS
@@ -395,7 +398,8 @@ jineta/
 │                   #   thrust, allocation and motor model), observation (what
 │                   #   the policy sees, for one drone), pilot (a policy flying
 │                   #   from state samples: lap, safety, commands, recording),
-│                   #   mavlink (PX4 in offboard mode over MAVLink)
+│                   #   mavlink (PX4 in offboard mode over MAVLink), standin
+│                   #   (Jineta playing PX4), __main__ (python -m riendas)
 ├── tests/
 ├── courses/        # course files (YAML)
 ├── policies/       # trained policies kept in the repository (.npz)
@@ -1635,15 +1639,51 @@ ruff clean, commit + push). Decided with the author:
    On Windows (the author's computer) the scripted PX4's connection failed
    to receive before it had sent (WinError 10022: pymavlink 2.4.49 binds only
    a listening UDP socket); `windows_safe` binds every connection's socket
-   to a free port and turns off Windows' report of an earlier "port
-   unreachable" as an error on the next receive (WinError 10054, which a
-   stand-in started before the flight would meet); Link, the stand-in and
-   the tests' connections use it. Test: a sending connection is bound and
-   receives before it sends (on Linux; the failure itself is Windows').
-5. **A PX4 stand-in made of Jineta**: the reference engine behind MAVLink,
-   answering as PX4 does in offboard mode; the whole loop over the network on
-   Windows without PX4, the latency of the chain measured; a step-by-step mode
-   for the tests and a real-time one.
+   to a free port. Then the stand-in, started before the flight listens,
+   died in step 5's wall-clock test on Windows: Windows reports the ICMP
+   "port unreachable" that answers a send to a port nobody listens on as an
+   error on the socket's next receive (WinError 10054); Python has no
+   SIO_UDP_CONNRESET to turn that off, so `receive` skips that error and
+   reads on (Link, the stand-in and the scripted PX4 read through it).
+   Tests: a sending connection is bound and receives before it sends (on
+   Linux; the failure itself is Windows'); a reset is skipped and the
+   message read; resets without end give nothing.
+5. ✅ **A PX4 stand-in made of Jineta** (`riendas/standin.py`: `StandIn`,
+   `summary`, `python -m riendas.standin`; `riendas/__main__.py`: `python -m
+   riendas`): Jineta's reference engine (the Iris on its gear, optionally
+   with the motor lag and the ground effect) at 100 Hz behind a MAVLink link,
+   speaking as PX4 does to a companion computer: heartbeats with PX4's modes,
+   ODOMETRY at the rate asked, answers to commands. Disarmed the motors stop;
+   in offboard mode the setpoints' normalised thrust (in newtons, step 1) and
+   rates go to Jineta's rate loop, as in training; Hold is Jineta's velocity
+   autopilot holding still, Land the same coming down at 0.7 m/s until its
+   land detector disarms; offboard mode is refused without a setpoint in the
+   last 0.5 s and left for Land when they stop for 1 s (PX4's COM_OF_LOSS_T).
+   It is not PX4 (its rate loop is Jineta's, its estimate the true state, it
+   checks nothing before arming): it checks our side of the link. It keeps
+   the latency from each sample to the command that answers it (the
+   command's stamp, step 4). Its time moves with `advance(dt)`: as the
+   flight's sleep, a lap runs step by step as fast as the computer can;
+   `run()` follows the wall clock, for `python -m riendas.standin` with
+   `python -m riendas` in another window. `python -m riendas` flies an agent
+   (phase 11's by default) through PX4 or the stand-in and writes the lap as
+   a recording in a new folder under `runs/riendas`, for the viewer.
+   Measured (Claude's workspace, two processes, wall clock): phase 11's lap
+   finished in 3.235 s; a command reached the stand-in 4.1 ms after its
+   sample (median; 95 % 5.3 ms, max 8.2 ms), far below the 20 ms the lab of
+   phase 12 assumes; on the author's computer it is to be measured. Tests
+   (skipped without pymavlink): phase 11's lap through the network step by
+   step is the environment's (the lap time within 2e-7 s here: the estimate
+   travels as float32), each command 1 ms after its sample, then Hold
+   slows the drone in the air; with the motor lag, the environment's lap with
+   the lag (3.276 s); a crash kills and the drone falls; a drone killed in
+   the air falls at g (within 2 %); silence lands and disarms; offboard mode
+   refused without setpoints and left for Land when they stop; ODOMETRY only
+   when asked and at that rate; arming puts the loops on the ground;
+   `python -m riendas` against the stand-in on the wall clock (two threads)
+   flies and records the lap. Checked by breaking the code (12 mistakes): 10
+   made a test fail; the motors not stopped when disarmed and the loops not
+   put on the ground at arming survived and each got its own test.
 6. **PX4 SITL with SIH**: SIH's parameters from the Iris's profile, the
    installation guide (WSL2, PX4), `python -m riendas` flying PX4; Jineta
    judges the lap live (the room exists only in Jineta) and records it for
@@ -1691,9 +1731,10 @@ Phase 14 (towards the real drone):
   (step 4, found on the author's computer): pymavlink 2.4.49 leaves a
   sending UDP connection unbound, and Windows will not receive on it; later
   pymavlink binds it, but riendas binds every connection itself
-  (`windows_safe`), and turns off Windows' "connection reset" on UDP, so it
-  works with either version. Claude's workspace is Linux: the Windows
-  failure itself is only seen on the author's computer.
+  (`windows_safe`), so it works with either version; and Windows reports an
+  ICMP "port unreachable" as a "connection reset" on the next receive, which
+  `receive` skips. Claude's workspace is Linux: the Windows failures
+  themselves are only seen on the author's computer.
 - **ODOMETRY is the estimate** (step 4): one message with everything the
   pilot needs from one moment of PX4's estimator (EKF2), instead of
   ATTITUDE_QUATERNION and LOCAL_POSITION_NED, which come at different rates
@@ -1702,6 +1743,13 @@ Phase 14 (towards the real drone):
 - **When PX4 leaves offboard mode, the pilot sends nothing more** (step 4):
   it was PX4's failsafe or the operator taking over, and either is theirs to
   decide; a Hold sent then would override the operator.
+- **A stand-in for PX4 made of Jineta before PX4 itself** (step 5): PX4
+  needs Linux (WSL2 on Windows) and cannot run in Claude's workspace, so the
+  whole chain on our side (messages, the order of the start, timing, the
+  end of a lap, the failsafe) is tested against Jineta playing PX4 on a real
+  UDP link, step by step, and the author can fly it on Windows without
+  installing anything. What it cannot test is PX4 itself: its estimator,
+  its rate loop, its checks before arming (step 6).
 - **The bridge is a package of its own, `riendas`**, outside `jineta/` like
   `tribuna`: it is not part of the simulator, it carries a trained policy to
   an autopilot, and only it will need pymavlink.

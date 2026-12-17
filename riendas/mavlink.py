@@ -66,17 +66,15 @@ SITL_CONNECTION = "udpin:0.0.0.0:14540"
 
 
 def windows_safe(connection: Any) -> None:
-    """Make a pymavlink UDP connection receive on Windows as it does on Linux.
+    """Let a pymavlink UDP connection receive before it has sent, on Windows
+    as on Linux.
 
     Windows refuses to receive on a UDP socket that has not been bound yet
     (WinError 10022: pymavlink 2.4.49 binds only a listening connection, so a
     sending one that reads before it has sent fails; later pymavlink binds
-    both), and it reports an ICMP "port unreachable", the answer to an earlier
-    send to a port nobody listened on yet, as an error on the next receive
-    (WinError 10054: a stand-in started before the flight that listens to
-    it). A socket that is not bound is bound to a free port, and on Windows
-    that reporting is turned off (SIO_UDP_CONNRESET). On Linux binding first
-    changes nothing else."""
+    both). A socket that is not bound is bound to a free port; on Linux that
+    changes nothing else. (Windows' other habit, WinError 10054, is
+    `receive`'s.)"""
     sock = getattr(connection, "port", None)
     if not isinstance(sock, socket.socket):
         return
@@ -86,8 +84,23 @@ def windows_safe(connection: Any) -> None:
         bound = False
     if not bound:
         sock.bind(("0.0.0.0", 0))
-    if hasattr(socket, "SIO_UDP_CONNRESET"):
-        sock.ioctl(socket.SIO_UDP_CONNRESET, False)
+
+
+def receive(connection: Any, attempts: int = 100) -> Any:
+    """The next message waiting on a pymavlink connection, or None.
+
+    Windows answers a UDP send to a port nobody listens on (yet) with an ICMP
+    "port unreachable", and reports it as an error on the socket's next
+    receive (WinError 10054, ConnectionResetError), even on a socket that
+    sends to many places; a stand-in started before the flight that listens
+    to it meets it at once. It says nothing about the messages waiting, so
+    it is skipped (`attempts` times at most, then None)."""
+    for _ in range(attempts):
+        try:
+            return connection.recv_match(blocking=False)
+        except ConnectionResetError:
+            continue
+    return None
 
 
 def px4_custom_mode(main: int, sub: int = 0) -> int:
@@ -168,7 +181,7 @@ class Link:
         (time [s], state), and keeps what PX4 says of itself."""
         samples = []
         while True:
-            msg = self.connection.recv_match(blocking=False)
+            msg = receive(self.connection)
             if msg is None:
                 return samples
             kind = msg.get_type()

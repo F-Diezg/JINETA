@@ -32,6 +32,7 @@ from riendas.mavlink import (
     mavutil,
     px4_custom_mode,
     px4_modes,
+    receive,
     state_from_odometry,
     windows_safe,
 )
@@ -75,6 +76,34 @@ def test_a_sending_connection_can_receive_before_it_sends():
         assert sender.port.getsockname() == address
     finally:
         sender.close()
+
+
+class Resetting:
+    """A connection whose receive fails `resets` times as Windows' does after
+    an ICMP "port unreachable" (WinError 10054), then gives `message`."""
+
+    def __init__(self, resets: int, message):
+        self.resets, self.message, self.calls = resets, message, 0
+
+    def recv_match(self, blocking=False):
+        self.calls += 1
+        if self.calls <= self.resets:
+            raise ConnectionResetError(10054, "connection reset by peer")
+        return self.message
+
+
+def test_a_reset_is_skipped_and_the_message_read():
+    message = object()
+    connection = Resetting(3, message)
+    assert receive(connection) is message
+    assert connection.calls == 4
+    assert receive(Resetting(0, None)) is None  # nothing waiting
+
+
+def test_resets_without_end_give_nothing():
+    connection = Resetting(10**6, object())
+    assert receive(connection, attempts=5) is None
+    assert connection.calls == 5
 
 
 def heartbeat_bytes() -> bytes:
@@ -206,7 +235,7 @@ class ScriptedPX4:
             self.next_odometry += self.interval
 
     def read(self) -> None:
-        while (msg := self.connection.recv_match(blocking=False)) is not None:
+        while (msg := receive(self.connection)) is not None:
             self.received.append((self.time, msg))
             kind = msg.get_type()
             if kind == "SET_ATTITUDE_TARGET" and self.armed and msg.thrust > 0:
