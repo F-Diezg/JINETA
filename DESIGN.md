@@ -400,7 +400,8 @@ jineta/
 │                   #   from state samples: lap, safety, commands, recording),
 │                   #   mavlink (PX4 in offboard mode over MAVLink), standin
 │                   #   (Jineta playing PX4), sih (PX4's SIH as the Iris),
-│                   #   frame (PX4's frame on the course's), __main__
+│                   #   frame (PX4's frame on the course's), steps (rate-loop
+│                   #   step responses), __main__
 │                   #   (python -m riendas), SITL.md (PX4 in WSL2)
 ├── tests/
 ├── courses/        # course files (YAML)
@@ -1725,9 +1726,30 @@ ruff clean, commit + push). Decided with the author:
    the spool-up. Checked by breaking the code (16 mistakes): 15 made a test
    fail; the integer parameters' list survived (the stand-in took a float
    for an integer) and got its own test against PX4's declaration.
-7. **Flights in SITL and measurements** (the author's computer): phase 11's
-   policy, and loose end 45's, against the real PX4; lap time and how PX4's
-   rate loop follows the commands, against Jineta's.
+7. ✅ **Flights in SITL and measurements** (`riendas/steps.py`:
+   `step_metrics`, `fly_steps`, `StepResponse`, `python -m riendas.steps`;
+   run in Claude's workspace against PX4 built there, changed from the plan,
+   which gave them to the author's computer; loose end 45's policy is still
+   training there). Phase 11's lap: through the stand-in (Jineta's rate loop
+   behind MAVLink, two processes on the wall clock) finished in 3.235 s;
+   through PX4 SITL (SIH as the Iris, `--align`) it climbed slower from 0.3
+   s, crossed no gate and touched the floor after 2.62 s. Why: the rate loop
+   under the policy. A body-rate step of 2 rad/s for 0.2 s from a hover,
+   flown by the same script through both and read from ODOMETRY (100 Hz):
+   Jineta's loop: roll and pitch delay 15 ms, rise (10-90 %) 83 ms,
+   overshoot 4 %; PX4's (its default gains, its allocation): delay 41-49
+   ms, rise 135-136 ms, no overshoot; yaw reaches 90 % in neither within
+   0.2 s (delay 31 ms against 97 ms). PX4's delay includes its estimate of
+   the rates (filtered gyro), which the stand-in reports exact. A policy
+   trained on a loop 1.6 times faster, with ~30 ms less delay, asks for
+   rates on a schedule PX4 does not keep. Tests: the metrics on a first
+   order with a dead time and an underdamped second order (closed forms),
+   a response that never reaches 90 %, only what follows the step counting,
+   interpolation between samples; Jineta's rate loop through the stand-in
+   step by step (roll as pitch, rise between 50 and 110 ms, yaw slower).
+   Checked by breaking the code (7 mistakes): 5 made a test fail; the
+   samples before the step counted and no interpolation survived and each
+   got its own test.
 8. **Close the phase**: this document and the README; a short protocol for
    the first real flights; the loose ends of the real drone.
 
@@ -1798,6 +1820,15 @@ Phase 14 (towards the real drone):
   (step 6, `--align`): in SITL PX4's local frame starts where it booted and
   points north; in a motion-capture lab the capture frame is the course's,
   and aligning there would hide a drone put down off its start.
+- **The inner loop is the gap that SITL found** (step 7, measured): PX4's
+  rate loop with its default gains is slower than the one the policies were
+  trained on (rise 135 ms against 83 ms, ~30 ms more delay), and phase 11's
+  policy crashes through it. Not decided here, to be decided with the
+  author: train with PX4's rate loop modelled in Jineta (its gains,
+  allocation and desaturation, from its source), tune PX4's rate gains to
+  Jineta's loop (a real drone's gains are tuned for its own motors anyway),
+  or randomise the inner loop's speed and delay in training (phase 12 already
+  randomises the latency, 0-40 ms).
 - **The bridge is a package of its own, `riendas`**, outside `jineta/` like
   `tribuna`: it is not part of the simulator, it carries a trained policy to
   an autopilot, and only it will need pymavlink.

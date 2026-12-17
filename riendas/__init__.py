@@ -19,6 +19,8 @@ itself in software-in-the-loop.
     sih.py       PX4's SIH and allocation set up as a profile (python -m
                  riendas.sih sends them to PX4)
     frame.py     PX4's frame put on the course's at the start (for SITL)
+    steps.py     body-rate step responses of the rate loop under a policy
+                 (python -m riendas.steps), PX4's or the stand-in's
     __main__.py  python -m riendas: a policy flown through PX4, recorded
     SITL.md      how to run PX4 SITL in WSL2 and fly it from Windows
 
