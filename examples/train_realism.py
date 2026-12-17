@@ -10,7 +10,16 @@ sensors, latency 0-40 ms, mass, inertia, thrust, drag and motor lag drawn every
 episode) and must stop after the last gate (`StopAfterFinish`). With
 `--px4-loop` (phase 14b) they fly over PX4's rate loop, its K drawn per drone,
 from the narrowed ranges (`RANDOMISED_PX4_LAB`): a policy for a drone flown
-through PX4.
+through PX4. A policy trained over Jineta's faster loop crashes over PX4's,
+and continued straight in the randomised lab over it, it did not learn again
+(8 M steps in Claude's workspace, not one drawn drone finished); first
+`--warmup` steps over PX4's loop alone (no lab, the profile's drone; stage
+`warmup`, from the `--start` agent), then the randomised lab from its best
+agent, learned (phase 14b):
+
+    python -m examples.train_realism --px4-loop --start policies/first_course.npz
+        --no-stop --warmup 10e6 --refine 20e6 --workers 8 --drones 1024
+        --out runs/px4_course
 
 From scratch (the default) it trains in two stages as phase 11 did: first
 without the 5 cm margin (`--steps`), then with it (`--refine`), from the first
@@ -42,10 +51,11 @@ from examples.iris_course import COURSE_FILE
 from jineta.campo.course import load_course
 from jineta.doma.policy import Agent
 from jineta.doma.ppo import PPOSettings
+from jineta.jinete.px4 import PX4RateParams
 from jineta.picadero.baseline import BaselineAgent, BaselineSettings
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
-from jineta.picadero.realism import RANDOMISED_LAB, RANDOMISED_PX4_LAB, Realism
+from jineta.picadero.realism import IDEAL, RANDOMISED_LAB, RANDOMISED_PX4_LAB, Realism
 from jineta.picadero.training import (
     TRAINING_MARGIN,
     TRAINING_WEIGHTS,
@@ -107,7 +117,15 @@ def main() -> None:
         action="store_true",
         help="PX4's rate loop, the narrowed ranges (RANDOMISED_PX4_LAB)",
     )
+    parser.add_argument(
+        "--warmup",
+        type=float,
+        default=0.0,
+        help="with --px4-loop and --start: steps over PX4's loop alone first",
+    )
     args = parser.parse_args()
+    if args.warmup > 0 and not (args.px4_loop and args.start):
+        parser.error("--warmup needs --px4-loop and --start")
     realism = RANDOMISED_PX4_LAB if args.px4_loop else RANDOMISED_LAB
 
     course = load_course(COURSE_FILE)
@@ -139,7 +157,15 @@ def main() -> None:
         agent = Agent.load(args.start)
         if stop is not None and not agent.info.get("stop"):
             agent = agent.widened(1)  # the stop's flag
-        print(f"Continuing {args.start} with every effect and the margin")
+        if args.warmup > 0:
+            print(f"Warm-up: {args.start} over PX4's rate loop alone")
+            px4_alone = dataclasses.replace(IDEAL, autopilot=PX4RateParams())
+            agent, _ = train(
+                course, int(args.warmup), f"{args.out}/warmup", seed=args.seed,
+                settings=PPOSettings(learning_rate=1e-4), margin=TRAINING_MARGIN,
+                agent=agent, **{**common, "realism": px4_alone},
+            )  # fmt: skip
+        print("Continuing with every effect and the margin")
         agent, _ = train(
             course, int(args.refine), f"{args.out}/margin", seed=args.seed,
             settings=PPOSettings(learning_rate=1e-4), margin=TRAINING_MARGIN,
