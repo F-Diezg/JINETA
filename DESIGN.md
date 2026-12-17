@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 14):** the physics engine is built and validated
+**Where it stands (end of phase 14b):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -63,8 +63,17 @@ safety and the end of a lap. It is tested against a stand-in of PX4 made of
 Jineta and was flown against PX4 itself in software-in-the-loop (SIH set up
 as the Iris), built in Claude's workspace: the whole chain works, and phase
 11's policy does not fly the course through PX4, whose rate loop is slower
-than the one it was trained on (rise 135 ms against 83 ms). Next: decide how
-the training meets PX4's rate loop, and fly loose end 45's policy through it.
+than the one it was trained on. **PX4's rate loop in training (phase 14b):**
+PX4's own rate loop (its gyro filters, its PID with the yaw filter, its
+allocation with its desaturation, read in its source) is part of Jineta,
+checked cycle by cycle against PX4's own flight log in SITL; measured from
+inside, it rises in about twice the time of Jineta's (129-134 ms against
+64-67 ms). A policy is trained over it (`RANDOMISED_PX4_LAB`), with narrower
+ranges that a real drone can be held to by the rules of its flights. The
+first one (`policies/px4_course.npz`, trained in Claude's workspace) flies
+31 % of the drawn drones, and flown through PX4 itself in SITL it crosses
+three of the four gates on Jineta's schedule and touches the last, where
+phase 11's crossed none. Next: phase 15, the builder.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -105,7 +114,9 @@ code should be clear and every concept explained before it is used.
   same warnings as `ruff check .`
 - PX4 software-in-the-loop (phase 14) runs in WSL2 (Ubuntu inside Windows
   11, mirrored networking): `riendas/SITL.md` says how; `python -m riendas`
-  reaches it from Windows on UDP 14540.
+  reaches it from Windows on UDP 14540. `riendas/px4log.py` (phase 14b)
+  reads PX4's flight logs with pyulog, which is not in `requirements.txt`
+  (only that script needs it: `pip install pyulog`).
 - Run examples from repo root: `python -m examples.<name>`; the viewer:
   `python -m tribuna <run folder>` (phase 13), in another window while a
   training runs (`--browser`: in the web browser instead of a window); a
@@ -117,11 +128,11 @@ code should be clear and every concept explained before it is used.
   newline and fixes blank lines that are easy to lose when pasting code. In VS
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
-- The full test run, in one process, takes ~6.5 min (1039 tests, in Claude's
-  workspace at the end of phase 14, without Gymnasium, whose tests are skipped
-  there, and with pymavlink built from its source; 1045 with Gymnasium and
-  Node.js; without pymavlink the MAVLink tests are skipped; its speed changes
-  from session to session);
+- The full test run takes ~3 min with two processes (`-n 2`; 1134 tests, in
+  Claude's workspace at the end of phase 14b, with Gymnasium, pymavlink and
+  Node.js installed there; without pymavlink the MAVLink tests are skipped,
+  without Gymnasium the adapter's; its speed changes from session to
+  session; in one process it took ~6.5 min at the end of phase 14);
   the slowest are PPO's regulator test (~14 s), the training tests (~5-15 s) and
   the batch tests that fly the first course against the reference (~5-11 s).
   `pytest -n auto` divides that by the number of cores.
@@ -327,6 +338,18 @@ code should be clear and every concept explained before it is used.
   The policy sees the onboard estimate (`atalaya.estimator`) as a state of 13
   in the rigid body's layout. Random draws (noise, drawn drones) come from the
   environment's `np_random`, seeded by `reset(seed)`; `fly` resets with a seed.
+- **PX4's rate loop (`jinete.px4`, `escuadron.px4`, phase 14b):**
+  `Realism(autopilot=PX4RateParams(...))` puts PX4's rate loop under the
+  policy instead of Jineta's (`PX4RatePilot`, `BatchPX4RatePilot`: the same
+  commands, thrust [N] and rates [rad/s], the same `landed` rule). Its
+  parameters keep PX4's names and defaults (`MC_ROLLRATE_P` ...,
+  `IMU_GYRO_CUTOFF`; tuples, so a `Realism` compares and hashes) and are read
+  from a real drone's PX4. It runs once per physics step (100 Hz) on the true
+  rates, or on a gyro with the sensors' noise; each rotor is sent signal x
+  the drone's own maximum speed. A policy flies the loop it was trained on:
+  the realism's label says which (`"PX4 rate loop"`), and so do the presets
+  (`PX4_LAB`, `RANDOMISED_PX4_LAB`, whose drones are drawn from
+  `randomization.NARROWED`).
 - **Stop after the finish (`picadero.finish`, phase 12):** with
   `CourseEnv(..., stop=StopAfterFinish())` a lap counts only if the drone then
   stops (speed, tilt and rates small) within 3 s without touching anything; the
@@ -365,7 +388,7 @@ code should be clear and every concept explained before it is used.
   be averaged (how episodes ended, lap times) goes in charts beside them.
 - **From a policy to PX4 (`riendas`, phase 14):** outside `jineta/`, like
   `tribuna`. PX4 takes collective thrust normalised to 0..1 (1: every rotor
-  at full thrust, through PX4's allocation, `riendas.thrust`) and body rates
+  at full thrust, through PX4's allocation, `jinete.px4`) and body rates
   [rad/s] FRD; its estimate comes as ODOMETRY (NED, BODY -> NED), asked at
   100 Hz. A `Pilot` flies one drone from timestamped samples (the course's
   referee judges them, the room existing only in Jineta; the policy acts
@@ -398,14 +421,16 @@ jineta/
 │   │               #   referee.py (gates in order, lap time, end of a lap),
 │   │               #   course.py (course files)
 │   ├── jinete/     # vehicles: aero, multirotor (with motor lag), control
-│   │               #   (multirotor autopilot), contact (landing gear on the
-│   │               #   floor), hitbox (collision spheres), proximity (ground
+│   │               #   (multirotor autopilot), px4 (PX4's rate loop and
+│   │               #   allocation), contact (landing gear on the floor),
+│   │               #   hitbox (collision spheres), proximity (ground
 │   │               #   effect), fixed_wing, propulsion, trim, stability,
 │   │               #   fixed_wing_control, profiles
 │   ├── atalaya/    # estimation: kalman.py, estimator.py (sensors: motion
 │   │               #   capture, IMU; the onboard estimate, many drones)
 │   ├── escuadron/  # batch engine: quaternion, rigid_body, multirotor, contact,
-│   │               #   control (whole autopilot, rate pilot), collision,
+│   │               #   control (whole autopilot, rate pilot), px4 (PX4's
+│   │               #   rate loop for many drones), collision,
 │   │               #   referee, simulation (BatchFlight: n drones flying laps,
 │   │               #   reset per drone)
 │   ├── doma/       # learning: network (MLP, backpropagation, Adam), policy
@@ -422,17 +447,17 @@ jineta/
 │                   #   meshes), server (what the page asks for), __main__
 │                   #   (python -m tribuna: the server and the window), web/
 │                   #   (the page: viewer.js, playback.js, three.js in vendor/)
-├── riendas/        # from a policy to PX4 (phase 14): thrust (PX4's normalised
-│                   #   thrust, allocation and motor model), observation (what
+├── riendas/        # from a policy to PX4 (phase 14): observation (what
 │                   #   the policy sees, for one drone), pilot (a policy flying
 │                   #   from state samples: lap, safety, commands, recording),
 │                   #   mavlink (PX4 in offboard mode over MAVLink), standin
 │                   #   (Jineta playing PX4), sih (PX4's SIH as the Iris),
 │                   #   frame (PX4's frame on the course's), steps (rate-loop
-│                   #   step responses), __main__
+│                   #   step responses), px4log (PX4's flight log of its
+│                   #   rate loop, a test fixture), __main__
 │                   #   (python -m riendas), SITL.md (PX4 in WSL2),
 │                   #   FIRST_FLIGHTS.md (a protocol for a real drone)
-├── tests/
+├── tests/          # and tests/data (PX4's logged rate loop), tests/web
 ├── courses/        # course files (YAML)
 ├── policies/       # trained policies kept in the repository (.npz)
 ├── examples/       # runnable scripts (python -m examples.<name>)
@@ -473,6 +498,7 @@ only its `mavlink.py` imports pymavlink.
 | 12 | Realism for the real drone: motor lag, ground effect, sensor noise, latency, randomised parameters | ✅ Done |
 | 13 | 3D viewer of recorded flights | ✅ Done |
 | 14 | Towards the real drone: its profile, PX4 software-in-the-loop, offboard interface | ✅ Done |
+| 14b | PX4's rate loop in training, narrowed ranges, the stand-in as the training's world | ✅ Done |
 | 15 | Builder: any user defines the environment and the drone profile | ⏳ |
 | 16 | Final README, demo video | ⏳ |
 
@@ -1796,7 +1822,213 @@ ruff clean, commit + push). Decided with the author:
    rate steps, a slower course first, every flight recorded); the loose ends
    of the real drone (51-58).
 
+**Phase 14b — done.** PX4's rate loop in training (loose end 55), narrower
+ranges (loose end 46) and the stand-in as the training's world: PX4's rate
+loop modelled stage by stage from its source and checked against PX4's own
+flight log in SITL; the batch engine and the environment fly it; the
+stand-in plays the training's world over the network; a sensitivity tool
+says which drawn numbers a policy fails; narrowed ranges with the rules of
+the flights that hold them; a policy trained over PX4's loop, flown through
+PX4 SITL. Changed on the way, with the author told: loose end 45's agent
+never reached Claude's workspace, so the diagnosis was made with phase 11's
+policy and the classical baseline, and then with the new policy (its
+sensitivity is the author's to run); the planned SITL run with PX4's gains
+raised to Jineta's (to confirm the cause) gave way to PX4's own flight log,
+which checks the model itself; the training check needed a warm-up stage
+(step 6). Tests: 1134 in Claude's workspace (Gymnasium, pymavlink and
+Node.js installed there), ruff clean.
+
+Plan agreed with the author at the start of the phase (each step: tests
+green, ruff clean, commit + push; the whole phase done and checked by Claude
+and applied with one block). Decided with the author: a phase 14b with all
+the loose ends of the rate loop and the ranges before phase 15; the best
+project rather than the cheapest ("14b completa").
+
+1. ✅ **PX4's rate loop** (`jineta/jinete/px4.py`: `PX4RateParams`,
+   `PX4RateController`, `PX4RatePilot`, `Allocation`, `allocate`,
+   `butterworth`, `alpha`, `dgyro_alpha`, `saturation_flags`; the
+   allocation and thrust of `riendas/thrust.py` moved in, since the
+   environment needs them and nothing in `jineta` imports `riendas`;
+   `riendas/px4log.py`, `tests/data/px4_sitl_rate_loop.npz`). Read in PX4's
+   source (main at b5f21ea): the gyro's second-order Butterworth filter
+   (IMU_GYRO_CUTOFF 40 Hz) and the D term's derivative of the filtered rate
+   through a first-order filter (IMU_DGYRO_CUTOFF 20 Hz); the PID in
+   normalised torque (P 0.15, I 0.2, D 0.003 for roll and pitch; P 0.2, I
+   0.1 for yaw; times K), its integral updated after the torque, not while
+   landed, cut in a direction the allocation saturated, smaller for large
+   errors, clamped at 0.3; the yaw torque through a 2 Hz first-order filter
+   (MC_YAW_TQ_CUTOFF: PX4's yaw is slow); the sequential desaturation
+   without airmode (thrust only lowered, then roll, pitch, yaw with 15 % of
+   headroom, thrust again) and the saturation flags for the next cycle; the
+   motor model (a rotor of Jineta turns at signal x its maximum: THR_MDL_FAC
+   1). PX4 SITL was built again in Claude's workspace and flown (the steps of
+   phase 14 and phase 11's lap) with its logger at full rate (`SITL.md`);
+   from its log every stage is replayed: the filters give PX4's rate within
+   its gyro bias estimate (2e-4 rad/s) and its acceleration within 4e-5
+   rad/s^2, the PID PX4's torque within 6e-8 and its integral within 4e-9,
+   the allocation PX4's motors within 3e-7 (float32), over 1056 cycles of a
+   step and a lap that drove the motors to their limits. Measured from
+   inside PX4 (its gyro against the setpoint's moment), a 2 rad/s roll step
+   in SITL: delay 21 ms, rise 134 ms, no overshoot (the 41-49 ms of phase 14
+   were measured through ODOMETRY and the link); the model on Jineta's Iris
+   with its motor lag: 19 ms and 129 ms (SIH's one thrust lag is not the
+   Iris's rotor lag); yaw 73 ms against SITL's 75 ms to 10 %. At the
+   environment's 100 Hz instead of SITL's 250 Hz the response moves by less
+   than a millisecond, so the environment keeps its step; Jineta's own loop:
+   delay 15 ms, rise 64-67 ms, 8-10 % overshoot. Tests: the filters against
+   closed forms (DC gain, -3 dB at the cutoff, nothing at Nyquist, no peak;
+   off outside 0 to half the sample rate; a first-order step; a ramp
+   differentiated); the PID by hand (P times K, the integral's growth,
+   factor and clamp, landed, saturation, the D term, the yaw filter); PX4's
+   own unit tests of the desaturation (27 cases and the named ones); the
+   flags of a saturating cycle; PX4's log stage by stage; the closed loop on
+   the Iris against SITL's step (delay within 5 ms, rise within 10 %), at
+   100 Hz as at 250 Hz, Jineta's loop about twice as fast, K speeds it up,
+   yaw slow; the pilot's rotor speeds give the weight back; take-off; gyro
+   noise. Checked by breaking the code (22 mistakes): 20 made a test fail;
+   the weak rotors' threshold (never reached by a quadrotor X) and the
+   saturation flags never updated survived and each got its own test.
+2. ✅ **PX4's rate loop for many drones** (`jineta/escuadron/px4.py`:
+   `BatchPX4RateController`, `BatchPX4RatePilot`, `allocate`): the same
+   cycle with one row per drone and a factor on K per drone (`k_factor`:
+   drone i flies as the reference with `px4.scaled(k_factor[i])`). Tests:
+   the allocation of 500 random controls (many saturating) exactly the
+   reference's; 200 cycles of random setpoints with landed drones and their
+   own K within 1e-12; 3 s of closed flight within 1e-9; resets; each
+   drone's own maximum speed; gyro noise per drone. Checked by breaking the
+   code (12 mistakes): 11 made a test fail; the weak rotors' threshold
+   survived and got its own test.
+3. ✅ **Training over PX4's loop** (`Realism.autopilot`; `PX4_LAB`,
+   `RANDOMISED_PX4_LAB`; `Randomization.rate_loop`, x [0.8, 1.25] log, and
+   `draw_rate_loop`, drawn only over PX4's loop so that the draws over
+   Jineta's are phase 12's; the realism's label). PX4's gyro reads the
+   sensors' noise (density / sqrt(dt)) from the environment's generator.
+   Over PX4's loop phase 11's policy crashes into the first gate (~1 s,
+   no gate), as through PX4 in SITL it crossed none, and of the randomised
+   lab's drones (phase 12 ranges) it flies 0.4 % (10.2 % over Jineta's). An environment step
+   costs ~10 % more (11.2 ms against 10.1 ms for 256 drones). Tests: an
+   episode is the reference engine's through `PX4RatePilot` (1e-9); Jineta's
+   loop the default; phase 11's policy over each loop; the gyro's noise and
+   generator; each drawn drone's K in its range, uniform in the logarithm;
+   no K drawn over Jineta's loop; the labels. Checked by breaking the code (7
+   mistakes): 6 made a test fail; the K drawn uniformly instead of in its
+   logarithm survived and got its own test.
+4. ✅ **The stand-in plays the training's world** (`StandIn(..., px4,
+   sensors, latency, seed)`; `python -m riendas.standin --px4-loop --sensors
+   --latency S --lab`): PX4's rate loop instead of Jineta's, the onboard
+   estimate as ODOMETRY with its gyro's noise in PX4's loop, and each
+   setpoint held `latency` before the rate loop gets it (on top of the
+   network's own). Tests: phase 11's lap through PX4's loop over the network
+   is the environment's (crash moment and place within 1e-3); 19 ms more
+   than the network's 1 ms is the environment's 20 ms latency; the reported
+   state is the estimate; the command line names the lab it plays. Checked
+   by breaking the code (7 mistakes): each made a test fail.
+5. ✅ **Which drones a policy fails, and narrowed ranges**
+   (`examples/sensitivity.py`: `drawn_drones`, `success_by_thirds`;
+   `randomization.NARROWED`, in `RANDOMISED_PX4_LAB`; `train_realism
+   --px4-loop`; `realism_policy` with PX4's loop; the rules in
+   `FIRST_FLIGHTS.md`). The mean action flies 1024 drawn drones never seen
+   in training; for every drawn number the drones are split in thirds and
+   each third's share that finishes printed. Phase 11's policy (Jineta's
+   loop, phase 12 ranges, 9.6 % overall): thrust-to-weight 0 % / 1.2 % /
+   27.5 % (thirds from 1.17, 1.52, 1.70 to 2.23); battery (maximum rotor
+   speed) 0.6 / 9.4 / 18.7 %; latency 16.4 / 9.7 / 2.6 %; least rotor drag
+   1.5 %. The classical baseline (60 %): the most rotor drag 5.3 %, the rest
+   flat. Narrowed, each to a rule a real drone can be held to: mass and
+   thrust within 5 % (weighed; a thrust stand), battery above 0.9 of its
+   full voltage (~3.8 V a cell), latency 5-30 ms (the stand-in on the
+   author's computer: median 4.5 ms, max 26.7 ms); the thrust-to-weight
+   ratio from 1.39 to 2.10 (it was 1.12 to 2.32). With them, over Jineta's
+   loop, phase 11's policy flies 15.2 % and the baseline 63.9 %. The phase
+   12 ranges stay `Randomization()`'s and `RANDOMISED_LAB`'s. Tests: the
+   drones read are the environment's (both loops); the thirds; a realism
+   without draws refused; the narrowed ranges and their thrust-to-weight by
+   hand; the labels tell the ranges apart. Checked by breaking the code (4
+   mistakes): each made a test fail.
+6. ✅ **A policy over PX4's loop** (`policies/px4_course.npz`;
+   `train_realism --warmup`). In Claude's workspace (2 workers, 512 drones):
+   phase 11's policy continued straight in the narrowed randomised lab over
+   PX4's loop did not learn again (8.2 M steps, 0 of 64 drawn drones at
+   every evaluation); warmed up over PX4's loop alone first (no lab, the
+   profile's drone; 14 M steps, ~14 min) it flew the course again (3.237 s,
+   10.9 cm, and crashes over Jineta's loop: the mirror of phase 11's
+   policy); then 10 M steps in the randomised lab (12 min) took it from 11
+   to 20-22 of the training's 64 drones by 4 M and no further. Kept: the
+   last agent, which flies 31.0 % of 1024 drones never flown (the
+   training's best, chosen on 64 drones, 26.5 %; phase 11's, 0.8 % of 256);
+   15.2 % of 1024 drawn from the phase 12 ranges over PX4's loop (the
+   narrowed ranges double its share); 3.395 s over PX4's loop alone (closest
+   4.3 cm), 3.564
+   s in the PX4 lab. Its sensitivity (1024 drones): latency and the loop's
+   K flat (31/34/28 %, 31/34/29 %); still failing: least rotor drag 7.9 %
+   (most, 55 %) and the lowest thrust-to-weight 13.8 % (highest 49.4 %).
+   **Through PX4 SITL** (SIH as the Iris, `--align`, PX4 booted afresh, 3
+   flights): it crossed three gates at 1.06, 1.63-1.65 and 2.57-2.60 s
+   (Jineta over PX4's loop: 1.05, 1.61, 2.63 s; with the motor lag 1.08,
+   1.65, 2.71 s) and touched the last one at 3.33 s, every time; phase 11's
+   crossed none. Recipe for the author's computer: `python -m
+   examples.train_realism --px4-loop --start policies/first_course.npz
+   --no-stop --warmup 10e6 --refine 20e6 --workers 8 --drones 1024 --out
+   runs/px4_course`. Tests: it flies the course over PX4's loop (3.395 +-
+   0.05 s) and in the PX4 lab, not over Jineta's; it flies more than 15 % of
+   64 drawn drones (36 % here).
+7. ✅ **Close the phase**: this document and the README.
+
 ## 6. Decision log
+
+Phase 14b (PX4's rate loop in training):
+- **PX4's loop is modelled in Jineta, not PX4 tuned to Jineta's** (loose end
+  55): a real drone's rate-loop gains are set by its own vibrations and
+  noise, so the simulator must meet PX4 and not the other way round; the
+  model keeps PX4's parameter names, so a real drone's values are read from
+  its PX4 and set in training. A little of the third option stays: each
+  drawn drone's K x [0.8, 1.25] (log), because a real drone's PX4 is tuned
+  to it.
+- **The model is checked against PX4's own log, stage by stage**: PX4 logs
+  its rate loop's inputs and outputs every cycle; replayed through the
+  model, each stage is PX4's to float32 rounding. That checks the model
+  itself, which the planned run with PX4's gains raised to Jineta's would
+  not have (it would only have confirmed the cause). The log's cycles are
+  kept as a small fixture (126 kB, `tests/data`), so the tests need neither
+  PX4 nor pyulog. In lockstep SITL a setpoint and a cycle can carry the
+  same moment; the fixture keeps both setpoints PX4 could have used, and the
+  land detector's flag is read strictly before the cycle.
+- **What PX4's loop runs on in training**: the environment's 100 Hz step
+  (PX4 runs at 250 Hz in SITL, 800 Hz on a flight controller; measured, 100
+  Hz instead of 250 Hz moves the response by less than a millisecond, and a
+  faster step would cost a slower training); the true rate, or the sensors'
+  gyro noise drawn on its own (a real drone has one gyro for both); each
+  rotor sent signal x the drone's own maximum speed (the battery is the
+  ESC's, not PX4's).
+- **The allocation moved from `riendas.thrust` to `jinete.px4`**: the
+  environment needs it, and nothing in `jineta` may import `riendas`.
+  `riendas.thrust` is gone (its tests are `test_px4_thrust.py`).
+- **Phase 14's 41-49 ms were mostly the measuring pipe**: from inside PX4
+  (gyro against setpoint) its loop's delay is 21 ms; the rest was ODOMETRY
+  (an average of the gyro over the estimator's step, at 100 Hz) and the
+  link. The rise (134 ms against Jineta's 64-67 ms) is the loop's.
+- **SITL is no reference for a take-off**: SIH's ground stops forces but not
+  moments, so a drone on its floor turns as soon as it is asked (phase 11's
+  commands replayed: 37 deg of pitch in 0.3 s in SITL, 15 deg on Jineta's
+  gear); Jineta's gear is nearer a real drone.
+- **Narrowed ranges are rules of the flights** (loose end 46): a range is
+  narrowed only where a real drone can be held to it (weighed, a thrust
+  stand, a battery swapped above a voltage, a measured chain), so the
+  policy's promise becomes a checklist (`FIRST_FLIGHTS.md`); the phase 12
+  ranges stay as they were, for comparison and for the old trainings. The
+  rotor drag keeps its range although it matters: nothing holds it but a
+  measurement.
+- **A warm-up over PX4's loop alone**: a policy trained over another loop
+  is lost in the randomised lab (it never finished a drawn drone in 8 M
+  steps); over PX4's loop alone it relearns the course in ~8 M steps, and
+  from there the lab teaches it. `train_realism --warmup` does it.
+- **The policy kept is the last one, not the training's best**: the best is
+  chosen on the training's 64 drones (+-6 points by chance), and on 1024
+  drones never flown the last flies more (31.0 % against 26.5 %).
+- **Loose end 45's agent was not diagnosed here**: it never reached Claude's
+  workspace; the sensitivity was measured with phase 11's policy, the
+  classical baseline and the new policy, and the tool is the author's to
+  run on it.
 
 Phase 14 (towards the real drone):
 - **PX4's output chain is reproduced, not assumed** (step 1): a normalised
@@ -3145,6 +3377,22 @@ Phase 6c (Kalman filter):
     callable `pre_step` hook through the rate loop alone (collective thrust [N],
     body rates [rad/s]); while landed the integral is held at zero; takes off
     when the thrust exceeds the weight; `reset()`.
+- `jineta/jinete/px4.py` — PX4's rate loop and allocation (phase 14b; PX4 main
+  at b5f21ea): `PX4RateParams(p, i, d, ff, k, integral_limit,
+  yaw_torque_cutoff, gyro_cutoff, dgyro_cutoff, thrust_model_factor)` (PX4's
+  defaults; `kp`, `ki`, `kd`, `feedforward`, `limit`, `scaled(factor)`),
+  `PX4RateController(params, px4, dt)` (`filter(gyro)`, `torque(setpoint,
+  rate, landed)`, `update(setpoint, thrust, gyro, landed)` -> relative
+  thrusts, `reset(rate)`), `PX4RatePilot(vehicle, px4, dt, thrust_command,
+  rate_command, landed, gyro_noise, rng)`; `butterworth`, `alpha`,
+  `dgyro_alpha`; `Allocation.of(params)` (`outputs(control)` -> (relative
+  thrusts, unallocated torque)), `allocate(mix, control)` (the sequential
+  desaturation without airmode), `saturation_flags`, `allocation_scale`;
+  from `riendas.thrust`: `effectiveness`, `normalized_mix(matrix,
+  normalize_rpy)`, `mix`, `relative_thrusts`, `thrust_scale`,
+  `normalized_thrust`, `thrust_newtons`, `hover_thrust`, `motor_signal`,
+  `relative_thrust`; the axes `ROLL` ... `THRUST_Z`, `MINIMUM_YAW_MARGIN`,
+  `INTEGRAL_ERROR_SCALE`.
 - `jineta/jinete/profiles.py` — `flu_to_frd(vector)`, `IRIS` (PX4 SITL Iris, sources
   in the comments), `IRIS_RATE_GAINS`, `IRIS_ATTITUDE_GAINS`, `IRIS_VELOCITY_GAINS`,
   `IRIS_GAINS`, `IRIS_LANDING_GEAR` (the corners of its PX4 collision box),
@@ -3256,6 +3504,11 @@ Phase 6c (Kalman filter):
     `BatchRatePilot(vehicle, gains, dt, landed)` (`thrust_command` (n,),
     `rate_command` (n, 3), `landed` (n,); callable `(t, states)`;
     `reset(drones)`); `Drones` (None, a mask or indices).
+  - `px4.py` — PX4's rate loop for n drones (phase 14b):
+    `BatchPX4RateController(params, px4, dt, n)` (`k_factor` (n,), `update(
+    setpoints, thrusts, gyros, landed)`, `reset(drones)`),
+    `BatchPX4RatePilot(vehicle, px4, dt, landed, gyro_noise, rng)`,
+    `allocate(mix, controls)`.
   - `collision.py` — `BatchCollisionMonitor(room, obstacles, sphere_centers,
     sphere_radii, floor_points, n, gates)`: callable `(t, states, drones)`,
     `margins`, `collided`, `check`, `time`, `position`, `airborne`, `kinds`,
@@ -3295,10 +3548,11 @@ Phase 6c (Kalman filter):
     `reward`, `start`, `vehicles`, `estimator`, `delays`, `ring`, `stopping`,
     `outcome`.
   - `realism.py` — `Realism(motor_lag, ground_effect, sensors, latency,
-    randomization)` (`latency_steps`, `max_latency_steps`), `IDEAL`, `LAB`,
-    `RANDOMISED_LAB`.
-  - `randomization.py` — `Randomization` (ranges; `draw(params, rng, k)` →
-    the drones' numbers and latencies, `max_latency`), `NONE`.
+    randomization, autopilot)` (`latency_steps`, `max_latency_steps`),
+    `IDEAL`, `LAB`, `RANDOMISED_LAB`, `PX4_LAB`, `RANDOMISED_PX4_LAB`.
+  - `randomization.py` — `Randomization` (ranges, `rate_loop` included;
+    `draw(params, rng, k)` → the drones' numbers and latencies,
+    `draw_rate_loop(rng, k)`, `max_latency`), `NONE`, `NARROWED`.
   - `finish.py` — `StopAfterFinish(window, speed, tilt, rate)` (`stopped`).
   - `parallel.py` — `ParallelEnv(make_env, workers)`, `SerialEnv`,
     `make_parallel`, `CourseEnvPart`, `CourseSetEnvPart`, `worker_seed`,
@@ -3382,10 +3636,8 @@ Phase 6c (Kalman filter):
     `vendor/` (three.js r187: the module, OrbitControls, the Line2 lines;
     `LICENSE-three.txt`).
 - `riendas/` — from a trained policy to PX4 (phase 14; outside `jineta/`; only
-  `mavlink.py` and what uses it import pymavlink):
-  - `thrust.py` — `effectiveness`, `normalized_mix`, `mix`, `relative_thrusts`,
-    `thrust_scale`, `normalized_thrust`, `thrust_newtons`, `hover_thrust`,
-    `motor_signal`, `relative_thrust`; the axes `ROLL` ... `THRUST_Z`.
+  `mavlink.py` and what uses it import pymavlink; `thrust.py` moved to
+  `jineta/jinete/px4.py` in phase 14b):
   - `observation.py` — `observer_for(course, agent)`, `observe(observer,
     state, next_gate, previous_action)` (float32); `DEFAULT_LOOKAHEAD`.
   - `pilot.py` — `Pilot(agent, course, profile, limits, period, safety, stop,
@@ -3403,23 +3655,33 @@ Phase 6c (Kalman filter):
     `SITL_CONNECTION`.
   - `standin.py` — `StandIn(course, address, profile, motor_lag,
     ground_effect, dt, offboard_loss, heartbeat_period, origin, heading,
-    unknown)`: `advance(dt)`, `run(seconds)`, `latencies`, `events`,
-    `parameters`; `summary`; `python -m riendas.standin`.
+    unknown, px4, sensors, latency, seed)`: `advance(dt)`, `run(seconds)`,
+    `reported()`, `latencies`, `events`, `parameters`; `summary`; `python -m
+    riendas.standin [--motor-lag] [--ground-effect] [--px4-loop] [--sensors]
+    [--latency S] [--lab]`.
   - `sih.py` — `sih_parameters`, `px4_parameters`, `parameters`,
     `hover_rotor_speed`, `INTEGER_PARAMETERS`; `python -m riendas.sih`.
   - `frame.py` — `StartFrame(px4_start, course_start)`, `yaw_of`.
   - `steps.py` — `step_metrics`, `fly_steps`, `StepResponse`; `python -m
     riendas.steps`.
+  - `px4log.py` — `extract(path, windows)`: PX4's rate loop cycle by cycle
+    from its ULog (pyulog); `python -m riendas.px4log <log> <out.npz>
+    --windows a:b ...`.
   - `__main__.py` — `python -m riendas [--agent] [--course] [--connection]
     [--out] [--warmup] [--timeout] [--align]`: a lap through PX4, recorded in
     `runs/riendas/<time>`.
   - `SITL.md` (PX4 in WSL2), `FIRST_FLIGHTS.md` (the first real flights).
 - `policies/first_course.npz` — the policy of phase 11 on the first course
   (3.235 s; trained on the author's computer).
-- Tests (1039 passing in Claude's workspace, without Gymnasium, whose module
-  is skipped there, with pymavlink built from its source; 1045 with Gymnasium
-  and Node.js for the page's playback, on the author's computer; without
-  pymavlink the MAVLink tests are skipped; ruff check + ruff format clean):
+- `policies/px4_course.npz` — the first policy over PX4's rate loop (phase
+  14b; trained in Claude's workspace): 31 % of the narrowed randomised lab's
+  drones, 3.395 s over PX4's loop alone.
+- `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
+  (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
+- Tests (1134 passing in Claude's workspace at the end of phase 14b, with
+  Gymnasium, pymavlink and Node.js for the page's playback; without
+  pymavlink the MAVLink tests are skipped, without Gymnasium the adapter's,
+  without Node.js the playback's; ruff check + ruff format clean):
   - integrators (2): RK4 exact on free fall; Euler's error shrinks with dt.
   - rotation (5): 90° about z maps North to East; proper orthogonal matrix; steady
     spin about a principal axis; constant torque spins up linearly; torque-free
@@ -3812,7 +4074,8 @@ Phase 6c (Kalman filter):
     trails fading; trails of the earlier first laps; trails of the same course
     only; what the recordings say about learning; the page reads every summary
     again when the order changed.
-  - PX4's thrust (19): PX4's unit tests' effectiveness (quadrotor X,
+  - PX4's thrust (19, `test_px4_thrust.py`): PX4's unit tests'
+    effectiveness (quadrotor X,
     hexarotor X); the Iris's against its allocation; the square X's mix by
     hand; no coupling, roll and pitch scaled alike; a torque keeps the
     collective; 28.27 N and hover 0.527; the envelope 10-90 %; the motor
@@ -3832,11 +4095,13 @@ Phase 6c (Kalman filter):
     scripted PX4 (the order of the start, every command on the wire with
     its sample's time, Hold); a crash kills; silence lands; PX4 leaving
     offboard gets nothing; no PX4.
-  - stand-in (11, skipped without pymavlink): phase 11's lap through the
+  - stand-in (15, skipped without pymavlink): phase 11's lap through the
     network as in training (2e-7 s); with the motor lag; a crash; free fall
     at g; silence lands; offboard rules; ODOMETRY rates; arming on the
     ground; aligned from another frame; the spool-up wait; `python -m
-    riendas` on the wall clock.
+    riendas` on the wall clock; PX4's loop (the environment's crash); a
+    latency (the environment's 20 ms); the estimate reported; the command
+    line's lab.
   - SIH and PX4's parameters (9): SIH's numbers by hand; SIH's forces as the
     Iris's; PX4's allocation from the parameters; every parameter in PX4
     with its type; integers bytewise; set and confirmed by the stand-in; one
@@ -3846,6 +4111,28 @@ Phase 6c (Kalman filter):
   - rate-loop steps (6, skipped without pymavlink): metrics in closed form
     (first order with dead time, second order), never reaching, only after
     the step, between samples; Jineta's loop through the stand-in.
+  - PX4's rate loop (60): the gyro filters against closed forms (DC, -3 dB
+    at the cutoff, Nyquist, no peak, off out of range; a first-order step; a
+    ramp differentiated; reset); the PID by hand (P x K; the integral's
+    growth, factor and clamp; landed; saturation in each direction; the D
+    term; the yaw filter); parameters checked and scaled; PX4's desaturation
+    unit tests (27 cases, the named ones); weak rotors; unallocated torque
+    and flags; a saturating cycle flags the next; PX4's log (parameters,
+    filters, torque and integral, motors); the closed loop on the Iris (hover
+    held; SITL's step; 100 Hz as 250 Hz; Jineta's twice as fast; K; yaw);
+    the pilot's signals, take-off and gyro noise.
+  - PX4's loop for many drones (9): the allocation exactly the reference's;
+    weak rotors; 200 cycles within 1e-12 with K per drone; 3 s of flight
+    within 1e-9; resets; each drone's maximum speed; gyro noise; bad input.
+  - the environment over PX4's loop (8): episodes against the reference
+    engine (2); Jineta's loop the default; phase 11's policy over each loop;
+    the gyro's noise and generator; K per drawn drone, log-uniform; no K
+    over Jineta's loop; the labels.
+  - sensitivity and narrowed ranges (6): the drones read are the
+    environment's (both loops); the thirds; no draws refused; the ranges and
+    their thrust-to-weight; the labels of the ranges.
+  - the policy over PX4's loop (2): the course over PX4's loop and its lab,
+    not over Jineta's; more than 15 % of 64 drawn drones.
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -3882,10 +4169,15 @@ Phase 6c (Kalman filter):
     `--workers`).
   - `parallel_speed.py` — the environment's speed with 1, 2, 4, 8 workers.
   - `realism_policy.py` — a policy (by default phase 11's) flown with each
-    effect of phase 12 and all of them.
+    effect of phase 12 and all of them, and over PX4's rate loop.
   - `train_realism.py` — trains in the randomised lab, with the stop after the
     finish (or `--no-stop`), from scratch or from an agent (`--start`), and
-    measures it on drawn drones against the phase 11 policy and the baseline.
+    measures it on drawn drones against the phase 11 policy and the baseline;
+    `--px4-loop` over PX4's rate loop and the narrowed ranges, `--warmup`
+    steps over PX4's loop alone first (phase 14b).
+  - `sensitivity.py` — which drawn drones a policy (or `--baseline`) fails:
+    the share that finishes in each third of every drawn number (phase 14b;
+    `--px4-loop`, `--drones`, `--seed`).
   - `record_agent.py` — flies a saved agent again (as an evaluation does) and
     records it for the viewer (`runs/replays/<agent>`).
   - The training examples record by default (`--no-record`) and print the
@@ -4045,7 +4337,13 @@ Phase 6c (Kalman filter):
       ground effect over the top of an obstacle, nor the multirotor terms of the
       ground effect (neighbouring rotors, the body). A drone flying close to a
       ceiling, or one with small propellers, would need them.
-  45. The policies of phase 12 are not trained yet (step 8). On the author's
+  45. (Superseded in phase 14b for a drone flown through PX4: a policy
+      trained over Jineta's rate loop crashes over PX4's, so the policies to
+      train are over PX4's loop, `train_realism --px4-loop --warmup`, and
+      the first one is `policies/px4_course.npz`. What is left of this one:
+      its agent's sensitivity, `python -m examples.sensitivity --agent
+      runs/realism_course2/margin/best.npz`, the author's to run, and the
+      stop below.) The policies of phase 12 are not trained yet (step 8). On the author's
       computer the first recipe (from scratch, then the stop) gave 0 % of drawn
       drones, partly by a fault of the judge, now fixed (decision log, phase
       12). Next recipe: `python -m examples.train_realism --start
@@ -4075,7 +4373,13 @@ Phase 6c (Kalman filter):
       (1.5 m from the wall). To be decided with the author once the course is
       flown: train the stop from that policy, give the finish room (a longer
       room for the stop's trainings), or learn the stop on random courses.
-  46. The randomisation ranges are chosen, and they compound (step 6): the
+  46. (Narrowed in phase 14b, `randomization.NARROWED`: mass and thrust
+      within 5 %, the battery above 0.9, latency 5-30 ms, each a rule of the
+      flights in `FIRST_FLIGHTS.md`; thrust-to-weight from 1.39 to 2.10. What
+      is left: the rotor drag, which the policy over PX4's loop still fails
+      at its least (7.9 % of that third against 55 % of the most) and no rule
+      holds; a real drone's is to be measured; and the lowest third of the
+      narrowed thrust-to-weight, 13.8 %.) The randomisation ranges are chosen, and they compound (step 6): the
       drawn thrust-to-weight ratio goes from 1.16 to 2.2 (median 1.61, the
       profile's 1.9), and the rotor drag (x 0.5-2) alone leaves the classical
       baseline 61 % of the drawn drones. Narrower ranges, or ranges measured on
@@ -4108,22 +4412,31 @@ Phase 6c (Kalman filter):
       one computer), and on the author's Windows computer median 4.5 ms, 95 %
       6.0 ms, max 26.7 ms (163 commands; December 2026); a real link (the
       companion computer, a serial line, motion capture) adds its own. The
-      randomised 0-40 ms stays a choice.
+      randomised 0-40 ms stays a choice (`NARROWED` draws 5-30 ms, phase
+      14b; the policy over PX4's loop flies its thirds alike).
   54. Positioning indoors is not decided: no motion-capture lab is known.
       The design assumes motion capture (phase 12); onboard vision (visual
       odometry, optical flow) would have larger errors, and EKF2's external
       vision and its delay are not set up yet.
-  55. PX4's rate loop is slower than Jineta's (step 7: rise 135 ms against 83
-      ms, ~30 ms more delay with its estimate) and phase 11's policy crashes
-      through it. To decide with the author: PX4's rate loop modelled in
-      Jineta for training, PX4's gains tuned to Jineta's loop, or the inner
-      loop's speed randomised in training. Loose end 45's policy (latency
-      randomised) is to be flown through PX4 first.
+  55. (Closed in phase 14b: PX4's rate loop modelled, `jinete.px4`, checked
+      against PX4's log, trained over with its K drawn per drone; measured
+      from inside, its rise is 129-134 ms against Jineta's 64-67 ms, its
+      delay 19-21 ms against 15 ms.) What is left: a real drone's own PX4
+      parameters (`PX4RateParams`) for its training; the loop runs at the
+      environment's 100 Hz (250 Hz in SITL, 800 Hz on a flight controller:
+      100 Hz instead of 250 Hz moves the response by less than 1 ms).
   56. SIH is simpler than Jineta's Iris: linear drag (the rotor drag at
       hover), one arm for roll (the mean of the Iris's 0.22 and 0.20 m), one
       thrust lag (the mean of 12.5 and 25 ms), no ground effect, GPS and a
       magnetometer instead of motion capture. SITL tests PX4, not the
-      physics.
+      physics. Phase 14b: SIH's ground stops forces but not moments, so a
+      drone on its floor turns as soon as it is asked (phase 11's commands
+      replayed: 37 deg of pitch in 0.3 s, 15 deg on Jineta's gear); SITL's
+      take-offs are no reference. The policy over PX4's loop crosses SITL's
+      gates on Jineta's schedule (within ~0.05 s) and touches the last one,
+      which Jineta passes at 4.3 cm: SIH's linear drag is the likeliest
+      difference (the rotor drag is the number the policy is most sensitive
+      to).
   57. The Windows parts of SITL are not run here: WSL2 with mirrored
       networking, PX4's setup script, `python -m riendas` reaching PX4 in
       WSL2 (`riendas/SITL.md`); the author's to run. PX4 was built here from
@@ -4132,6 +4445,28 @@ Phase 6c (Kalman filter):
       is the true state, its Hold and Land are Jineta's velocity autopilot,
       and its offboard-loss failsafe is Land (PX4's depends on
       COM_OBL_RC_ACT, set to Land by `riendas.sih`).
+  59. The classical baseline over PX4's rate loop flies 34 % of the narrowed
+      lab's drones (6.97 s), against 64 % over Jineta's: its attitude loop
+      was tuned over Jineta's rate loop. Retuned for PX4's (or flown through
+      PX4's own attitude loop) it would be the time to beat again.
+  60. PX4's loop in training reads its own gyro noise, drawn apart from the
+      estimator's (the same statistics, other samples); a real drone has one
+      gyro for both. Its bias (0 in the lab) PX4 would estimate and
+      subtract.
+  61. Not in PX4's loop model: its land detector (slower than the `landed`
+      rule: PX4 starts integrating later after a take-off; seen in its log),
+      the gyro's notch filters (off by default), gain compression (off for a
+      multirotor), the battery scale (off), airmode (off), PX4's estimate of
+      the gyro's bias.
+  62. The policy over PX4's loop was trained in Claude's workspace (2
+      workers, 512 drones): in the randomised lab it stopped at ~20 of the
+      training's 64 drones after ~4 M steps. The author's run of the recipe
+      (10 M of warm-up, 20 M in the lab, 1024 drones, 8 workers) is to be
+      measured (`examples.sensitivity --px4-loop`) and flown through the
+      stand-in (`--lab --px4-loop`) and SITL.
+  63. The sensitivity splits drones by numbers drawn together: a third's share
+      averages the other numbers, so it shows which number matters, not how
+      much alone (one number at a time would need a flight per value).
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -4141,16 +4476,23 @@ Phase 6c (Kalman filter):
   3.235 s, closest approach 0.130 m, as in the environment; offboard, armed,
   Hold at the finish; latency from a sample to its command median 4.5 ms,
   95 % 6.0 ms, max 26.7 ms.
-- Next, on the author's computer: fly loose end 45's best agent through the
-  stand-in on Windows (`python -m riendas --agent
-  runs/realism_course2/margin/best.npz`, the stand-in in another window),
-  and, with WSL2 and PX4 installed (`riendas/SITL.md`), through PX4 SITL.
-  Then decide with the author how the training meets PX4's rate loop (loose
-  end 55) and whether to narrow the randomisation ranges (loose end 46),
-  before phase 15 (the builder: environments and profiles from any user), or
-  a phase 14b if those decisions are a phase of their own. New chat in the
-  Project: "Seguimos con Jineta, fase 15: el constructor" (or the phase
-  decided).
+- Phase 14b done in Claude's workspace (December 2026): PX4 SITL built again
+  there (PX4 main at b5f21ea; three submodules on gitlab.com could not be
+  fetched and are not needed for SITL: `GIT_SUBMODULES_ARE_EVIL=1`; a
+  `ccache` stand-in), flown with its logger at full rate; the whole phase
+  checked step by step (every step's commit with the full test run).
+- Next, on the author's computer: apply phase 14b; fly the new policy on
+  Windows in the training's world, two windows: `python -m riendas.standin
+  --lab --px4-loop` and `python -m riendas --agent policies/px4_course.npz`;
+  train with the recipe (`python -m examples.train_realism --px4-loop
+  --start policies/first_course.npz --no-stop --warmup 10e6 --refine 20e6
+  --workers 8 --drones 1024 --out runs/px4_course`) and measure it
+  (`python -m examples.sensitivity --agent runs/px4_course/margin/best.npz
+  --px4-loop`, also on `last.npz`); optionally, loose end 45's agent's
+  sensitivity; WSL2 and SITL when convenient (loose end 57). Then phase 15
+  (the builder: environments and profiles from any user), whose profiles
+  should carry their PX4 parameters (`PX4RateParams`) and their ranges. New
+  chat in the Project: "Seguimos con Jineta, fase 15: el constructor".
 
 ## 8. Working with Claude
 
@@ -4160,7 +4502,7 @@ Phase 6c (Kalman filter):
   author writes or pastes the code, runs it locally and reports back. Visual
   explanations are welcome when a concept is hard to picture.
 - **Small verified steps:** each step ends with tests passing (`pytest -n auto`),
-  ruff clean, and a commit + push. From phase 15 on (agreed in December 2026),
+  ruff clean, and a commit + push. From phase 14b on (agreed in December 2026),
   by phases: Claude does and checks the whole phase (every step with the full
   test run in its workspace) and hands over the zips with one block that
   expands them, commits each step (the author commits: the author is the
