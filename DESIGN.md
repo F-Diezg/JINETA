@@ -4051,7 +4051,26 @@ Phase 6c (Kalman filter):
       12). Next recipe: `python -m examples.train_realism --start
       policies/first_course.npz --no-stop --refine 20e6 --workers 8 --drones
       1024 --out runs/realism_course2` (in Claude's workspace 8 M steps of it
-      took the phase 11 policy from 10 % to 22 %). The stop on the first course
+      took the phase 11 policy from 10 % to 22 %). Run on the author's computer
+      (November 2026): a first run stopped at 3.28 M steps (16 of 64 drawn
+      drones at its last evaluation); a second, whole run (20 M steps in 24
+      min with 8 workers, `runs/realism_course2`, which overwrote the first)
+      rose from 11 of 64 to 16-18 of 64 between 3 and 11 M steps (best: 18
+      of 64 at 7.2 M, `best.npz`, agent 24 903 680) and fell back to 11-13 of
+      64 by 20 M (64 drones: about +-3 by chance alone). Measured by Claude
+      on the 256 other drones of the training's own measure: the best agent
+      23.8 % finish (3.41 s on average, closest 0.8 cm), the last 21.5 %
+      (3.43 s), phase 11's 10.2 % (3.47 s). The randomised lab more than
+      doubles phase 11's share, then stops: more steps will not help;
+      narrower ranges (loose end 46) first. Not flown through PX4 yet.
+      Through the stand-in on Windows (no latency, no sensor noise, no motor
+      lag) the best agent crossed 3 gates and touched the last one, closest
+      1.7 cm, as the environment predicts with no lab effects (3 gates, the
+      last one touched at 3.07 s; also with the motor lag alone), while with
+      the lab's nominal effects (20 ms latency, sensors) it finishes in 3.293
+      s: trained only in the randomised lab, it flies best in what it was
+      trained in, and the stand-in, which has no latency or sensors of its
+      own, is not that. The stop on the first course
       is open: its last agent hovers before the last gate rather than cross it
       (1.5 m from the wall). To be decided with the author once the course is
       flown: train the stop from that policy, give the finish room (a longer
@@ -4086,8 +4105,10 @@ Phase 6c (Kalman filter):
       give one; until then the drawn maximum rotor speed (85-100 %) covers it.
   53. The latency of the real chain is not measured: the stand-in gives ~4 ms
       from a sample to its command in Claude's workspace (two processes on
-      one computer); a real link (the companion computer, a serial line,
-      motion capture) adds its own. The randomised 0-40 ms stays a choice.
+      one computer), and on the author's Windows computer median 4.5 ms, 95 %
+      6.0 ms, max 26.7 ms (163 commands; December 2026); a real link (the
+      companion computer, a serial line, motion capture) adds its own. The
+      randomised 0-40 ms stays a choice.
   54. Positioning indoors is not decided: no motion-capture lab is known.
       The design assumes motion capture (phase 12); onboard vision (visual
       odometry, optical flow) would have larger errors, and EKF2's external
@@ -4111,16 +4132,25 @@ Phase 6c (Kalman filter):
       is the true state, its Hold and Land are Jineta's velocity autopilot,
       and its offboard-loss failsafe is Land (PX4's depends on
       COM_OBL_RC_ACT, set to Land by `riendas.sih`).
-- Next, on the author's computer: finish loose end 45's training (its first
-  run stopped at 3.28 M steps, 16 of 64 drawn drones; continued as
-  `runs/realism_course3`), fly it through the stand-in (`python -m
-  riendas.standin`, then `python -m riendas --agent <best.npz>`), and, with
-  WSL2 and PX4 installed (`riendas/SITL.md`), through PX4 SITL; measure the
-  latency on Windows. Then decide with the author how the training meets
-  PX4's rate loop (loose end 55) before phase 15 (the builder: environments
-  and profiles from any user), or a phase 14b if that decision is a phase of
-  its own. New chat in the Project: "Seguimos con Jineta, fase 15: el
-  constructor" (or the phase decided).
+- Phase 14 applied on the author's computer (December 2026): its full test
+  run passed on Windows, after two Windows-only faults of UDP sockets that
+  Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
+  entry).
+- On Windows, two windows (`python -m riendas.standin`, `python -m
+  riendas`): phase 11's policy finished the lap through the stand-in in
+  3.235 s, closest approach 0.130 m, as in the environment; offboard, armed,
+  Hold at the finish; latency from a sample to its command median 4.5 ms,
+  95 % 6.0 ms, max 26.7 ms.
+- Next, on the author's computer: fly loose end 45's best agent through the
+  stand-in on Windows (`python -m riendas --agent
+  runs/realism_course2/margin/best.npz`, the stand-in in another window),
+  and, with WSL2 and PX4 installed (`riendas/SITL.md`), through PX4 SITL.
+  Then decide with the author how the training meets PX4's rate loop (loose
+  end 55) and whether to narrow the randomisation ranges (loose end 46),
+  before phase 15 (the builder: environments and profiles from any user), or
+  a phase 14b if those decisions are a phase of their own. New chat in the
+  Project: "Seguimos con Jineta, fase 15: el constructor" (or the phase
+  decided).
 
 ## 8. Working with Claude
 
