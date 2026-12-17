@@ -40,6 +40,7 @@ from jineta.jinete.px4 import PX4RateParams
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.parallel import CourseEnvPart, CourseSetEnvPart, make_parallel
+from jineta.picadero.randomization import Randomization
 from jineta.picadero.realism import IDEAL, Realism
 from jineta.picadero.recording import (
     DroneShape,
@@ -310,7 +311,7 @@ def realism_label(realism: Realism, stop: StopAfterFinish | None = None) -> str:
             ("ground effect", realism.ground_effect),
             ("sensors", realism.sensors is not None),
             (f"latency {1000 * realism.latency:.0f} ms", realism.latency > 0.0),
-            ("randomised", realism.randomization is not None),
+            (_randomised(realism), realism.randomization is not None),
             ("PX4 rate loop", realism.autopilot is not None),
             ("stop", stop is not None),
         )
@@ -319,10 +320,22 @@ def realism_label(realism: Realism, stop: StopAfterFinish | None = None) -> str:
     return ", ".join(parts) if parts else "ideal"
 
 
+def _randomised(realism: Realism) -> str:
+    """How a realism draws its drones, for its label."""
+    from jineta.picadero.randomization import NARROWED
+
+    if realism.randomization is None or realism.randomization == Randomization():
+        return "randomised"
+    if realism.randomization == NARROWED:
+        return "randomised (narrowed)"
+    return "randomised (custom ranges)"
+
+
 def realism_from_label(label: str) -> Realism:
     """The realism an agent was trained in, from its info's label
     (`realism_label`): the randomised lab, the lab (sensors without draws) or
     the ideal simulator, through PX4's rate loop if the label says so."""
+    from jineta.picadero.randomization import NARROWED
     from jineta.picadero.realism import (
         LAB,
         PX4_LAB,
@@ -332,7 +345,11 @@ def realism_from_label(label: str) -> Realism:
 
     px4 = "PX4 rate loop" in label
     if "randomised" in label:
-        return RANDOMISED_PX4_LAB if px4 else RANDOMISED_LAB
+        lab = RANDOMISED_PX4_LAB if px4 else RANDOMISED_LAB
+        ranges = NARROWED if "narrowed" in label else Randomization()
+        if lab.randomization == ranges:
+            return lab  # the preset itself
+        return replace(lab, randomization=ranges)
     if "sensors" in label:
         return PX4_LAB if px4 else LAB
     return replace(IDEAL, autopilot=PX4RateParams()) if px4 else IDEAL

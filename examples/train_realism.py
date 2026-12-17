@@ -7,7 +7,10 @@ a different drone every episode, and a stop after the finish (phase 12).
 
 The drones fly in `RANDOMISED_LAB` (motor lag, ground effect, motion-capture
 sensors, latency 0-40 ms, mass, inertia, thrust, drag and motor lag drawn every
-episode) and must stop after the last gate (`StopAfterFinish`).
+episode) and must stop after the last gate (`StopAfterFinish`). With
+`--px4-loop` (phase 14b) they fly over PX4's rate loop, its K drawn per drone,
+from the narrowed ranges (`RANDOMISED_PX4_LAB`): a policy for a drone flown
+through PX4.
 
 From scratch (the default) it trains in two stages as phase 11 did: first
 without the 5 cm margin (`--steps`), then with it (`--refine`), from the first
@@ -42,7 +45,7 @@ from jineta.doma.ppo import PPOSettings
 from jineta.picadero.baseline import BaselineAgent, BaselineSettings
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
-from jineta.picadero.realism import RANDOMISED_LAB
+from jineta.picadero.realism import RANDOMISED_LAB, RANDOMISED_PX4_LAB, Realism
 from jineta.picadero.training import (
     TRAINING_MARGIN,
     TRAINING_WEIGHTS,
@@ -57,12 +60,14 @@ BASELINE = BaselineSettings(5.0, 8.0, 5.0, 3.0, approach=2.0)
 MEASURE_SEED = 12345  # drones never flown in training (which judges with seed 0)
 
 
-def measure(agent: Agent, course, label: str, n: int = 256) -> None:
+def measure(
+    agent: Agent, course, label: str, n: int = 256, realism: Realism = RANDOMISED_LAB
+) -> None:
     """The mean action on n drawn drones (the stop included when the agent has
     the flag)."""
     stop = STOP if agent.info.get("stop") else None
     result = evaluate_drawn(
-        agent, course, n, MEASURE_SEED, realism=RANDOMISED_LAB, stop=stop,
+        agent, course, n, MEASURE_SEED, realism=realism, stop=stop,
         nearest=int(agent.info.get("nearest", 0)),
     )  # fmt: skip
     done = np.isfinite(result.lap_times)
@@ -97,7 +102,13 @@ def main() -> None:
     parser.add_argument(
         "--no-record", action="store_true", help="keep no laps for the viewer"
     )
+    parser.add_argument(
+        "--px4-loop",
+        action="store_true",
+        help="PX4's rate loop, the narrowed ranges (RANDOMISED_PX4_LAB)",
+    )
     args = parser.parse_args()
+    realism = RANDOMISED_PX4_LAB if args.px4_loop else RANDOMISED_LAB
 
     course = load_course(COURSE_FILE)
     begin = time.perf_counter()
@@ -120,7 +131,7 @@ def main() -> None:
     stop = None if args.no_stop else STOP
     weights = dataclasses.replace(TRAINING_WEIGHTS, overrun=args.overrun)
     common = {
-        "n": args.drones, "realism": RANDOMISED_LAB, "stop": stop,
+        "n": args.drones, "realism": realism, "stop": stop,
         "report": report, "workers": args.workers, "weights": weights,
         "record": not args.no_record,
     }  # fmt: skip
@@ -147,10 +158,13 @@ def main() -> None:
             agent=agent, **common,
         )  # fmt: skip
     minutes = (time.perf_counter() - begin) / 60.0
-    print(f"\nTrained in {minutes:.1f} min. In the randomised lab:")
-    measure(agent, course, f"best agent ({args.out}/margin/best.npz)")
-    measure(Agent.load("policies/first_course.npz"), course, "phase 11 policy")
-    env = CourseEnv(course, n=256, realism=RANDOMISED_LAB)
+    where = "over PX4's rate loop" if args.px4_loop else ""
+    print(f"\nTrained in {minutes:.1f} min. In the randomised lab {where}:")
+    best = f"best agent ({args.out}/margin/best.npz)"
+    measure(agent, course, best, realism=realism)
+    phase_11 = Agent.load("policies/first_course.npz")
+    measure(phase_11, course, "phase 11 policy", realism=realism)
+    env = CourseEnv(course, n=256, realism=realism)
     lap = fly(BaselineAgent(env, BASELINE), env, seed=MEASURE_SEED)
     done = lap["status"] == 1
     print(

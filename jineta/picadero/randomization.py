@@ -141,3 +141,33 @@ NONE = Randomization(
     latency=(0.0, 0.0),
     rate_loop=(1.0, 1.0),
 )
+
+
+# Narrower ranges for the drone that will fly through PX4 (phase 14b, loose
+# end 46): measured (phase 14b, examples.sensitivity) the policies fail on the
+# drones whose ranges compound to a thrust-to-weight ratio below ~1.5 (phase
+# 11's policy finishes 0 % of the third from 1.17 to 1.52 and 27.5 % of the
+# third above 1.70) and on the longest latencies (2.6 % of the third above 27
+# ms). Each range narrowed is one a real drone can be held to, so it becomes
+# a rule of its flights (riendas/FIRST_FLIGHTS.md):
+#   - mass x [0.95, 1.05]: weighed with its battery; a payload known;
+#   - thrust coefficient x [0.95, 1.05]: measured on a thrust stand;
+#   - maximum rotor speed x [0.90, 1.0]: the battery above ~3.8 V a cell
+#     under load (0.9 of 4.2 V), swapped below it;
+#   - latency [5, 30] ms: the chain from the estimate to the rate loop,
+#     measured on the author's computer through the stand-in at median 4.5
+#     ms and at most 26.7 ms (phase 14), the real chain to be measured.
+# Inertia, moment constant, body drag, the motors' lag and the rate loop's K
+# keep their ranges (no third of them failed much more than another). The
+# rotor drag keeps its range too, although its thirds differ (phase 11's
+# policy fails the least drag, the classical baseline the most): it is the
+# profile's weakest number and no rule of a flight holds it; a real drone's
+# is to be measured. The thrust-to-weight ratio (the profile's 1.90) can be
+# drawn from 1.39 to 2.10 (from 1.12 to 2.32 with the phase 12 ranges);
+# median 1.71 (1.62).
+NARROWED = Randomization(
+    mass=(0.95, 1.05),
+    thrust_coefficient=(0.95, 1.05),
+    max_rotor_speed=(0.9, 1.0),
+    latency=(0.005, 0.03),
+)

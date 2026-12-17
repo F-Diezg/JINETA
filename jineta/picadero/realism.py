@@ -36,14 +36,15 @@ chosen value, to be measured on the real drone (phase 14) and randomised in
 training: `RANDOMISED_LAB` is `LAB` with every drone drawn anew each episode
 (its latency from 0 to 40 ms, replacing the 20 ms). `PX4_LAB` and
 `RANDOMISED_PX4_LAB` are the same with PX4's rate loop at its default
-parameters (the ones SITL flies the Iris with).
+parameters (the ones SITL flies the Iris with), the drones of the latter
+drawn from narrower ranges (`randomization.NARROWED`: loose end 46).
 """
 
 from dataclasses import dataclass, replace
 
 from jineta.atalaya.estimator import MOCAP_LAB, Sensors
 from jineta.jinete.px4 import PX4RateParams
-from jineta.picadero.randomization import Randomization
+from jineta.picadero.randomization import NARROWED, Randomization
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,9 @@ RANDOMISED_LAB = Realism(
     latency=0.02,
     randomization=Randomization(),
 )
-# The same, flown through PX4's rate loop (phase 14b).
+# The same, flown through PX4's rate loop (phase 14b); its drones are drawn
+# from the narrowed ranges (`randomization.NARROWED`, loose end 46).
 PX4_LAB = replace(LAB, autopilot=PX4RateParams())
-RANDOMISED_PX4_LAB = replace(RANDOMISED_LAB, autopilot=PX4RateParams())
+RANDOMISED_PX4_LAB = replace(
+    RANDOMISED_LAB, randomization=NARROWED, autopilot=PX4RateParams()
+)

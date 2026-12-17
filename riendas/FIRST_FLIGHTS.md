@@ -15,8 +15,13 @@ before it worked.
    too, and `python -m riendas.steps` through both: the same step responses,
    or the difference known.
 3. **A policy trained for it**: its profile, its measured latency and rate
-   loop, ranges drawn around its measured numbers (loose ends 45, 46). It
-   must fly the course through PX4 SITL set up as the drone, many laps.
+   loop, ranges drawn around its measured numbers (loose ends 45, 46). The
+   rate loop is PX4's (`jineta.jinete.px4`, phase 14b) with the drone's own
+   parameters read from its PX4 (`PX4RateParams`: MC_*RATE_*, MC_*_INT_LIM,
+   MC_YAW_TQ_CUTOFF, IMU_GYRO_CUTOFF, IMU_DGYRO_CUTOFF, THR_MDL_FAC), not
+   PX4's defaults. It must fly the course through PX4 SITL set up as the
+   drone, many laps, and through the stand-in with everything on
+   (`python -m riendas.standin --lab --px4-loop`).
 4. **The room.** Its frame is the motion-capture frame; the course file
    measured in it (gates, obstacles, walls); the capture streamed to PX4
    (EKF2 with external vision) and its delay measured.
@@ -26,13 +31,19 @@ before it worked.
 1. A net or a cage around the course, nobody inside it; a person on a radio
    with a switch that takes control back (PX4 leaves offboard mode for
    Position or Hold) and a kill switch; the battery full.
-2. Hover by hand (Position mode) at 1 m: the estimate steady, PX4's hover
+2. The rules the training's ranges assume (`randomization.NARROWED`): the
+   drone weighs within 5 % of its profile (nothing added since it was
+   weighed); the battery stays above 0.9 of its full voltage under load
+   (~3.8 V a cell for a LiPo; land and swap it below); the chain from the
+   estimate to PX4's rate loop is measured, and under 30 ms. A drone outside
+   them is not one the policy was trained for.
+3. Hover by hand (Position mode) at 1 m: the estimate steady, PX4's hover
    thrust settled.
-3. `python -m riendas.steps` on the drone, small steps (0.5 rad/s), compared
+4. `python -m riendas.steps` on the drone, small steps (0.5 rad/s), compared
    with SITL.
-4. The policy at a slower course: gates wide, room around them, lap time
+5. The policy at a slower course: gates wide, room around them, lap time
    limit short; then the real course.
-5. Every flight recorded (`python -m riendas` writes the lap; PX4 its log) and
+6. Every flight recorded (`python -m riendas` writes the lap; PX4 its log) and
    looked at in `tribuna` before the next.
 
 Stop at the first thing that does not match SITL, and find why there.

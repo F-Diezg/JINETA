@@ -7,9 +7,11 @@ Flies a trained policy (by default the phase 11 policy,
 `policies/first_course.npz`, trained in the ideal simulator) on the first course
 with each effect of `picadero.realism.Realism` on its own, and with all of them
 (`LAB`: a motion-capture lab; `RANDOMISED_LAB`: the lab with every drone drawn
-anew), and prints its deterministic lap (status, lap time, closest approach)
-and how many of 64 laps flown with its own noise finish (with a randomisation,
-each of the 64 is also a different drone).
+anew), then over PX4's rate loop (phase 14b: alone, in the lab, and in the lab
+with drones drawn from the narrowed ranges), and prints its deterministic lap
+(status, lap time, closest approach) and how many of 64 laps flown with its
+own noise finish (with a randomisation, each of the 64 is also a different
+drone).
 """
 
 import argparse
@@ -21,8 +23,15 @@ from jineta.atalaya.estimator import MOCAP_LAB
 from jineta.campo.course import load_course
 from jineta.doma.policy import Agent
 from jineta.escuadron.referee import STATUS_NAMES
+from jineta.jinete.px4 import PX4RateParams
 from jineta.picadero.env import CourseEnv
-from jineta.picadero.realism import LAB, RANDOMISED_LAB, Realism
+from jineta.picadero.realism import (
+    LAB,
+    PX4_LAB,
+    RANDOMISED_LAB,
+    RANDOMISED_PX4_LAB,
+    Realism,
+)
 from jineta.picadero.training import fly
 
 
@@ -38,6 +47,9 @@ def conditions() -> dict[str, Realism]:
         "lag + 20 ms": Realism(motor_lag=True, latency=0.02),
         "lab (all)": LAB,
         "lab, drawn": RANDOMISED_LAB,
+        "PX4's loop": Realism(autopilot=PX4RateParams()),
+        "PX4 lab": PX4_LAB,
+        "PX4 lab, drawn": RANDOMISED_PX4_LAB,
     }
 
 
