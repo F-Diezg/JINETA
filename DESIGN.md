@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 13):** the physics engine is built and validated
+**Where it stands (end of phase 14):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -54,9 +54,17 @@ agent that flew them, and `tribuna`, a viewer outside the engine, plays them in
 3D (a web page drawn with three.js, in a window of its own), live while the
 training goes on or afterwards: the course, the drones with their attitude and
 their shadows, the earlier laps as fading trails coloured by how they ended,
-and the training's numbers beside them. Next: the author's run of the viewer
-and of the trainings of loose end 45 (now recorded), then phase 14, towards the
-real drone.
+and the training's numbers beside them. **Towards the real drone (phase
+14):** with no drone yet, a trained policy is flown through the interface PX4
+takes from a companion computer (`riendas`): its estimate over MAVLink in,
+collective thrust (normalised as PX4's allocation means it) and body rates
+out, offboard mode, the lap judged by Jineta's referee on the estimate,
+safety and the end of a lap. It is tested against a stand-in of PX4 made of
+Jineta and was flown against PX4 itself in software-in-the-loop (SIH set up
+as the Iris), built in Claude's workspace: the whole chain works, and phase
+11's policy does not fly the course through PX4, whose rate loop is slower
+than the one it was trained on (rise 135 ms against 83 ms). Next: decide how
+the training meets PX4's rate loop, and fly loose end 45's policy through it.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -95,6 +103,9 @@ code should be clear and every concept explained before it is used.
 - `pyproject.toml` configures pytest (`testpaths`) and ruff (line length 88, rules
   E, F, I, UP, B, RUF). VS Code's Ruff extension reads it, so the editor shows the
   same warnings as `ruff check .`
+- PX4 software-in-the-loop (phase 14) runs in WSL2 (Ubuntu inside Windows
+  11, mirrored networking): `riendas/SITL.md` says how; `python -m riendas`
+  reaches it from Windows on UDP 14540.
 - Run examples from repo root: `python -m examples.<name>`; the viewer:
   `python -m tribuna <run folder>` (phase 13), in another window while a
   training runs (`--browser`: in the web browser instead of a window); a
@@ -106,9 +117,11 @@ code should be clear and every concept explained before it is used.
   newline and fixes blank lines that are easy to lose when pasting code. In VS
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
-- The full test run, in one process, takes ~5.5 min (956 tests, in Claude's
-  workspace at the end of phase 13, without Gymnasium, whose tests are skipped
-  there; 962 with it and Node.js; its speed changes from session to session);
+- The full test run, in one process, takes ~6.5 min (1039 tests, in Claude's
+  workspace at the end of phase 14, without Gymnasium, whose tests are skipped
+  there, and with pymavlink built from its source; 1045 with Gymnasium and
+  Node.js; without pymavlink the MAVLink tests are skipped; its speed changes
+  from session to session);
   the slowest are PPO's regulator test (~14 s), the training tests (~5-15 s) and
   the batch tests that fly the first course against the reference (~5-11 s).
   `pytest -n auto` divides that by the number of cores.
@@ -350,6 +363,21 @@ code should be clear and every concept explained before it is used.
   clock (steps run, stage after stage), not the agents' steps: a second stage
   starts from an earlier best agent. Trajectories are never averaged; what can
   be averaged (how episodes ended, lap times) goes in charts beside them.
+- **From a policy to PX4 (`riendas`, phase 14):** outside `jineta/`, like
+  `tribuna`. PX4 takes collective thrust normalised to 0..1 (1: every rotor
+  at full thrust, through PX4's allocation, `riendas.thrust`) and body rates
+  [rad/s] FRD; its estimate comes as ODOMETRY (NED, BODY -> NED), asked at
+  100 Hz. A `Pilot` flies one drone from timestamped samples (the course's
+  referee judges them, the room existing only in Jineta; the policy acts
+  every 0.02 s; safety: tilt beyond 110 deg, 0.1 s without samples, an older
+  sample ignored) and says how a lap ends: hold, kill or land. An
+  `OffboardFlight` runs it over a `Link` (pymavlink): a second of setpoints,
+  offboard mode, arming, PX4's spool-up, the lap, the end; nothing is sent
+  once PX4 has left offboard mode. Each setpoint carries the time of the
+  sample it answers. Clocks and sleeps are given to it, so tests run whole
+  flights step by step against a stand-in (`StandIn`: Jineta playing PX4).
+  PX4's frame is put on the course's at the start only when asked
+  (`--align`, for SITL).
 - Type hints and docstrings on every public function.
 - Every physics module ships with tests against known analytic results.
 - Git: pull when starting, commit + push when finishing. Small commits, clear
@@ -402,7 +430,8 @@ jineta/
 │                   #   (Jineta playing PX4), sih (PX4's SIH as the Iris),
 │                   #   frame (PX4's frame on the course's), steps (rate-loop
 │                   #   step responses), __main__
-│                   #   (python -m riendas), SITL.md (PX4 in WSL2)
+│                   #   (python -m riendas), SITL.md (PX4 in WSL2),
+│                   #   FIRST_FLIGHTS.md (a protocol for a real drone)
 ├── tests/
 ├── courses/        # course files (YAML)
 ├── policies/       # trained policies kept in the repository (.npz)
@@ -443,7 +472,7 @@ only its `mavlink.py` imports pymavlink.
 | 11 | **MVP:** the Iris learns the course (reinforcement learning) | ✅ Done |
 | 12 | Realism for the real drone: motor lag, ground effect, sensor noise, latency, randomised parameters | ✅ Done |
 | 13 | 3D viewer of recorded flights | ✅ Done |
-| 14 | Towards the real drone: its profile, PX4 software-in-the-loop, offboard interface | 🔧 In progress |
+| 14 | Towards the real drone: its profile, PX4 software-in-the-loop, offboard interface | ✅ Done |
 | 15 | Builder: any user defines the environment and the drone profile | ⏳ |
 | 16 | Final README, demo video | ⏳ |
 
@@ -1519,10 +1548,19 @@ ruff clean, commit + push). Decided with the author:
    watched, with its second stage appearing; a recording of two courses; no
    message in the console). Not run here: pywebview's window (loose end 47).
 
-**Phase 14 — in progress.** Towards the real drone, without one yet: the
-policy flown through the interface a real PX4 accepts from a companion
-computer, first against a stand-in of PX4 made of Jineta, then against PX4
-itself in software-in-the-loop.
+**Phase 14 — done.** Towards the real drone, without one yet: the policy
+flown through the interface a real PX4 accepts from a companion computer
+(`riendas`): PX4's normalised thrust read in its source, the observation
+built outside the environment, a pilot that judges the lap from the
+estimate, MAVLink offboard with pymavlink, a stand-in of PX4 made of Jineta,
+and PX4 itself in software-in-the-loop with SIH set up as the Iris, built and
+run in Claude's workspace. The whole chain works against PX4; phase 11's
+policy does not fly the course through it, because PX4's rate loop is slower
+than Jineta's (measured, step 7). Changed on the way, with the author told:
+the flights in SITL and their measurements were made in Claude's workspace
+(step 7), and the real drone's profile, battery, ranges, latency and
+positioning stay loose ends (no drone). Tests: 1039 here (with pymavlink
+built from its source; 1045 with Gymnasium and Node.js), ruff clean.
 
 Plan agreed with the author at the start of the phase (each step: tests green,
 ruff clean, commit + push). Decided with the author:
@@ -1750,8 +1788,13 @@ ruff clean, commit + push). Decided with the author:
    Checked by breaking the code (7 mistakes): 5 made a test fail; the
    samples before the step counted and no interpolation survived and each
    got its own test.
-8. **Close the phase**: this document and the README; a short protocol for
-   the first real flights; the loose ends of the real drone.
+8. ✅ **Close the phase**: this document and the README;
+   `riendas/FIRST_FLIGHTS.md`, a protocol for the first flights of a policy
+   on a real drone (its profile measured, PX4 as on the drone in SITL too, a
+   policy trained for it, the room's frame; on the day: a net, a radio with
+   a switch to take control back and a kill switch, a hover by hand, small
+   rate steps, a slower course first, every flight recorded); the loose ends
+   of the real drone (51-58).
 
 ## 6. Decision log
 
@@ -3338,11 +3381,45 @@ Phase 6c (Kalman filter):
     `result`, `progress`, `samePrefix`; `SPEEDS`, `PAUSE`, `TRAILS`),
     `vendor/` (three.js r187: the module, OrbitControls, the Line2 lines;
     `LICENSE-three.txt`).
+- `riendas/` — from a trained policy to PX4 (phase 14; outside `jineta/`; only
+  `mavlink.py` and what uses it import pymavlink):
+  - `thrust.py` — `effectiveness`, `normalized_mix`, `mix`, `relative_thrusts`,
+    `thrust_scale`, `normalized_thrust`, `thrust_newtons`, `hover_thrust`,
+    `motor_signal`, `relative_thrust`; the axes `ROLL` ... `THRUST_Z`.
+  - `observation.py` — `observer_for(course, agent)`, `observe(observer,
+    state, next_gate, previous_action)` (float32); `DEFAULT_LOOKAHEAD`.
+  - `pilot.py` — `Pilot(agent, course, profile, limits, period, safety, stop,
+    margin)`: `update(t, state)` -> `Command | None`, `expired(now)`,
+    `abort(reason, ending)`, `lap(label)`, `status`, `reason`, `ending`,
+    `start`; `Command(time, action, force, thrust, rates)`, `Safety(max_tilt,
+    stale_after)`; `HOLD`, `KILL`, `LAND`.
+  - `mavlink.py` — `Link(address)`: `poll()`, `heartbeat()`, `command()`,
+    `request_odometry()`, `set_mode()`, `arm()`, `disarm(force)`,
+    `setpoint(thrust, rates, stamp)`, `set_parameter()`; `OffboardFlight(link,
+    pilot, rate, warmup, odometry_rate, timeout, spoolup, align, clock, sleep)`
+    `.run()`, `.end(ending)`; `set_parameters`, `state_from_odometry`,
+    `px4_custom_mode`, `px4_modes`, `encode_parameter`, `decode_parameter`,
+    `OffboardError`; PX4's mode numbers, `FORCE_DISARM`, `RATES_AND_THRUST`,
+    `SITL_CONNECTION`.
+  - `standin.py` — `StandIn(course, address, profile, motor_lag,
+    ground_effect, dt, offboard_loss, heartbeat_period, origin, heading,
+    unknown)`: `advance(dt)`, `run(seconds)`, `latencies`, `events`,
+    `parameters`; `summary`; `python -m riendas.standin`.
+  - `sih.py` — `sih_parameters`, `px4_parameters`, `parameters`,
+    `hover_rotor_speed`, `INTEGER_PARAMETERS`; `python -m riendas.sih`.
+  - `frame.py` — `StartFrame(px4_start, course_start)`, `yaw_of`.
+  - `steps.py` — `step_metrics`, `fly_steps`, `StepResponse`; `python -m
+    riendas.steps`.
+  - `__main__.py` — `python -m riendas [--agent] [--course] [--connection]
+    [--out] [--warmup] [--timeout] [--align]`: a lap through PX4, recorded in
+    `runs/riendas/<time>`.
+  - `SITL.md` (PX4 in WSL2), `FIRST_FLIGHTS.md` (the first real flights).
 - `policies/first_course.npz` — the policy of phase 11 on the first course
   (3.235 s; trained on the author's computer).
-- Tests (956 passing in Claude's workspace, without Gymnasium, whose module is
-  skipped there; 962 with it, and with Node.js for the page's playback, on the
-  author's computer; ruff check + ruff format clean):
+- Tests (1039 passing in Claude's workspace, without Gymnasium, whose module
+  is skipped there, with pymavlink built from its source; 1045 with Gymnasium
+  and Node.js for the page's playback, on the author's computer; without
+  pymavlink the MAVLink tests are skipped; ruff check + ruff format clean):
   - integrators (2): RK4 exact on free fall; Euler's error shrinks with dt.
   - rotation (5): 90° about z maps North to East; proper orthogonal matrix; steady
     spin about a principal axis; constant torque spins up linearly; torque-free
@@ -3735,6 +3812,40 @@ Phase 6c (Kalman filter):
     trails fading; trails of the earlier first laps; trails of the same course
     only; what the recordings say about learning; the page reads every summary
     again when the order changed.
+  - PX4's thrust (19): PX4's unit tests' effectiveness (quadrotor X,
+    hexarotor X); the Iris's against its allocation; the square X's mix by
+    hand; no coupling, roll and pitch scaled alike; a torque keeps the
+    collective; 28.27 N and hover 0.527; the envelope 10-90 %; the motor
+    model at four factors; Jineta's rotor is factor 1.
+  - observation outside the environment (5): one drone's row is the
+    environment's bit for bit (ideal, sensors, finish flag, nearest
+    surfaces); agents that do not fit refused.
+  - pilot (13): the reference engine through the pilot flies the
+    environment's lap (and with the stop); the envelope and PX4's thrust;
+    acting every 0.02 s with jittered samples; a wall, the floor, the time
+    limit, upside down, silence, an old sample; the closest approach as
+    `fly`; a recorded lap; bad settings.
+  - MAVLink (13, skipped without pymavlink): a sending connection bound and
+    receiving first, a reset skipped, resets without end (Windows); PX4's
+    mode numbers; ODOMETRY
+    (NED, body-axis velocity, refused frames and NaN); a whole lap through a
+    scripted PX4 (the order of the start, every command on the wire with
+    its sample's time, Hold); a crash kills; silence lands; PX4 leaving
+    offboard gets nothing; no PX4.
+  - stand-in (11, skipped without pymavlink): phase 11's lap through the
+    network as in training (2e-7 s); with the motor lag; a crash; free fall
+    at g; silence lands; offboard rules; ODOMETRY rates; arming on the
+    ground; aligned from another frame; the spool-up wait; `python -m
+    riendas` on the wall clock.
+  - SIH and PX4's parameters (9): SIH's numbers by hand; SIH's forces as the
+    Iris's; PX4's allocation from the parameters; every parameter in PX4
+    with its type; integers bytewise; set and confirmed by the stand-in; one
+    not known.
+  - frame (7): heading of a tilted attitude (4); the start on the course's
+    start; a turn and a shift; tilt kept.
+  - rate-loop steps (6, skipped without pymavlink): metrics in closed form
+    (first order with dead time, second order), never reaching, only after
+    the step, between samples; Jineta's loop through the stand-in.
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -3967,20 +4078,49 @@ Phase 6c (Kalman filter):
   50. The viewer shows one course at a time (c for the next): on random
       courses each recording has one lap on each validation course, and their
       trails are those of the same course in earlier recordings.
-- Next, on the author's computer: open the viewer on a recording (`python -m
-  examples.record_agent`, then `python -m tribuna runs/replays/first_course`)
-  and on the run of phase 13's step 6 if it is still there; report what looks
-  wrong or slow (loose ends 47 and 48). Then the training of loose end 45 with its new
-  recipe (phase 11's policy continued in the randomised lab, without the stop;
-  the first recipe failed, the judge is fixed; the workers' speed is measured:
-  2.26x with 8): it is recorded, so `python -m tribuna runs/realism_course2`
-  in another window shows it learning. Then decide how the stop is learned and
-  whether to narrow the randomisation ranges (loose end 46). The policy that
-  comes out of them, if it flies the drawn drones, is kept in `policies/` like
-  phase 11's. Then phase 14 (towards the real drone: its profile, PX4
-  software-in-the-loop, the offboard interface), whose step plan is drawn up
-  with the author at its start. New chat in the Project: "Seguimos con Jineta,
-  fase 14: hacia el dron real".
+  51. No real drone yet (phase 14): its profile (mass, inertia, rotors'
+      thrust and torque on a stand, motor lag, hitbox), measured, and a
+      policy trained for it (`riendas/FIRST_FLIGHTS.md`).
+  52. No battery model (decided in phase 12 for phase 14, left out in phase
+      14 with the author's agreement): only a real drone's discharge can
+      give one; until then the drawn maximum rotor speed (85-100 %) covers it.
+  53. The latency of the real chain is not measured: the stand-in gives ~4 ms
+      from a sample to its command in Claude's workspace (two processes on
+      one computer); a real link (the companion computer, a serial line,
+      motion capture) adds its own. The randomised 0-40 ms stays a choice.
+  54. Positioning indoors is not decided: no motion-capture lab is known.
+      The design assumes motion capture (phase 12); onboard vision (visual
+      odometry, optical flow) would have larger errors, and EKF2's external
+      vision and its delay are not set up yet.
+  55. PX4's rate loop is slower than Jineta's (step 7: rise 135 ms against 83
+      ms, ~30 ms more delay with its estimate) and phase 11's policy crashes
+      through it. To decide with the author: PX4's rate loop modelled in
+      Jineta for training, PX4's gains tuned to Jineta's loop, or the inner
+      loop's speed randomised in training. Loose end 45's policy (latency
+      randomised) is to be flown through PX4 first.
+  56. SIH is simpler than Jineta's Iris: linear drag (the rotor drag at
+      hover), one arm for roll (the mean of the Iris's 0.22 and 0.20 m), one
+      thrust lag (the mean of 12.5 and 25 ms), no ground effect, GPS and a
+      magnetometer instead of motion capture. SITL tests PX4, not the
+      physics.
+  57. The Windows parts of SITL are not run here: WSL2 with mirrored
+      networking, PX4's setup script, `python -m riendas` reaching PX4 in
+      WSL2 (`riendas/SITL.md`); the author's to run. PX4 was built here from
+      main (commit b5f21ea) with its Python tools taken from their sources.
+  58. The stand-in is not PX4: it checks nothing before arming, its estimate
+      is the true state, its Hold and Land are Jineta's velocity autopilot,
+      and its offboard-loss failsafe is Land (PX4's depends on
+      COM_OBL_RC_ACT, set to Land by `riendas.sih`).
+- Next, on the author's computer: finish loose end 45's training (its first
+  run stopped at 3.28 M steps, 16 of 64 drawn drones; continued as
+  `runs/realism_course3`), fly it through the stand-in (`python -m
+  riendas.standin`, then `python -m riendas --agent <best.npz>`), and, with
+  WSL2 and PX4 installed (`riendas/SITL.md`), through PX4 SITL; measure the
+  latency on Windows. Then decide with the author how the training meets
+  PX4's rate loop (loose end 55) before phase 15 (the builder: environments
+  and profiles from any user), or a phase 14b if that decision is a phase of
+  its own. New chat in the Project: "Seguimos con Jineta, fase 15: el
+  constructor" (or the phase decided).
 
 ## 8. Working with Claude
 
