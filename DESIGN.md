@@ -4463,10 +4463,33 @@ Phase 6c (Kalman filter):
       training's 64 drones after ~4 M steps. The author's run of the recipe
       (10 M of warm-up, 20 M in the lab, 1024 drones, 8 workers) is to be
       measured (`examples.sensitivity --px4-loop`) and flown through the
-      stand-in (`--lab --px4-loop`) and SITL.
+      stand-in (`--lab --px4-loop`) and SITL. Run on the author's computer
+      (December 2026, the recipe as written): the warm-up finished laps from
+      6.5 M steps on (best 3.466 s, 10.1 cm); the randomised lab took its
+      evaluations from 7 to 16 of 64 drones by 10 M and back to ~12 by 20 M,
+      its return still rising (more gates crossed, not more laps). On 1024
+      drones never flown its last agent flies 10.0 %, its best 15.6 %,
+      against 31.0 % for `policies/px4_course.npz`, which stays. Both
+      warm-ups start alike (7.3 % and 7.4 % of the same 1024 drones), so the
+      difference grew in the lab: one run of each (other seed, 1024 drones
+      against 512) cannot tell why; RL runs differ a lot. The author's agents
+      fail the same numbers, harder: the least rotor drag (0 %) and the
+      lowest thrust-to-weight (0-0.6 %). To try when it matters: the lab
+      stage again from the author's warm-up with `--drones 512` and another
+      `--seed`, to see whether the drone count or chance made the
+      difference.
   63. The sensitivity splits drones by numbers drawn together: a third's share
       averages the other numbers, so it shows which number matters, not how
       much alone (one number at a time would need a flight per value).
+  64. The stand-in's `--lab` adds its 20 ms of latency on top of the
+      network's, so the total (~21-25 ms) is more than the environment's 20
+      ms: there `policies/px4_course.npz` touched a gate in 3 of 3 laps (in
+      Claude's workspace), and with `--latency 0.016` it finished 2 of 2
+      (3.65-3.71 s). On the author's computer (network median 4.6-5.3 ms):
+      `--motor-lag --ground-effect --px4-loop` finished in 3.360 s (4.7 cm),
+      `--lab --px4-loop --latency 0.015` in 3.644 s (10.4 cm). To fix:
+      `--lab`'s latency should be the total, the network's measured share
+      taken off it.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -4481,18 +4504,15 @@ Phase 6c (Kalman filter):
   fetched and are not needed for SITL: `GIT_SUBMODULES_ARE_EVIL=1`; a
   `ccache` stand-in), flown with its logger at full rate; the whole phase
   checked step by step (every step's commit with the full test run).
-- Next, on the author's computer: apply phase 14b; fly the new policy on
-  Windows in the training's world, two windows: `python -m riendas.standin
-  --lab --px4-loop` and `python -m riendas --agent policies/px4_course.npz`;
-  train with the recipe (`python -m examples.train_realism --px4-loop
-  --start policies/first_course.npz --no-stop --warmup 10e6 --refine 20e6
-  --workers 8 --drones 1024 --out runs/px4_course`) and measure it
-  (`python -m examples.sensitivity --agent runs/px4_course/margin/best.npz
-  --px4-loop`, also on `last.npz`); optionally, loose end 45's agent's
-  sensitivity; WSL2 and SITL when convenient (loose end 57). Then phase 15
-  (the builder: environments and profiles from any user), whose profiles
-  should carry their PX4 parameters (`PX4RateParams`) and their ranges. New
-  chat in the Project: "Seguimos con Jineta, fase 15: el constructor".
+- Phase 14b applied on the author's computer (December 2026): the new policy
+  flown through the stand-in on Windows (loose end 64) and the recipe trained
+  (loose end 62). From then on Claude may read the author's repository folder
+  on his computer (read-only, through the Claude desktop app) to see runs and
+  logs for itself.
+- Next: phase 15 (the builder: environments and profiles from any user),
+  whose profiles should carry their PX4 parameters (`PX4RateParams`) and
+  their ranges; loose end 64 fixed on the way. New chat in the Project:
+  "Seguimos con Jineta, fase 15: el constructor".
 
 ## 8. Working with Claude
 
