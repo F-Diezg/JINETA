@@ -24,6 +24,7 @@ from jineta.jinete.profiles import (
     IRIS_RATE_GAINS,
     MULTIROTOR_PROFILES,
 )
+from jineta.jinete.px4 import normalized_thrust
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.recording import (
@@ -34,7 +35,6 @@ from jineta.picadero.recording import (
 )
 from jineta.picadero.training import fly
 from riendas.pilot import HOLD, KILL, LAND, Pilot, Safety
-from riendas.thrust import normalized_thrust
 
 ROOT = Path(__file__).resolve().parent.parent
 COURSE = load_course(ROOT / "courses" / "first_course.yaml")

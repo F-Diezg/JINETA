@@ -9,7 +9,7 @@ with its motor lag and the ground effect) at 100 Hz:
 
   - disarmed: the motors stop; it stands on the floor;
   - armed in offboard mode: each SET_ATTITUDE_TARGET's normalised thrust
-    (turned into newtons by `riendas.thrust`, as PX4's allocation means it)
+    (turned into newtons by `jinete.px4`, as PX4's allocation means it)
     and body rates go to Jineta's rate loop (`RatePilot`), as in training;
   - Hold (PX4's auto loiter): Jineta's velocity autopilot holds still;
   - Land: the velocity autopilot comes down at 0.7 m/s and disarms once its
@@ -51,6 +51,7 @@ from jineta.jinete.control import Autopilot, RatePilot
 from jineta.jinete.multirotor import Multirotor
 from jineta.jinete.profiles import MULTIROTOR_PROFILES, MultirotorProfile
 from jineta.jinete.proximity import GroundEffect
+from jineta.jinete.px4 import thrust_newtons
 from riendas.mavlink import (
     MAIN_MODE_AUTO,
     MAIN_MODE_OFFBOARD,
@@ -63,7 +64,6 @@ from riendas.mavlink import (
     receive,
     windows_safe,
 )
-from riendas.thrust import thrust_newtons
 
 LAND_SPEED = 0.7  # [m/s] down, while landing (chosen)
 STREAM_NEEDED = 0.5  # [s]: offboard mode is refused without a setpoint since

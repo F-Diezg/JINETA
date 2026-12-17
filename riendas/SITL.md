@@ -54,3 +54,33 @@ The Windows and WSL2 parts are the author's to check.
 PX4 sends to UDP 14540 on its own computer; with mirrored networking that is
 Windows' too. Without it, run `python -m riendas` inside Ubuntu instead (the
 repository cloned there, its own `.venv`).
+
+## PX4's own log of its rate loop (phase 14b)
+
+`tests/data/px4_sitl_rate_loop.npz`, which checks `jineta.jinete.px4` against
+PX4, was written from PX4's flight log of a flight in SITL (Claude's
+workspace, PX4 main at b5f21ea). To write another one:
+
+1. Before starting PX4, in its folder
+   `build/px4_sitl_sih/rootfs/fs/etc/logging/`, a file `logger_topics.txt`
+   with the topics PX4 does not log at full rate by default:
+
+   ```
+   sensor_gyro 0
+   control_allocator_status 0
+   vehicle_land_detected 0
+   vehicle_control_mode 0
+   rate_ctrl_status 0
+   ```
+
+2. In PX4's console (`pxh>`): `param set SDLOG_PROFILE 147` (its default 131
+   plus the high-rate topics), `param save`; stop PX4 and start it again.
+3. Fly (`python -m riendas.steps`, `python -m riendas --align`). Each flight
+   is logged in `build/px4_sitl_sih/rootfs/fs/log/<date>/<time>.ulg`.
+4. `pip install pyulog`, then `python -m riendas.px4log <log.ulg> <out.npz>
+   --windows 15.8:16.6 28.3:31.0` (seconds from the log's first torque
+   setpoint; pick the windows flown in offboard mode).
+
+In SITL with SIH the loop runs at 250 Hz (`IMU_INTEG_RATE` 250, set by PX4's
+`px4-rc.simulator`); on a flight controller it runs at the gyro's rate
+(`IMU_GYRO_RATEMAX`, 800 Hz for a multirotor).

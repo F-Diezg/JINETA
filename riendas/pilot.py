@@ -22,7 +22,7 @@ For every sample, in this order:
      (`riendas.observation`), the agent's mean action is turned into a
      collective thrust [N] and body rates [rad/s] by the training's envelope
      (`ActionLimits`), and the thrust into PX4's normalised thrust
-     (`riendas.thrust`). Between two actions the last command holds, as in
+     (`jinete.px4`). Between two actions the last command holds, as in
      training.
 
 The lap clock starts at the first sample (`t0`): the drone standing on the
@@ -53,11 +53,11 @@ from jineta.campo.referee import Referee
 from jineta.doma.policy import Agent
 from jineta.jinete.contact import resting_height
 from jineta.jinete.profiles import MULTIROTOR_PROFILES, MultirotorProfile
+from jineta.jinete.px4 import normalized_thrust
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.recording import Lap
 from jineta.picadero.spaces import ACTION_SIZE, ActionLimits, autopilot_envelope
 from riendas.observation import DEFAULT_LOOKAHEAD, observe, observer_for
-from riendas.thrust import normalized_thrust
 
 # Ends of a lap and what the autopilot should do then.
 HOLD, KILL, LAND = "hold", "kill", "land"

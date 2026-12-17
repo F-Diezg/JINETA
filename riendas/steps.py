@@ -27,6 +27,7 @@ import numpy as np
 import numpy.typing as npt
 
 from jineta.jinete.profiles import IRIS
+from jineta.jinete.px4 import hover_thrust
 from riendas.mavlink import (
     MAIN_MODE_AUTO,
     MAIN_MODE_OFFBOARD,
@@ -34,7 +35,6 @@ from riendas.mavlink import (
     SUB_MODE_AUTO_LAND,
     Link,
 )
-from riendas.thrust import hover_thrust
 
 AXES = ("roll", "pitch", "yaw")
 

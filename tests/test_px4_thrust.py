@@ -1,6 +1,6 @@
-"""PX4's view of thrust (riendas.thrust): its effectiveness matrix and normalised
-mix against PX4's own unit tests and hand-computed values, the Iris's
-normalised thrust, and PX4's motor model."""
+"""PX4's view of thrust (jinete.px4; riendas.thrust until phase 14b): its
+effectiveness matrix and normalised mix against PX4's own unit tests and
+hand-computed values, the Iris's normalised thrust, and PX4's motor model."""
 
 import numpy as np
 import pytest
@@ -8,8 +8,7 @@ import pytest
 from jineta.core.environment import GRAVITY
 from jineta.jinete.multirotor import MultirotorParams, Rotor
 from jineta.jinete.profiles import IRIS, IRIS_GAINS
-from jineta.picadero.spaces import autopilot_envelope
-from riendas.thrust import (
+from jineta.jinete.px4 import (
     PITCH,
     ROLL,
     THRUST_X,
@@ -27,6 +26,7 @@ from riendas.thrust import (
     thrust_newtons,
     thrust_scale,
 )
+from jineta.picadero.spaces import autopilot_envelope
 
 
 def unit_rotors(positions, spins, moment_constant=0.05) -> MultirotorParams:

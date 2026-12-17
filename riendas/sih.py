@@ -27,7 +27,7 @@ profile as closely as its parameters allow:
 SIH's thrust is proportional to its motor command, so PX4's motor model is
 linear (THR_MDL_FAC = 0) and its allocation (CA_ROTOR*: the profile's rotor
 positions, spins and thrust) makes a normalised thrust t give t of every
-rotor's maximum, as `riendas.thrust` reads it; PX4's hover thrust
+rotor's maximum, as `jinete.px4` reads it; PX4's hover thrust
 MPC_THR_HOVER is set to `thrust.hover_thrust`.
 
 For a lap from a companion computer with no radio and no ground station:
@@ -48,7 +48,7 @@ import numpy as np
 from jineta.core.environment import GRAVITY
 from jineta.jinete.multirotor import MultirotorParams
 from jineta.jinete.profiles import MULTIROTOR_PROFILES
-from riendas.thrust import hover_thrust
+from jineta.jinete.px4 import hover_thrust
 
 # PX4 parameters that are integers (the rest are floats).
 INTEGER_PARAMETERS = frozenset(

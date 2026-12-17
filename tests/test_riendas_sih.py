@@ -1,7 +1,7 @@
 """PX4's SIH and allocation set up as the Iris (riendas.sih), and PX4's
 parameters over MAVLink (riendas.mavlink.set_parameters, against the stand-in):
 each number by hand, SIH's forces against Jineta's at hover and in a roll,
-PX4's allocation from the parameters against riendas.thrust, integers encoded
+PX4's allocation from the parameters against jinete.px4, integers encoded
 bytewise as PX4 does."""
 
 import socket
@@ -14,6 +14,7 @@ import pytest
 from jineta.campo.course import load_course
 from jineta.core.environment import GRAVITY
 from jineta.jinete.profiles import IRIS
+from jineta.jinete.px4 import effectiveness, hover_thrust, normalized_mix
 from riendas.sih import (
     INTEGER_PARAMETERS,
     hover_rotor_speed,
@@ -21,7 +22,6 @@ from riendas.sih import (
     px4_parameters,
     sih_parameters,
 )
-from riendas.thrust import effectiveness, hover_thrust, normalized_mix
 
 ROOT = Path(__file__).resolve().parent.parent
 COURSE = load_course(ROOT / "courses" / "first_course.yaml")
