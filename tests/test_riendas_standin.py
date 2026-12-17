@@ -4,7 +4,8 @@ the other, step by step: phase 11's lap is flown as in training, the latency
 from a sample to its command is measured, the drone holds after the finish,
 lands when the pilot stops hearing it, falls when it is killed, and PX4's own
 rules (no offboard mode without setpoints, the failsafe when they stop) are
-kept. Skipped without pymavlink."""
+kept; with PX4's rate loop, a latency and sensors (phase 14b) it flies a
+policy in the world it was trained in. Skipped without pymavlink."""
 
 import socket
 from pathlib import Path
@@ -14,8 +15,10 @@ import pytest
 
 pytest.importorskip("pymavlink")
 
+from jineta.atalaya.estimator import MOCAP_LAB
 from jineta.campo.course import load_course
 from jineta.doma.policy import Agent
+from jineta.jinete.px4 import PX4RateParams, PX4RatePilot
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.realism import Realism
 from jineta.picadero.training import fly
@@ -307,3 +310,89 @@ def test_the_lap_waits_for_the_motors_to_spool_up():
     armed = float(next(e for e in stand_in.events if e.endswith("armed")).split()[0])
     first_sample = flight.pilot.t0
     assert first_sample - armed >= 1.5 - 0.011
+
+
+# ---- phase 14b: PX4's rate loop, a latency and sensors -------------------------
+
+
+def test_through_px4s_loop_the_lap_is_the_environments_over_it():
+    """With PX4's rate loop the stand-in flies phase 11's policy as the
+    environment over PX4's loop does: it crashes, at the same moment and
+    place within the float32 rounding of the estimate."""
+    px4 = Realism(autopilot=PX4RateParams())
+    lap = fly(PHASE_11, CourseEnv(COURSE, n=1, realism=px4), record=True)
+    flight, stand_in = fly_through(standin_kwargs={"px4": PX4RateParams()})
+    assert isinstance(stand_in.rate_pilot, PX4RatePilot)
+    assert flight.pilot.status == "crashed" and lap["status"][0] == 2
+    assert flight.pilot.crash_time == pytest.approx(lap["crash_time"][0], abs=1e-3)
+    np.testing.assert_allclose(
+        flight.pilot.crash_point, lap["crash_point"][0], atol=1e-3
+    )
+
+
+def test_a_latency_holds_each_setpoint_before_the_rate_loop():
+    """A command reaches the stand-in 1 ms after its sample; 19 ms more make
+    it act two physics steps after the sample, as the environment's 20 ms of
+    latency do: the lap is the environment's with that latency."""
+    lap = fly(PHASE_11, CourseEnv(COURSE, n=1, realism=Realism(latency=0.02)))
+    flight, stand_in = fly_through(standin_kwargs={"latency": 0.019})
+    assert np.median(stand_in.latencies) == pytest.approx(0.001, abs=1e-6)
+    status = {1: "finished", 2: "crashed", 3: "timeout"}[int(lap["status"][0])]
+    assert flight.pilot.status == status
+    if status == "finished":
+        assert flight.pilot.lap_time == pytest.approx(lap["lap_time"][0], abs=1e-4)
+    else:
+        assert flight.pilot.crash_time == pytest.approx(lap["crash_time"][0], abs=1e-3)
+    with pytest.raises(ValueError):
+        StandIn(COURSE, f"udpout:127.0.0.1:{free_port()}", latency=-0.01)
+
+
+def test_with_sensors_it_reports_the_onboard_estimate():
+    """With sensors the ODOMETRY is the estimate of `atalaya.estimator`
+    (motion capture and IMU), not the true state, and PX4's loop reads a
+    gyro with the sensors' noise."""
+    stand_in = StandIn(
+        COURSE,
+        f"udpout:127.0.0.1:{free_port()}",
+        px4=PX4RateParams(),
+        sensors=MOCAP_LAB,
+        seed=3,
+    )
+    try:
+        assert stand_in.rate_pilot.gyro_noise == pytest.approx(
+            MOCAP_LAB.gyro_noise_density / np.sqrt(stand_in.dt)
+        )
+        stand_in.armed = True
+        stand_in.mode = (MAIN_MODE_OFFBOARD, 0)
+        stand_in.last_setpoint = np.inf  # no failsafe in this test
+        stand_in.thrust, stand_in.rates = 0.6, np.array([0.2, 0.0, 0.0])
+        for _ in range(50):
+            stand_in.advance(0.01)
+        reported = stand_in.reported()
+        np.testing.assert_array_equal(reported, stand_in.estimator.estimate[0])
+        error = reported[0:3] - stand_in.state[0:3]
+        assert 0.0 < np.max(np.abs(error)) < 0.01
+    finally:
+        stand_in.close()
+
+
+def test_the_command_line_names_the_lab_it_plays(monkeypatch, capsys):
+    from riendas import standin
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "standin",
+            "--lab",
+            "--px4-loop",
+            "--seconds",
+            "0.05",
+            "--address",
+            f"udpout:127.0.0.1:{free_port()}",
+        ],
+    )
+    standin.main()
+    out = capsys.readouterr().out
+    for effect in ("motor lag", "ground effect", "sensors", "latency 20 ms"):
+        assert effect in out
+    assert "PX4's rate loop" in out

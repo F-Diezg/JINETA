@@ -22,10 +22,17 @@ with its motor lag and the ground effect) at 100 Hz:
     the last 0.5 s, and left for Land when none has for `offboard_loss` (1 s;
     PX4's COM_OF_LOSS_T; what PX4 then does depends on its COM_OBL_RC_ACT).
 
-It is not PX4: its rate loop is Jineta's, its estimate is the true state
-(rounded to float32 by MAVLink), and it checks nothing before arming. What it
-checks is everything on our side of the link: the messages, the order of
-the start, the timing, and the latency from a sample to the command that
+It is not PX4: its rate loop is Jineta's unless it is given PX4's
+(`px4`, phase 14b: `jinete.px4`, PX4's loop as PX4 runs it), its estimate is
+the true state (rounded to float32 by MAVLink) unless it is given sensors
+(`sensors`: the onboard estimate of `atalaya.estimator` is what it reports,
+and PX4's loop reads a gyro with their noise), and it checks nothing before
+arming. A `latency` [s] holds each setpoint that long before the rate loop
+gets it (the rest of a real chain: the companion computer, a serial line),
+on top of the network's own. With all of them (`--lab --px4-loop`) a policy
+flies in the world it was trained in, behind a real network. What it checks
+is everything on our side of the link: the messages, the order of the
+start, the timing, and the latency from a sample to the command that
 answers it (each command carries its sample's time, `Link.setpoint`), which
 it keeps in `latencies`.
 
@@ -42,6 +49,7 @@ from pathlib import Path
 
 import numpy as np
 
+from jineta.atalaya.estimator import MOCAP_LAB, BatchEstimator, Sensors
 from jineta.campo.course import Course, load_course
 from jineta.core import quaternion
 from jineta.core.integrators import rk4_step
@@ -51,7 +59,7 @@ from jineta.jinete.control import Autopilot, RatePilot
 from jineta.jinete.multirotor import Multirotor
 from jineta.jinete.profiles import MULTIROTOR_PROFILES, MultirotorProfile
 from jineta.jinete.proximity import GroundEffect
-from jineta.jinete.px4 import thrust_newtons
+from jineta.jinete.px4 import PX4RateParams, PX4RatePilot, thrust_newtons
 from riendas.mavlink import (
     MAIN_MODE_AUTO,
     MAIN_MODE_OFFBOARD,
@@ -85,6 +93,10 @@ class StandIn:
     origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
     heading: float = 0.0
     unknown: frozenset[str] = frozenset()
+    px4: PX4RateParams | None = None
+    sensors: Sensors | None = None
+    latency: float = 0.0
+    seed: int = 0
     time: float = field(default=0.0, init=False)
     armed: bool = field(default=False, init=False)
     mode: tuple[int, int] = field(
@@ -107,11 +119,34 @@ class StandIn:
             motor_lag=self.motor_lag,
             ground_effect=GroundEffect() if self.ground_effect else None,
         )
-        self.rate_pilot = RatePilot(self.vehicle, gains.rate, self.dt, landed=True)
+        if not self.latency >= 0.0:
+            raise ValueError("latency must be >= 0")
+        self.rng = np.random.default_rng(self.seed)
+        self.rate_pilot: RatePilot | PX4RatePilot
+        if self.px4 is None:
+            self.rate_pilot = RatePilot(self.vehicle, gains.rate, self.dt, landed=True)
+        else:
+            noise = 0.0 if self.sensors is None else self.sensors.gyro_noise_density
+            self.rate_pilot = PX4RatePilot(
+                self.vehicle,
+                self.px4,
+                self.dt,
+                landed=True,
+                gyro_noise=noise / np.sqrt(self.dt),
+                rng=self.rng,
+            )
         self.autopilot = Autopilot(self.vehicle, gains, self.dt, landed=True)
         self.state = self.vehicle.initial_state(
             self.course.start_state(resting_height(gear, params.mass))
         )
+        self.estimator: BatchEstimator | None = None
+        if self.sensors is not None:
+            self.estimator = BatchEstimator(self.sensors, 1, self.dt)
+            self.estimator.reset(None, self.state[None, :13], self.rng)
+        # Setpoints on their way to the rate loop with a latency: (time due,
+        # thrust, rates); a physics step starting at or after the time due
+        # flies it.
+        self.pending: list[tuple[float, float, np.ndarray]] = []
         self.physics_time = 0.0
         self.thrust = 0.0
         self.rates = np.zeros(3)
@@ -177,10 +212,12 @@ class StandIn:
         if not msg.type_mask & MAV.ATTITUDE_TARGET_TYPEMASK_ATTITUDE_IGNORE:
             return  # only body rates and thrust are flown here
         self.last_setpoint = self.time
-        self.thrust = float(np.clip(msg.thrust, 0.0, 1.0))
-        self.rates = np.array(
-            [msg.body_roll_rate, msg.body_pitch_rate, msg.body_yaw_rate]
-        )
+        rates = np.array([msg.body_roll_rate, msg.body_pitch_rate, msg.body_yaw_rate])
+        thrust = float(np.clip(msg.thrust, 0.0, 1.0))
+        if self.latency > 0.0:  # the rate loop gets it that much later
+            self.pending.append((self.time + self.latency, thrust, rates))
+        else:
+            self.thrust, self.rates = thrust, rates
         if self.mode[0] == MAIN_MODE_OFFBOARD and self.armed and msg.thrust > 0:
             stamp = msg.time_boot_ms / 1000.0
             if 0.0 < self.time - stamp < 1.0:
@@ -249,10 +286,14 @@ class StandIn:
         )
 
     def reported(self) -> np.ndarray:
-        """The state as PX4 would report it: in a frame whose origin is the
+        """The state as PX4 would report it (the true state, or the estimate
+        with sensors): in a frame whose origin is the
         course's point `origin` and whose x axis has the course heading
         `heading` (PX4 SITL's frame starts where it booted, x north)."""
-        y = self.state[:13].copy()
+        if self.estimator is None:
+            y = self.state[:13].copy()
+        else:
+            y = self.estimator.estimate[0].copy()
         turn = quaternion.from_euler(0.0, 0.0, -self.heading)
         r = quaternion.to_matrix(turn)
         y[0:3] = r @ (y[0:3] - np.asarray(self.origin))
@@ -282,6 +323,8 @@ class StandIn:
     def _step(self) -> None:
         """One physics step from `physics_time`, with what PX4 would command."""
         t, y = self.physics_time, self.state
+        while self.pending and self.pending[0][0] <= t + 1e-9:
+            _, self.thrust, self.rates = self.pending.pop(0)
         if not self.armed:
             self.vehicle.rotor_speed_command = np.zeros(len(self.vehicle.params.rotors))
         elif self.mode[0] == MAIN_MODE_OFFBOARD:
@@ -299,6 +342,8 @@ class StandIn:
         self.state = normalize_attitude(
             rk4_step(self.vehicle.derivative, t, y, self.dt)
         )
+        if self.estimator is not None:
+            self.estimator.step(y[None, :13], self.state[None, :13], self.rng)
 
 
 def summary(stand_in: StandIn) -> str:
@@ -321,15 +366,43 @@ def main() -> None:
     parser.add_argument("--address", default="udpout:127.0.0.1:14540")
     parser.add_argument("--motor-lag", action="store_true")
     parser.add_argument("--ground-effect", action="store_true")
+    parser.add_argument(
+        "--px4-loop", action="store_true", help="PX4's rate loop instead of Jineta's"
+    )
+    parser.add_argument(
+        "--sensors", action="store_true", help="report the onboard estimate"
+    )
+    parser.add_argument("--latency", type=float, default=0.0, help="[s], added")
+    parser.add_argument(
+        "--lab",
+        action="store_true",
+        help="the lab of phase 12: motor lag, ground effect, sensors, 20 ms",
+    )
     parser.add_argument("--seconds", type=float, default=np.inf)
     args = parser.parse_args()
+    lab = args.lab
     stand_in = StandIn(
         load_course(Path(args.course)),
         args.address,
-        motor_lag=args.motor_lag,
-        ground_effect=args.ground_effect,
+        motor_lag=args.motor_lag or lab,
+        ground_effect=args.ground_effect or lab,
+        px4=PX4RateParams() if args.px4_loop else None,
+        sensors=MOCAP_LAB if args.sensors or lab else None,
+        latency=args.latency if args.latency > 0.0 or not lab else 0.02,
     )
+    effects = [
+        name
+        for name, on in (
+            ("motor lag", stand_in.motor_lag),
+            ("ground effect", stand_in.ground_effect),
+            ("sensors", stand_in.sensors is not None),
+            (f"latency {1000 * stand_in.latency:.0f} ms", stand_in.latency > 0.0),
+            ("PX4's rate loop", stand_in.px4 is not None),
+        )
+        if on
+    ]
     print(f"Jineta as PX4, sending to {args.address}; Ctrl+C to stop")
+    print(f"  {', '.join(effects) if effects else 'no lab effects'}")
     try:
         stand_in.run(args.seconds)
     finally:
