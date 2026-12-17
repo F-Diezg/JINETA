@@ -31,7 +31,11 @@ with `sensors` the observation
 is built from each drone's onboard estimate (`atalaya.estimator`) instead of
 its true state; with a `latency` every command reaches the rate loop that many
 physics steps late (a ring of commands on their way, cleared when a drone
-restarts). The reward and the referee always judge the true flight.
+restarts). The reward and the referee always judge the true flight. With an
+`autopilot` the rate loop is PX4's (phase 14b): the policy's commands go to
+PX4's loop, at the same 100 Hz (PX4's own rate barely changes its response:
+`jinete.px4`), its gyro noisy with the sensors' noise, its K drawn per drone
+with the randomisation.
 
 `info` (arrays, one entry per drone; meaningful where `done = terminated |
 truncated`):
@@ -61,6 +65,7 @@ from jineta.campo.course import Course
 from jineta.escuadron.contact import BatchGroundContact
 from jineta.escuadron.control import BatchRatePilot
 from jineta.escuadron.multirotor import BatchMultirotor
+from jineta.escuadron.px4 import BatchPX4RatePilot
 from jineta.escuadron.referee import CRASHED, FINISHED, FLYING, TIMEOUT, batch_referee
 from jineta.escuadron.simulation import BatchFlight
 from jineta.jinete.contact import resting_height
@@ -151,7 +156,19 @@ class CourseEnv:
         self.flight = BatchFlight(
             self.vehicles, referee, self.dt, np.tile(self.start, (self.n, 1))
         )
-        self.pilot = BatchRatePilot(self.vehicles, gains.rate, self.dt, landed=True)
+        self.pilot: BatchRatePilot | BatchPX4RatePilot
+        if self.realism.autopilot is None:
+            self.pilot = BatchRatePilot(self.vehicles, gains.rate, self.dt, landed=True)
+        else:
+            sensors = self.realism.sensors
+            noise = 0.0 if sensors is None else sensors.gyro_noise_density
+            self.pilot = BatchPX4RatePilot(
+                self.vehicles,
+                self.realism.autopilot,
+                self.dt,
+                landed=True,
+                gyro_noise=noise / np.sqrt(self.dt),
+            )
         self.estimator = None
         if self.realism.sensors is not None:
             self.estimator = BatchEstimator(self.realism.sensors, self.n, self.dt)
@@ -171,7 +188,13 @@ class CourseEnv:
         self.previous_action = np.zeros((self.n, ACTION_SIZE))
         self.episode_return = np.zeros(self.n)
         self.episode_steps = np.zeros(self.n, dtype=int)
-        self.np_random = np.random.default_rng()
+        self._use_generator(np.random.default_rng())
+
+    def _use_generator(self, rng: np.random.Generator) -> None:
+        """Draw everything (sensors, randomisation, PX4's gyro) from `rng`."""
+        self.np_random = rng
+        if isinstance(self.pilot, BatchPX4RatePilot):
+            self.pilot.rng = rng
 
     @property
     def observation_space(self) -> BoxSpace:
@@ -193,7 +216,7 @@ class CourseEnv:
         and an empty info. `seed` seeds `np_random`, which draws the sensors'
         noise (and the randomisation of phase 12)."""
         if seed is not None:
-            self.np_random = np.random.default_rng(seed)
+            self._use_generator(np.random.default_rng(seed))
         self._restart(np.ones(self.n, dtype=bool))
         return self._observe(), {}
 
@@ -328,6 +351,10 @@ class CourseEnv:
             )
             self.vehicles.set_parameters(drones, **values)
             self.delays[drones] = np.round(latency / self.dt).astype(int)
+            if isinstance(self.pilot, BatchPX4RatePilot):
+                self.pilot.rate_loop.k_factor[drones] = randomization.draw_rate_loop(
+                    self.np_random, int(np.sum(drones))
+                )
         self.pending_thrust[:, drones] = 0.0
         self.pending_rates[:, drones] = 0.0
         if self.estimator is not None:

@@ -25,7 +25,7 @@ are the evaluation's own.
 
 import csv
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +36,7 @@ from jineta.doma.policy import Agent
 from jineta.doma.ppo import PPO, PPOSettings
 from jineta.escuadron.referee import CRASHED, FINISHED, STATUS_NAMES, TIMEOUT
 from jineta.jinete.profiles import MULTIROTOR_PROFILES
+from jineta.jinete.px4 import PX4RateParams
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.parallel import CourseEnvPart, CourseSetEnvPart, make_parallel
@@ -310,6 +311,7 @@ def realism_label(realism: Realism, stop: StopAfterFinish | None = None) -> str:
             ("sensors", realism.sensors is not None),
             (f"latency {1000 * realism.latency:.0f} ms", realism.latency > 0.0),
             ("randomised", realism.randomization is not None),
+            ("PX4 rate loop", realism.autopilot is not None),
             ("stop", stop is not None),
         )
         if on
@@ -320,14 +322,20 @@ def realism_label(realism: Realism, stop: StopAfterFinish | None = None) -> str:
 def realism_from_label(label: str) -> Realism:
     """The realism an agent was trained in, from its info's label
     (`realism_label`): the randomised lab, the lab (sensors without draws) or
-    the ideal simulator."""
-    from jineta.picadero.realism import LAB, RANDOMISED_LAB
+    the ideal simulator, through PX4's rate loop if the label says so."""
+    from jineta.picadero.realism import (
+        LAB,
+        PX4_LAB,
+        RANDOMISED_LAB,
+        RANDOMISED_PX4_LAB,
+    )
 
+    px4 = "PX4 rate loop" in label
     if "randomised" in label:
-        return RANDOMISED_LAB
+        return RANDOMISED_PX4_LAB if px4 else RANDOMISED_LAB
     if "sensors" in label:
-        return LAB
-    return IDEAL
+        return PX4_LAB if px4 else LAB
+    return replace(IDEAL, autopilot=PX4RateParams()) if px4 else IDEAL
 
 
 def record_agent(

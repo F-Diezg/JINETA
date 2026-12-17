@@ -32,7 +32,11 @@ The ranges are chosen here, not measured (the real drone is measured in phase
     (the body drag is a generic PX4 default);
   - motor time constants x [0.5, 2] (log), one factor for both: the Iris's are
     the simulator's, not a measurement;
-  - latency [0, 40] ms: 20 ms is the chosen nominal (`realism.LAB`).
+  - latency [0, 40] ms: 20 ms is the chosen nominal (`realism.LAB`);
+  - rate loop x [0.8, 1.25] (log), a factor on every K of PX4's rate loop
+    (phase 14b; drawn only when the environment flies PX4's loop,
+    `draw_rate_loop`): a real drone's PX4 is tuned to it, so its loop is not
+    exactly the defaults'.
 """
 
 from dataclasses import dataclass
@@ -58,9 +62,10 @@ class Randomization:
     body_drag: Range = (0.5, 2.0)
     motor_time_constant: Range = (0.5, 2.0)
     latency: Range = (0.0, 0.04)
+    rate_loop: Range = (0.8, 1.25)
 
     # Ranges drawn uniformly in their logarithm.
-    LOG = ("rotor_drag", "body_drag", "motor_time_constant")
+    LOG = ("rotor_drag", "body_drag", "motor_time_constant", "rate_loop")
 
     def __post_init__(self) -> None:
         for name in (
@@ -72,6 +77,7 @@ class Randomization:
             "rotor_drag",
             "body_drag",
             "motor_time_constant",
+            "rate_loop",
         ):
             low, high = getattr(self, name)
             if not 0.0 < low <= high:
@@ -110,6 +116,12 @@ class Randomization:
         }
         return values, rng.uniform(*self.latency, k)
 
+    def draw_rate_loop(self, rng: np.random.Generator, k: int) -> np.ndarray:
+        """The factors on PX4's K of k new drones' rate loops (k,). Drawn after
+        `draw`, and only for PX4's loop, so the draws of an environment over
+        Jineta's loop are those of phase 12."""
+        return self._draw("rate_loop", rng, k)
+
     @property
     def max_latency(self) -> float:
         return self.latency[1]
@@ -127,4 +139,5 @@ NONE = Randomization(
     body_drag=(1.0, 1.0),
     motor_time_constant=(1.0, 1.0),
     latency=(0.0, 0.0),
+    rate_loop=(1.0, 1.0),
 )

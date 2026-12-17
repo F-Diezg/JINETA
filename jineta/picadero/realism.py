@@ -21,6 +21,12 @@ flies exactly as before phase 12, and each effect can be measured on its own.
 - randomization: every episode each drone gets its own numbers (mass, inertia,
   thrust, drag, motor lag, ... and latency) drawn around the profile's
   (`picadero.randomization`); None: the profile's numbers.
+- autopilot: the rate loop under the policy is PX4's (`jinete.px4`, phase
+  14b) with these parameters, as on a real drone flown through PX4; None:
+  Jineta's (`jinete.control.RateController`, faster than PX4's: phase 14,
+  step 7). With sensors, PX4's loop reads a gyro with their noise; with a
+  randomisation, each drone's loop gets its own factor on PX4's K
+  (`Randomization.rate_loop`).
 
 `LAB` switches every effect but the randomisation on with the values of a
 motion-capture lab
@@ -28,12 +34,15 @@ motion-capture lab
 the latency from a companion computer to PX4's rate loop was found: 20 ms is a
 chosen value, to be measured on the real drone (phase 14) and randomised in
 training: `RANDOMISED_LAB` is `LAB` with every drone drawn anew each episode
-(its latency from 0 to 40 ms, replacing the 20 ms).
+(its latency from 0 to 40 ms, replacing the 20 ms). `PX4_LAB` and
+`RANDOMISED_PX4_LAB` are the same with PX4's rate loop at its default
+parameters (the ones SITL flies the Iris with).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from jineta.atalaya.estimator import MOCAP_LAB, Sensors
+from jineta.jinete.px4 import PX4RateParams
 from jineta.picadero.randomization import Randomization
 
 
@@ -47,6 +56,7 @@ class Realism:
     sensors: Sensors | None = None
     latency: float = 0.0
     randomization: Randomization | None = None
+    autopilot: PX4RateParams | None = None
 
     def __post_init__(self) -> None:
         if not self.latency >= 0.0:
@@ -75,3 +85,6 @@ RANDOMISED_LAB = Realism(
     latency=0.02,
     randomization=Randomization(),
 )
+# The same, flown through PX4's rate loop (phase 14b).
+PX4_LAB = replace(LAB, autopilot=PX4RateParams())
+RANDOMISED_PX4_LAB = replace(RANDOMISED_LAB, autopilot=PX4RateParams())
