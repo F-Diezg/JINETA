@@ -390,6 +390,8 @@ jineta/
 │                   #   meshes), server (what the page asks for), __main__
 │                   #   (python -m tribuna: the server and the window), web/
 │                   #   (the page: viewer.js, playback.js, three.js in vendor/)
+├── riendas/        # from a policy to PX4 (phase 14): thrust (PX4's normalised
+│                   #   thrust, allocation and motor model)
 ├── tests/
 ├── courses/        # course files (YAML)
 ├── policies/       # trained policies kept in the repository (.npz)
@@ -407,7 +409,8 @@ works on stacks); `doma` imports only NumPy; `picadero` imports all of them and
 nothing in `jineta` imports `picadero`. `tribuna` sits outside `jineta/`: it
 imports `jineta` (to read recordings and courses, and for quaternions), never
 runs the physics, and nothing imports it; only its `__main__.py` imports
-pywebview (and only to open the window).
+pywebview (and only to open the window). `riendas` (phase 14) also sits
+outside: it imports `jineta`, and nothing in `jineta` or `tribuna` imports it.
 
 ## 5. Roadmap
 
@@ -428,7 +431,7 @@ pywebview (and only to open the window).
 | 11 | **MVP:** the Iris learns the course (reinforcement learning) | ✅ Done |
 | 12 | Realism for the real drone: motor lag, ground effect, sensor noise, latency, randomised parameters | ✅ Done |
 | 13 | 3D viewer of recorded flights | ✅ Done |
-| 14 | Towards the real drone: its profile, PX4 software-in-the-loop, offboard interface | ⏳ |
+| 14 | Towards the real drone: its profile, PX4 software-in-the-loop, offboard interface | 🔧 In progress |
 | 15 | Builder: any user defines the environment and the drone profile | ⏳ |
 | 16 | Final README, demo video | ⏳ |
 
@@ -1504,7 +1507,87 @@ ruff clean, commit + push). Decided with the author:
    watched, with its second stage appearing; a recording of two courses; no
    message in the console). Not run here: pywebview's window (loose end 47).
 
+**Phase 14 — in progress.** Towards the real drone, without one yet: the
+policy flown through the interface a real PX4 accepts from a companion
+computer, first against a stand-in of PX4 made of Jineta, then against PX4
+itself in software-in-the-loop.
+
+Plan agreed with the author at the start of the phase (each step: tests green,
+ruff clean, commit + push). Decided with the author:
+- there is no real drone yet: the Iris stays the profile; the real drone's
+  profile, its battery, the randomisation ranges and the real latency wait for
+  one (they could only be invented now; loose ends);
+- no motion-capture lab is known: the design keeps assuming motion capture,
+  as in phase 12; onboard vision would have larger errors (loose end);
+- PX4 software-in-the-loop with SIH (PX4's own lightweight simulator, inside
+  PX4, no Gazebo), in WSL2 (Linux inside Windows 11) on the author's
+  computer; Claude tries to build it in its workspace too;
+- the bridge lives in a new package outside `jineta/`, `riendas` (the reins:
+  how the rider tells the horse what to do); nothing in `jineta` imports it;
+- MAVLink through pymavlink (pure Python, installed with pip on Windows);
+  Claude's workspace cannot install it and tests with the same module
+  generated from MAVLink's own message definitions;
+- the training of loose end 45 is continued on the author's computer (its
+  first run stopped at 3.28 M of 20 M steps, at 16 of 64 drawn drones).
+
+1. ✅ **PX4's thrust** (`riendas/thrust.py`: `effectiveness`,
+   `normalized_mix`, `mix`, `relative_thrusts`, `thrust_scale`,
+   `normalized_thrust`, `thrust_newtons`, `hover_thrust`, `motor_signal`,
+   `relative_thrust`): PX4 takes a normalised thrust (0..1), not newtons.
+   What it means, read in PX4's source (main, commit b5f21ea): its control
+   allocation (effectiveness matrix, normalised pseudo-inverse) gives every
+   rotor of the Iris a relative thrust equal to the normalised thrust, so 1
+   is all four rotors at full thrust (28.27 N) and the Iris hovers at 0.527;
+   its motor model THR_MDL_FAC turns a relative thrust into a motor signal (0
+   for a thrust proportional to the signal, as SIH's rotors; 1 for a rotor
+   whose speed follows the signal, as Jineta's). Tests: the effectiveness of
+   PX4's own unit tests (quadrotor X, hexarotor X); the Iris's against its
+   own allocation; the mix of the square X by hand (roll and pitch +-1/sqrt 2,
+   yaw +-1, thrust -1); the mix couples no axes and scales roll and pitch
+   alike; a torque leaves the collective thrust; the autopilot's envelope is
+   10-90 %; the motor model inverted at four factors, and Jineta's rotor is
+   factor 1 exactly. Checked by breaking the code (13 mistakes); each made a
+   test fail.
+2. **The observation outside the environment**: the vector the policy sees
+   becomes a function used by `CourseEnv` and by the code that flies a real
+   drone; the same numbers bit for bit over whole episodes.
+3. **The pilot, without a network** (`riendas`): takes timestamped state
+   estimates, follows the lap with the referee, runs the policy at 50 Hz and
+   turns its action into PX4's command; safety (a fence inside the room, a
+   tilt limit, data that stop arriving, the end of the lap); records the
+   flight for the viewer. The reference engine flown by the pilot gives the
+   environment's lap.
+4. **MAVLink offboard** (`riendas`, pymavlink): heartbeat, the stream of
+   `SET_ATTITUDE_TARGET`, PX4's state, arming and offboard mode (PX4 wants
+   the stream for a second first), disarming; tested against a fake PX4 over
+   UDP on this computer.
+5. **A PX4 stand-in made of Jineta**: the reference engine behind MAVLink,
+   answering as PX4 does in offboard mode; the whole loop over the network on
+   Windows without PX4, the latency of the chain measured; a step-by-step mode
+   for the tests and a real-time one.
+6. **PX4 SITL with SIH**: SIH's parameters from the Iris's profile, the
+   installation guide (WSL2, PX4), `python -m riendas` flying PX4; Jineta
+   judges the lap live (the room exists only in Jineta) and records it for
+   the viewer.
+7. **Flights in SITL and measurements** (the author's computer): phase 11's
+   policy, and loose end 45's, against the real PX4; lap time and how PX4's
+   rate loop follows the commands, against Jineta's.
+8. **Close the phase**: this document and the README; a short protocol for
+   the first real flights; the loose ends of the real drone.
+
 ## 6. Decision log
+
+Phase 14 (towards the real drone):
+- **PX4's output chain is reproduced, not assumed** (step 1): a normalised
+  thrust is a fraction of the rotors' thrust only through PX4's allocation
+  (its normalised pseudo-inverse) and its motor model (THR_MDL_FAC); both
+  were read in PX4's source and written here with its unit tests' numbers, so
+  that the meaning of 0..1 is checked, not guessed (a forum's "multiply by
+  the hover thrust over g" is the same thing only when the hover thrust is
+  right).
+- **The bridge is a package of its own, `riendas`**, outside `jineta/` like
+  `tribuna`: it is not part of the simulator, it carries a trained policy to
+  an autopilot, and only it will need pymavlink.
 
 Phase 13 (3D viewer of recorded flights):
 - **The viewer is a web page in a window of its own** (step 8, decided by

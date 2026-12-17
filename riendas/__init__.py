@@ -1,0 +1,15 @@
+"""Riendas: from a trained policy to a real autopilot (phase 14).
+
+The *riendas* are the reins, how the rider tells the horse what to do. This
+package sits outside `jineta/`, like `tribuna`: it takes a policy trained in
+the simulator and flies it through the interface a real PX4 autopilot accepts
+from a companion computer (collective thrust and body rates, in offboard
+mode), first against a stand-in of PX4 made of Jineta, then against PX4
+itself in software-in-the-loop.
+
+    thrust.py    PX4's view of thrust: the normalised thrust (0..1) it takes,
+                 its control allocation, its model of a motor's thrust
+
+Dependency rule: riendas imports jineta; nothing in jineta (or tribuna)
+imports riendas.
+"""
