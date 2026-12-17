@@ -392,7 +392,8 @@ jineta/
 │                   #   (the page: viewer.js, playback.js, three.js in vendor/)
 ├── riendas/        # from a policy to PX4 (phase 14): thrust (PX4's normalised
 │                   #   thrust, allocation and motor model), observation (what
-│                   #   the policy sees, for one drone)
+│                   #   the policy sees, for one drone), pilot (a policy flying
+│                   #   from state samples: lap, safety, commands, recording)
 ├── tests/
 ├── courses/        # course files (YAML)
 ├── policies/       # trained policies kept in the repository (.npz)
@@ -1565,12 +1566,35 @@ ruff clean, commit + push). Decided with the author:
    (8 mistakes): 7 made a test fail; 1 is equivalent (the order of the
    surfaces only decides exact ties of distance, and it is now one function
    for both).
-3. **The pilot, without a network** (`riendas`): takes timestamped state
-   estimates, follows the lap with the referee, runs the policy at 50 Hz and
-   turns its action into PX4's command; safety (a fence inside the room, a
-   tilt limit, data that stop arriving, the end of the lap); records the
-   flight for the viewer. The reference engine flown by the pilot gives the
-   environment's lap.
+3. ✅ **The pilot, without a network** (`riendas/pilot.py`: `Pilot`,
+   `Command`, `Safety`, `HOLD`, `KILL`, `LAND`): a trained agent flying one
+   drone from samples of its state (a time and a state, NED), whatever their
+   rate. For each sample: the course's referee (`campo.referee`, the
+   hitbox and the gear) judges it as it judges a simulated flight (the room
+   exists only there: a "crash" is the hitbox reaching a surface in the
+   estimate); a drone tilted beyond 110 deg is aborted (phase 11's lap
+   reaches 84.5 deg, measured); every 0.02 s the policy acts on the sample
+   (the observation of step 2, the training's envelope, PX4's normalised
+   thrust of step 1), and its command holds until the next. An agent
+   trained with the stop flies on after the last gate as the environment
+   judges it. Samples that stop arriving (0.1 s, checked with the caller's
+   clock) abort the flight; an older sample than the last is ignored (UDP
+   can reorder). When the lap ends, `ending` says what the autopilot should
+   do: hold (finished, time limit), kill the motors (touched something,
+   upside down) or land (no samples). `lap()` gives the flight as a
+   recording's lap for the viewer. Tests: the reference engine flown through
+   the pilot from its true state gives the environment's lap (3.2346 s; the
+   lap time within 1e-15 s and every recorded position within 1e-14 m
+   here, the closest approach the same; the tests allow 1e-9 s and 1e-6 m
+   for other computers), also with the stop (both crash into the north wall
+   at the same moment after the finish); its commands are the envelope's,
+   and the thrust PX4's; it acts every 0.02 s with samples at ~4 ms with
+   jitter on another clock; a touch of the wall, the floor after take-off,
+   the time limit, upside down, samples that stop, an old sample; the lap
+   written and read back as a recording. Checked by breaking the code (17
+   mistakes): 15 made a test fail at once; an old sample judged and the
+   start counted in the closest approach survived and each got its own
+   test.
 4. **MAVLink offboard** (`riendas`, pymavlink): heartbeat, the stream of
    `SET_ATTITUDE_TARGET`, PX4's state, arming and offboard mode (PX4 wants
    the stream for a second first), disarming; tested against a fake PX4 over
@@ -1606,6 +1630,17 @@ Phase 14 (towards the real drone):
   inside `CourseEnv`; a second copy in the pilot could drift. An agent's
   info does not record its lookahead (2 in every training): a mismatch is
   still caught by the size of the agent's input.
+- **The pilot judges the lap from the estimate, and the room exists only in
+  Jineta** (step 3): a real drone has no referee; the course's referee runs
+  on the samples the autopilot sends, with the drone's hitbox, so a virtual
+  wall stops a flight in SITL as a real one would. On a real drone that is
+  also a safety net: the flight is stopped when the estimate puts the hitbox
+  on a surface, which is where it would be if the estimate is right.
+- **What happens at the end of a lap is said, not done, by the pilot** (step
+  3): hold, kill or land; what each means for PX4 (Hold mode, motors off,
+  Land mode) is the transport's (step 4). Kill for a touch or upside down:
+  indoors a drone that has hit something or flipped is safest with its
+  rotors stopped; land when the pilot no longer knows where the drone is.
 - **The bridge is a package of its own, `riendas`**, outside `jineta/` like
   `tribuna`: it is not part of the simulator, it carries a trained policy to
   an autopilot, and only it will need pymavlink.

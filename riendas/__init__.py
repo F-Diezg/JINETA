@@ -10,6 +10,8 @@ itself in software-in-the-loop.
     thrust.py    PX4's view of thrust: the normalised thrust (0..1) it takes,
                  its control allocation, its model of a motor's thrust
     observation.py  what the policy sees, for one drone, as in training
+    pilot.py     the policy flying one drone from samples of its state: the
+                 lap judged, safety, the commands for PX4, a recorded lap
 
 Dependency rule: riendas imports jineta; nothing in jineta (or tribuna)
 imports riendas.
