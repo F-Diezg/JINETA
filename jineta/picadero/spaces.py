@@ -51,6 +51,7 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
+from jineta.campo.course import Course
 from jineta.campo.gates import CircularGate, Gate, RectangularGate
 from jineta.campo.indoor import Room
 from jineta.core.vector import matvec
@@ -337,3 +338,20 @@ class Observer:
         if self.finish_flag:
             parts.append((np.asarray(next_gate) < 0).astype(float))
         return np.column_stack(parts)
+
+
+def course_observer(
+    course: Course, lookahead: int = 2, nearest: int = 0, finish_flag: bool = False
+) -> Observer:
+    """The observer of a course: its gates, looking `lookahead` ahead; with
+    `nearest` > 0 the nearest surfaces among the room's faces, then the
+    obstacles, then the gates' frames (in that order: it decides ties); with
+    `finish_flag` the flag after the last gate. `CourseEnv` builds its observer
+    with it, and so does a pilot flying a trained policy (phase 14), so that
+    the two cannot drift apart."""
+    surroundings = None
+    if nearest > 0:
+        surroundings = Surroundings(
+            course.room, (*course.obstacles, *course.gates), nearest
+        )
+    return Observer(course.gates, lookahead, surroundings, finish_flag)

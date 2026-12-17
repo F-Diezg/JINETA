@@ -391,7 +391,8 @@ jineta/
 │                   #   (python -m tribuna: the server and the window), web/
 │                   #   (the page: viewer.js, playback.js, three.js in vendor/)
 ├── riendas/        # from a policy to PX4 (phase 14): thrust (PX4's normalised
-│                   #   thrust, allocation and motor model)
+│                   #   thrust, allocation and motor model), observation (what
+│                   #   the policy sees, for one drone)
 ├── tests/
 ├── courses/        # course files (YAML)
 ├── policies/       # trained policies kept in the repository (.npz)
@@ -1548,9 +1549,22 @@ ruff clean, commit + push). Decided with the author:
    10-90 %; the motor model inverted at four factors, and Jineta's rotor is
    factor 1 exactly. Checked by breaking the code (13 mistakes); each made a
    test fail.
-2. **The observation outside the environment**: the vector the policy sees
-   becomes a function used by `CourseEnv` and by the code that flies a real
-   drone; the same numbers bit for bit over whole episodes.
+2. ✅ **The observation outside the environment** (`picadero.spaces.
+   course_observer`, now `CourseEnv`'s; `riendas/observation.py`:
+   `observer_for`, `observe`): the observation was already a pure function
+   (`Observer`, phase 10); what could drift apart was how it is set up, so
+   the environment and the pilot now build it with one function, and
+   `observer_for` reads the agent's info (nearest surfaces, finish flag;
+   lookahead 2, which no info records), refuses an agent of another named
+   course or of another size, and `observe` gives one drone's row as float32,
+   as the environment hands it to the policy. Tests: one drone's row is the
+   environment's, bit for bit, after every step of whole episodes (phase 11's
+   policy finishing and restarting; with the lab's sensors, from the
+   estimate; with the finish flag; with 4 nearest surfaces on a random
+   course); agents that do not fit are refused. Checked by breaking the code
+   (8 mistakes): 7 made a test fail; 1 is equivalent (the order of the
+   surfaces only decides exact ties of distance, and it is now one function
+   for both).
 3. **The pilot, without a network** (`riendas`): takes timestamped state
    estimates, follows the lap with the referee, runs the policy at 50 Hz and
    turns its action into PX4's command; safety (a fence inside the room, a
@@ -1585,6 +1599,13 @@ Phase 14 (towards the real drone):
   that the meaning of 0..1 is checked, not guessed (a forum's "multiply by
   the hover thrust over g" is the same thing only when the hover thrust is
   right).
+- **The environment and the pilot build the observer with one function**
+  (step 2, `course_observer`): the observation itself was already a pure
+  function of the state, the next gate and the previous action, but its
+  set-up (lookahead, which surfaces in which order, the finish flag) lived
+  inside `CourseEnv`; a second copy in the pilot could drift. An agent's
+  info does not record its lookahead (2 in every training): a mismatch is
+  still caught by the size of the agent's input.
 - **The bridge is a package of its own, `riendas`**, outside `jineta/` like
   `tribuna`: it is not part of the simulator, it carries a trained policy to
   an autopilot, and only it will need pymavlink.

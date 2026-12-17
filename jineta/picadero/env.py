@@ -73,9 +73,8 @@ from jineta.picadero.spaces import (
     ACTION_SIZE,
     ActionLimits,
     BoxSpace,
-    Observer,
-    Surroundings,
     autopilot_envelope,
+    course_observer,
 )
 
 
@@ -131,18 +130,8 @@ class CourseEnv:
         params, gains, gear, hitbox = self.profile
         if self.limits is None:
             self.limits = autopilot_envelope(params, gains)
-        surroundings = None
-        if self.nearest > 0:
-            surroundings = Surroundings(
-                self.course.room,
-                (*self.course.obstacles, *self.course.gates),
-                self.nearest,
-            )
-        self.observer = Observer(
-            self.course.gates,
-            self.lookahead,
-            surroundings,
-            finish_flag=self.stop is not None,
+        self.observer = course_observer(
+            self.course, self.lookahead, self.nearest, self.stop is not None
         )
         self.reward = Reward(self.course.gates, self.weights, self.dt)
         self.vehicles = BatchMultirotor(
