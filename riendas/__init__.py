@@ -12,7 +12,9 @@ itself in software-in-the-loop.
     observation.py  what the policy sees, for one drone, as in training
     pilot.py     the policy flying one drone from samples of its state: the
                  lap judged, safety, the commands for PX4, a recorded lap
+    mavlink.py   PX4 over MAVLink (pymavlink): its estimate in, the pilot's
+                 commands out, offboard mode, arming, the end of a lap
 
 Dependency rule: riendas imports jineta; nothing in jineta (or tribuna)
-imports riendas.
+imports riendas. Only mavlink.py needs pymavlink.
 """

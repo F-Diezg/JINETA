@@ -76,8 +76,9 @@ code should be clear and every concept explained before it is used.
   `ruff`, `gymnasium` (1.4.0, phase 11; only the adapter and its tests use
   it, and those tests are skipped without it) and `pywebview` (the viewer's
   window, phase 13; it uses the system's web engine, WebView2 on Windows;
-  without it the viewer opens in the web browser), pinned in
-  `requirements.txt`. The viewer's page uses three.js r187, copied into
+  without it the viewer opens in the web browser) and `pymavlink` (2.4.49,
+  phase 14: MAVLink to PX4; only `riendas.mavlink` and its tests use it, and
+  those tests are skipped without it), pinned in `requirements.txt`. The viewer's page uses three.js r187, copied into
   `tribuna/web/vendor/` (MIT licence, `LICENSE-three.txt`): it needs no
   internet. Optional: Node.js (nodejs.org), only to run the page's
   playback tests (`tests/web/`, run by `tests/test_tribuna_web.py`, skipped
@@ -393,7 +394,8 @@ jineta/
 ├── riendas/        # from a policy to PX4 (phase 14): thrust (PX4's normalised
 │                   #   thrust, allocation and motor model), observation (what
 │                   #   the policy sees, for one drone), pilot (a policy flying
-│                   #   from state samples: lap, safety, commands, recording)
+│                   #   from state samples: lap, safety, commands, recording),
+│                   #   mavlink (PX4 in offboard mode over MAVLink)
 ├── tests/
 ├── courses/        # course files (YAML)
 ├── policies/       # trained policies kept in the repository (.npz)
@@ -412,7 +414,8 @@ nothing in `jineta` imports `picadero`. `tribuna` sits outside `jineta/`: it
 imports `jineta` (to read recordings and courses, and for quaternions), never
 runs the physics, and nothing imports it; only its `__main__.py` imports
 pywebview (and only to open the window). `riendas` (phase 14) also sits
-outside: it imports `jineta`, and nothing in `jineta` or `tribuna` imports it.
+outside: it imports `jineta`, and nothing in `jineta` or `tribuna` imports it;
+only its `mavlink.py` imports pymavlink.
 
 ## 5. Roadmap
 
@@ -1595,10 +1598,48 @@ ruff clean, commit + push). Decided with the author:
    mistakes): 15 made a test fail at once; an old sample judged and the
    start counted in the closest approach survived and each got its own
    test.
-4. **MAVLink offboard** (`riendas`, pymavlink): heartbeat, the stream of
-   `SET_ATTITUDE_TARGET`, PX4's state, arming and offboard mode (PX4 wants
-   the stream for a second first), disarming; tested against a fake PX4 over
-   UDP on this computer.
+4. ✅ **MAVLink offboard** (`riendas/mavlink.py`: `Link`, `OffboardFlight`,
+   `OffboardError`, `state_from_odometry`, `px4_custom_mode`, `px4_modes`;
+   pymavlink 2.4.49 in `requirements.txt`): the connection to PX4 (pymavlink,
+   MAVLink 2, the dialect "common"; we are an onboard computer, system 255,
+   component 191) and a flight over it. PX4's estimate is its ODOMETRY
+   (position NED, attitude BODY -> NED, body rates; the velocity in NED or in
+   body axes, turned to NED; a frame without north or a NaN refused), asked
+   at 100 Hz (PX4's onboard link sends it at 30 Hz by default). A flight:
+   PX4's heartbeat, the estimate, a second of setpoints (thrust 0) streamed,
+   offboard mode, arming, then the lap: every sample to the pilot, each new
+   command sent at once as SET_ATTITUDE_TARGET (body rates and normalised
+   thrust, attitude ignored; its time_boot_ms is the time of the sample it
+   answers, which PX4 ignores and a stand-in uses to measure the latency),
+   the last one repeated at 50 Hz, a heartbeat a
+   second; samples that stop abort the lap (the pilot's 0.1 s, on PX4's
+   clock); PX4 leaving offboard mode (its failsafe, or the operator) ends it
+   with nothing sent; otherwise the pilot's end: Hold (PX4's auto loiter),
+   Land, or a forced disarm. PX4's modes and numbers read in its source
+   (`px4_custom_mode.h`, `mavlink_receiver.cpp`, the ODOMETRY stream, the
+   SITL ports in `px4-rc.mavlink`). The flight's clock and sleep are given to
+   it, so the tests run a flight against a scripted PX4 on a real UDP link
+   without waiting. Tests (skipped without pymavlink; in Claude's workspace
+   run with pymavlink built from its source and MAVLink's definitions): the
+   custom modes QGroundControl uses (offboard 393216, Hold 50593792, Land
+   100925440); ODOMETRY to a state (float32 on the wire), body-axis velocity
+   turned, frames and NaN refused; a whole lap of phase 11's through the
+   scripted PX4 (it replays the reference engine's lap whatever it is told):
+   the estimate asked at 100 Hz, a second of setpoints before offboard mode,
+   offboard before arming, every one of the pilot's commands on the wire,
+   each stamped with its sample (sent 1 ms after it, repeats up to 20 ms),
+   PX4 sent to Hold at the finish; a crash disarms by force; silence lands;
+   PX4 leaving offboard mode gets nothing; no PX4 at all is an error. Checked
+   by breaking the code (18 mistakes): each made a test fail (a flight that
+   never ends fails after 60 s of the scripted PX4's time instead of hanging).
+   On Windows (the author's computer) the scripted PX4's connection failed
+   to receive before it had sent (WinError 10022: pymavlink 2.4.49 binds only
+   a listening UDP socket); `windows_safe` binds every connection's socket
+   to a free port and turns off Windows' report of an earlier "port
+   unreachable" as an error on the next receive (WinError 10054, which a
+   stand-in started before the flight would meet); Link, the stand-in and
+   the tests' connections use it. Test: a sending connection is bound and
+   receives before it sends (on Linux; the failure itself is Windows').
 5. **A PX4 stand-in made of Jineta**: the reference engine behind MAVLink,
    answering as PX4 does in offboard mode; the whole loop over the network on
    Windows without PX4, the latency of the chain measured; a step-by-step mode
@@ -1641,6 +1682,26 @@ Phase 14 (towards the real drone):
   Land mode) is the transport's (step 4). Kill for a touch or upside down:
   indoors a drone that has hit something or flipped is safest with its
   rotors stopped; land when the pilot no longer knows where the drone is.
+- **pymavlink, not MAVSDK or ROS 2** (step 4): pymavlink is pure Python,
+  installs with pip on Windows (a wheel for Python 3.13), and shows every
+  message as it is, so what is sent to PX4 can be read and tested field by
+  field. MAVSDK hides the messages behind its own server program; ROS 2 on
+  Windows is a project of its own.
+- **The UDP sockets are made to behave on Windows as on Linux, in riendas**
+  (step 4, found on the author's computer): pymavlink 2.4.49 leaves a
+  sending UDP connection unbound, and Windows will not receive on it; later
+  pymavlink binds it, but riendas binds every connection itself
+  (`windows_safe`), and turns off Windows' "connection reset" on UDP, so it
+  works with either version. Claude's workspace is Linux: the Windows
+  failure itself is only seen on the author's computer.
+- **ODOMETRY is the estimate** (step 4): one message with everything the
+  pilot needs from one moment of PX4's estimator (EKF2), instead of
+  ATTITUDE_QUATERNION and LOCAL_POSITION_NED, which come at different rates
+  and moments. Asked at 100 Hz: the policy acts at 50 Hz on the newest
+  sample.
+- **When PX4 leaves offboard mode, the pilot sends nothing more** (step 4):
+  it was PX4's failsafe or the operator taking over, and either is theirs to
+  decide; a Hold sent then would override the operator.
 - **The bridge is a package of its own, `riendas`**, outside `jineta/` like
   `tribuna`: it is not part of the simulator, it carries a trained policy to
   an autopilot, and only it will need pymavlink.
@@ -3802,7 +3863,15 @@ Phase 6c (Kalman filter):
   author writes or pastes the code, runs it locally and reports back. Visual
   explanations are welcome when a concept is hard to picture.
 - **Small verified steps:** each step ends with tests passing (`pytest -n auto`),
-  ruff clean, and a commit + push.
+  ruff clean, and a commit + push. From phase 15 on (agreed in December 2026),
+  by phases: Claude does and checks the whole phase (every step with the full
+  test run in its workspace) and hands over the zips with one block that
+  expands them, commits each step (the author commits: the author is the
+  commits' author, no Claude attribution lines), runs ruff and the full
+  tests once, and pushes only if they pass. Trainings and anything that
+  needs the author's computer stay the author's. Applying phase 14, each
+  step ran only its own tests and the full run came once at the end, before
+  the push.
 - **Accuracy:** Claude checks what it states against the real repo and by running
   the code (test counts, numbers, behaviour) before handing it over. When something
   could not be verified, it says so.

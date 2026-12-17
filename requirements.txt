@@ -7,10 +7,12 @@ contourpy==1.4.0
 cycler==0.12.1
 execnet==2.1.2
 Farama-Notifications==0.0.6
+fastcrc==0.5.0
 fonttools==4.66.1
 gymnasium==1.4.0
 iniconfig==2.3.0
 kiwisolver==1.5.1
+lxml==6.2.1
 matplotlib==3.11.2
 numpy==2.5.3
 packaging==26.3
@@ -19,6 +21,7 @@ pluggy==1.6.0
 proxy_tools==0.1.0
 pycparser==3.11
 Pygments==2.21.0
+pymavlink==2.4.49
 pyparsing==3.3.3
 pytest==9.1.1
 pytest-xdist==3.8.0
