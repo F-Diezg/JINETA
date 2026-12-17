@@ -14,6 +14,10 @@ with its motor lag and the ground effect) at 100 Hz:
   - Hold (PX4's auto loiter): Jineta's velocity autopilot holds still;
   - Land: the velocity autopilot comes down at 0.7 m/s and disarms once its
     land detector says it has landed;
+  - it takes parameters (PARAM_SET, answered with PARAM_VALUE) and keeps them,
+    but for names it is told it does not have (`unknown`), as PX4 does;
+  - it can report its state in another frame (`origin`, `heading`), as PX4
+    SITL does from where it booted;
   - offboard mode needs the setpoints: it is refused unless one arrived in
     the last 0.5 s, and left for Land when none has for `offboard_loss` (1 s;
     PX4's COM_OF_LOSS_T; what PX4 then does depends on its COM_OBL_RC_ACT).
@@ -53,6 +57,7 @@ from riendas.mavlink import (
     MAV,
     SUB_MODE_AUTO_LAND,
     SUB_MODE_AUTO_LOITER,
+    decode_parameter,
     mavutil,
     px4_custom_mode,
     receive,
@@ -77,12 +82,16 @@ class StandIn:
     dt: float = 0.01
     offboard_loss: float = 1.0
     heartbeat_period: float = 1.0
+    origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    heading: float = 0.0
+    unknown: frozenset[str] = frozenset()
     time: float = field(default=0.0, init=False)
     armed: bool = field(default=False, init=False)
     mode: tuple[int, int] = field(
         default=(MAIN_MODE_AUTO, SUB_MODE_AUTO_LOITER), init=False
     )
     latencies: list[float] = field(default_factory=list, init=False)
+    parameters: dict[str, float] = field(default_factory=dict, init=False)
     stop: bool = field(default=False, init=False)
     events: list[str] = field(default_factory=list, init=False)
 
@@ -153,6 +162,16 @@ class StandIn:
             elif kind == "COMMAND_LONG":
                 result = self._command(msg)
                 self.connection.mav.command_ack_send(msg.command, result)
+            elif kind == "PARAM_SET":
+                name = msg.param_id.rstrip("\x00")
+                if name in self.unknown:
+                    continue  # PX4 does not answer a name it does not have
+                self.parameters[name] = decode_parameter(
+                    msg.param_value, msg.param_type
+                )
+                self.connection.mav.param_value_send(
+                    name.encode("ascii"), msg.param_value, msg.param_type, 0, 0
+                )
 
     def _setpoint(self, msg) -> None:
         if not msg.type_mask & MAV.ATTITUDE_TARGET_TYPEMASK_ATTITUDE_IGNORE:
@@ -229,8 +248,20 @@ class StandIn:
             MAV.MAV_STATE_ACTIVE,
         )
 
+    def reported(self) -> np.ndarray:
+        """The state as PX4 would report it: in a frame whose origin is the
+        course's point `origin` and whose x axis has the course heading
+        `heading` (PX4 SITL's frame starts where it booted, x north)."""
+        y = self.state[:13].copy()
+        turn = quaternion.from_euler(0.0, 0.0, -self.heading)
+        r = quaternion.to_matrix(turn)
+        y[0:3] = r @ (y[0:3] - np.asarray(self.origin))
+        y[3:6] = r @ y[3:6]
+        y[6:10] = quaternion.multiply(turn, y[6:10])
+        return y
+
     def _send_odometry(self) -> None:
-        y = self.state
+        y = self.reported()
         self.connection.mav.odometry_send(
             round(self.physics_time * 1e6),
             MAV.MAV_FRAME_LOCAL_NED,

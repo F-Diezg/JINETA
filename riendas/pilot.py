@@ -51,6 +51,7 @@ import numpy.typing as npt
 from jineta.campo.course import Course
 from jineta.campo.referee import Referee
 from jineta.doma.policy import Agent
+from jineta.jinete.contact import resting_height
 from jineta.jinete.profiles import MULTIROTOR_PROFILES, MultirotorProfile
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.recording import Lap
@@ -133,6 +134,8 @@ class Pilot:
         self.referee: Referee = self.course.referee(
             hitbox.centers, hitbox.radii + self.margin, gear.points
         )
+        # Where the lap starts: standing on the floor at the course's start.
+        self.start = self.course.start_state(resting_height(gear, params.mass))
         self.t0: float | None = None
         self.last_sample: float | None = None
         self.next_action = 0.0

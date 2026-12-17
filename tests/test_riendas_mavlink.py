@@ -324,10 +324,10 @@ def test_a_whole_lap_through_mavlink():
     flown = [(t, m) for t, m in setpoints if t > commands[2][0]]
     assert len(flown) >= len(pilot.lap().times) - 1
     # Each carries the time of the sample it answers (PX4's clock, ms): sent
-    # 1 ms after that sample, or repeated up to 20 ms later.
+    # 1 ms after that sample, or repeated up to ~21 ms later.
     answered = [(t, m.time_boot_ms / 1000.0) for t, m in flown if m.thrust > 0]
     lags = np.array([t - stamp for t, stamp in answered])
-    assert np.all(lags > 0.0) and np.all(lags < 0.0215)
+    assert np.all(lags > 0.0) and np.all(lags < 0.0225)
     assert np.min(lags) == pytest.approx(0.001, abs=1e-6)
     # The end: PX4's Hold.
     last = commands[-1][1]

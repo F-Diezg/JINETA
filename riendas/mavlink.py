@@ -32,6 +32,7 @@ stand-in of PX4 without waiting in real time.
 
 import os
 import socket
+import struct
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -40,6 +41,7 @@ from typing import Any
 import numpy as np
 
 from jineta.core import quaternion
+from riendas.frame import StartFrame
 from riendas.pilot import HOLD, KILL, LAND, Pilot
 
 # pymavlink chooses MAVLink 1 or 2 when it is imported, from this variable.
@@ -113,6 +115,23 @@ def px4_modes(custom_mode: int) -> tuple[int, int]:
     return (custom_mode >> 16) & 0xFF, (custom_mode >> 24) & 0xFF
 
 
+def encode_parameter(value: float, integer: bool) -> tuple[float, int]:
+    """A parameter's value and type as PX4 sends and takes them in PARAM_SET
+    and PARAM_VALUE: a float as it is; an integer with its four bytes read as
+    a float (PX4 encodes parameters bytewise)."""
+    if integer:
+        packed = struct.pack("<i", int(value))
+        return struct.unpack("<f", packed)[0], MAV.MAV_PARAM_TYPE_INT32
+    return float(value), MAV.MAV_PARAM_TYPE_REAL32
+
+
+def decode_parameter(value: float, kind: int) -> float:
+    """The value of a PARAM_VALUE (see `encode_parameter`)."""
+    if kind == MAV.MAV_PARAM_TYPE_INT32:
+        return float(struct.unpack("<i", struct.pack("<f", value))[0])
+    return float(value)
+
+
 def state_from_odometry(msg: Any) -> tuple[float, np.ndarray]:
     """The time [s] and state (13: the rigid body's layout, NED) of an
     ODOMETRY message from PX4. The position must be in the local NED frame
@@ -161,6 +180,7 @@ class Link:
     mode: tuple[int, int] = field(default=(0, 0), init=False)
     acks: dict[int, int] = field(default_factory=dict, init=False)
     texts: list[str] = field(default_factory=list, init=False)
+    parameters: dict[str, float] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
         self.connection = mavutil.mavlink_connection(
@@ -198,6 +218,11 @@ class Link:
                 self.acks[msg.command] = msg.result
             elif kind == "STATUSTEXT":
                 self.texts.append(msg.text)
+            elif kind == "PARAM_VALUE":
+                name = msg.param_id.rstrip("\x00")
+                self.parameters[name] = decode_parameter(
+                    msg.param_value, msg.param_type
+                )
 
     def _target(self) -> tuple[int, int]:
         if self.target is None:
@@ -215,6 +240,13 @@ class Link:
         values = [*params, *[0.0] * (7 - len(params))]
         self.acks.pop(command, None)
         self.mav.command_long_send(*self._target(), command, 0, *values)
+
+    def set_parameter(self, name: str, value: float, integer: bool) -> None:
+        """Ask PX4 to set a parameter; it answers with PARAM_VALUE (in
+        `parameters` after `poll`)."""
+        encoded, kind = encode_parameter(value, integer)
+        self.parameters.pop(name, None)
+        self.mav.param_set_send(*self._target(), name.encode("ascii"), encoded, kind)
 
     def request_odometry(self, rate: float) -> None:
         """Ask PX4 for its ODOMETRY `rate` times a second."""
@@ -260,6 +292,41 @@ class Link:
         )
 
 
+def set_parameters(
+    link: Link,
+    values: dict[str, float],
+    integers: frozenset[str] = frozenset(),
+    timeout: float = 10.0,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> set[str]:
+    """Set PX4's parameters and wait for each to be confirmed (its PARAM_VALUE
+    with the value asked, to float32); unconfirmed ones are asked again every
+    half second. Returns the names not confirmed after `timeout` [s]."""
+    start = clock()
+    while link.target is None:
+        link.poll()
+        if clock() - start > timeout:
+            return set(values)
+        sleep(0.05)
+    waiting = dict(values)
+    last_sent = -np.inf
+    while waiting and clock() - start <= timeout:
+        if clock() - last_sent >= 0.5:
+            for name, value in waiting.items():
+                link.set_parameter(name, value, name in integers)
+            last_sent = clock()
+        sleep(0.02)
+        link.poll()
+        for name in list(waiting):
+            got = link.parameters.get(name)
+            if got is not None and np.isclose(
+                got, np.float32(waiting[name]), rtol=1e-6, atol=1e-9
+            ):
+                del waiting[name]
+    return set(waiting)
+
+
 class OffboardError(RuntimeError):
     """PX4 did not answer, or refused, before the flight could start."""
 
@@ -274,6 +341,12 @@ class OffboardFlight:
         arming: PX4 wants the stream first.
     odometry_rate: ODOMETRY asked of PX4 a second (above the policy's 50 Hz).
     timeout: [s] to wait for each of PX4's answers before giving up.
+    spoolup: [s] after arming before the lap starts (thrust 0 meanwhile):
+        PX4 ramps its motors up for COM_SPOOLUP_TIME (1 s by default) after
+        arming and limits them until then.
+    align: put PX4's frame on the course's at the first sample of the lap
+        (`riendas.frame`): for SITL, whose frame starts where PX4 booted; not
+        for a lab whose frame is the course's.
     clock, sleep: the time [s] and the wait; real time by default.
     """
 
@@ -283,11 +356,14 @@ class OffboardFlight:
     warmup: float = 1.0
     odometry_rate: float = 100.0
     timeout: float = 5.0
+    spoolup: float = 1.5
+    align: bool = False
     clock: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
     log: list[str] = field(default_factory=list)
     latest: tuple[float, float] | None = field(default=None, init=False)
     neutral: bool = field(default=False, init=False)
+    frame: StartFrame | None = field(default=None, init=False)
 
     def say(self, text: str) -> None:
         self.log.append(text)
@@ -307,7 +383,9 @@ class OffboardFlight:
         link.set_mode(MAIN_MODE_OFFBOARD)
         self._wait(lambda: link.mode[0] == MAIN_MODE_OFFBOARD, "offboard mode")
         link.arm()
+        armed = self.clock()
         self._wait(lambda: link.armed, "arming")
+        self._wait(lambda: self.clock() - armed >= self.spoolup, "", forever=True)
         self.say("armed in offboard mode: the lap starts")
         self._fly()
         self.say(f"lap ended: {pilot.status} ({pilot.reason}); {pilot.ending}")
@@ -321,6 +399,10 @@ class OffboardFlight:
         while not pilot.done:
             fresh = False
             for t, state in self._poll():
+                if self.align:
+                    if self.frame is None:
+                        self.frame = StartFrame(state, pilot.start)
+                    state = self.frame(state)
                 fresh = pilot.update(t, state) is not None or fresh
                 if pilot.done:
                     return

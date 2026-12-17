@@ -286,3 +286,24 @@ def test_arming_puts_the_loops_on_the_ground():
     finally:
         link.close()
         stand_in.close()
+
+
+def test_aligned_to_the_start_in_another_frame():
+    # The stand-in reports from where it "booted" (the start, heading 0 of its
+    # own north, which is the course's 90 deg): unaligned, the lap would be
+    # judged in the wrong place; aligned at the start, it is the same lap.
+    lap = fly(PHASE_11, CourseEnv(COURSE, n=1))
+    start = Pilot(PHASE_11, COURSE).start
+    shifted = {"origin": tuple(start[0:3]), "heading": np.pi / 2}
+    flight, _ = fly_through(standin_kwargs=shifted, align=True)
+    assert flight.pilot.status == "finished"
+    assert flight.pilot.lap_time == pytest.approx(lap["lap_time"][0], abs=1e-4)
+    unaligned, _ = fly_through(standin_kwargs=shifted)
+    assert unaligned.pilot.status == "crashed"
+
+
+def test_the_lap_waits_for_the_motors_to_spool_up():
+    flight, stand_in = fly_through(spoolup=1.5)
+    armed = float(next(e for e in stand_in.events if e.endswith("armed")).split()[0])
+    first_sample = flight.pilot.t0
+    assert first_sample - armed >= 1.5 - 0.011

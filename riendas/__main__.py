@@ -33,6 +33,11 @@ def main() -> None:
     parser.add_argument("--out", default="runs/riendas")
     parser.add_argument("--warmup", type=float, default=1.0)
     parser.add_argument("--timeout", type=float, default=10.0)
+    parser.add_argument(
+        "--align",
+        action="store_true",
+        help="put PX4's frame on the course's at the start (for SITL)",
+    )
     args = parser.parse_args()
 
     agent = Agent.load(args.agent)
@@ -40,7 +45,9 @@ def main() -> None:
     profile = MULTIROTOR_PROFILES["iris"]
     pilot = Pilot(agent, course, profile)
     link = Link(args.connection)
-    flight = OffboardFlight(link, pilot, warmup=args.warmup, timeout=args.timeout)
+    flight = OffboardFlight(
+        link, pilot, warmup=args.warmup, timeout=args.timeout, align=args.align
+    )
     print(f"Waiting for PX4 on {args.connection} ...")
     try:
         flight.run()
@@ -69,6 +76,7 @@ def main() -> None:
         {
             "flown_by": "riendas",
             "connection": args.connection,
+            "aligned_at_start": args.align,
             "pilot_status": pilot.status,
             "pilot_reason": pilot.reason,
         },

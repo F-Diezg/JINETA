@@ -16,7 +16,11 @@ itself in software-in-the-loop.
                  commands out, offboard mode, arming, the end of a lap
     standin.py   Jineta playing PX4 on the other end of the link (python -m
                  riendas.standin), to fly the whole loop without PX4
+    sih.py       PX4's SIH and allocation set up as a profile (python -m
+                 riendas.sih sends them to PX4)
+    frame.py     PX4's frame put on the course's at the start (for SITL)
     __main__.py  python -m riendas: a policy flown through PX4, recorded
+    SITL.md      how to run PX4 SITL in WSL2 and fly it from Windows
 
 Dependency rule: riendas imports jineta; nothing in jineta (or tribuna)
 imports riendas. Only mavlink.py (and what uses it) needs pymavlink.

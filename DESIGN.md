@@ -399,7 +399,9 @@ jineta/
 │                   #   the policy sees, for one drone), pilot (a policy flying
 │                   #   from state samples: lap, safety, commands, recording),
 │                   #   mavlink (PX4 in offboard mode over MAVLink), standin
-│                   #   (Jineta playing PX4), __main__ (python -m riendas)
+│                   #   (Jineta playing PX4), sih (PX4's SIH as the Iris),
+│                   #   frame (PX4's frame on the course's), __main__
+│                   #   (python -m riendas), SITL.md (PX4 in WSL2)
 ├── tests/
 ├── courses/        # course files (YAML)
 ├── policies/       # trained policies kept in the repository (.npz)
@@ -1684,10 +1686,45 @@ ruff clean, commit + push). Decided with the author:
    flies and records the lap. Checked by breaking the code (12 mistakes): 10
    made a test fail; the motors not stopped when disarmed and the loops not
    put on the ground at arming survived and each got its own test.
-6. **PX4 SITL with SIH**: SIH's parameters from the Iris's profile, the
-   installation guide (WSL2, PX4), `python -m riendas` flying PX4; Jineta
-   judges the lap live (the room exists only in Jineta) and records it for
-   the viewer.
+6. ✅ **PX4 SITL with SIH** (`riendas/sih.py`: `sih_parameters`,
+   `px4_parameters`, `parameters`, `python -m riendas.sih`;
+   `riendas/frame.py`: `StartFrame`, `yaw_of`; `riendas/SITL.md`, the guide;
+   `mavlink.set_parameters`, `encode_parameter`, `decode_parameter`;
+   `OffboardFlight(..., spoolup, align)`; `python -m riendas --align`;
+   the stand-in takes parameters and can report in another frame): PX4's SIH
+   quadrotor set up as the Iris (mass, inertia, one rotor's thrust and
+   torque, the mean roll and pitch arms, its linear drag as the Iris's rotor
+   drag at hover, 0.559 N/(m/s), no angular damping, the mean motor lag),
+   PX4's allocation (CA_ROTOR*), motor model (THR_MDL_FAC 0, as SIH's
+   rotors) and hover thrust (0.527), no manual control (COM_RC_IN_MODE 4)
+   and Land when the setpoints stop (COM_OBL_RC_ACT 4); all 40 sent over
+   MAVLink (integers bytewise, as PX4 encodes them) and each confirmed. PX4's
+   frame starts where it booted, x north: `--align` puts it on the course's
+   at the first sample of the lap (a turn about the vertical and a shift;
+   not for a lab whose frame is the course's). After arming, the lap waits
+   1.5 s: PX4 spools its motors up for COM_SPOOLUP_TIME (1 s) and limits
+   them meanwhile. **Run here** (PX4 main at b5f21ea built in Claude's
+   workspace, `make px4_sitl_sih`, with its Python tools taken from their
+   sources): `python -m riendas.sih` set and confirmed the 40 parameters;
+   `python -m riendas --align` armed PX4 in offboard mode, flew and ended the
+   lap as the pilot said; the hover thrust holds the Iris up in SIH (after a
+   climb, the vertical speed decays at 0.371 /s, SIH's drag over the mass,
+   0.368 /s: the thrust is the weight). Phase 11's policy did not fly the
+   course through PX4: it climbed slower from 0.3 s (0.23 m up at 0.6 s
+   against 0.70 m in Jineta), crossed no gate and touched the floor after
+   2.62 s (step 7). Tests: SIH's numbers by hand; SIH's forces as the
+   Iris's at hover, in pitch and in yaw (and the Iris's uneven arms roll it
+   0.014 N m in a yaw, which SIH's one roll arm cannot), the roll within 5 %;
+   PX4's allocation rebuilt from the parameters is `riendas.thrust`'s; every
+   parameter exists in PX4 with the type it is sent with (PX4's
+   parameters.xml); integers bytewise; the parameters set and confirmed by
+   the stand-in, and one it does not have reported; the frame: the start
+   onto the course's start, a turn and a shift by hand, tilt kept; through
+   the stand-in reporting from another origin and heading, the aligned lap
+   is the environment's and the unaligned one crashes; the lap waits for
+   the spool-up. Checked by breaking the code (16 mistakes): 15 made a test
+   fail; the integer parameters' list survived (the stand-in took a float
+   for an integer) and got its own test against PX4's declaration.
 7. **Flights in SITL and measurements** (the author's computer): phase 11's
    policy, and loose end 45's, against the real PX4; lap time and how PX4's
    rate loop follows the commands, against Jineta's.
@@ -1750,6 +1787,17 @@ Phase 14 (towards the real drone):
   UDP link, step by step, and the author can fly it on Windows without
   installing anything. What it cannot test is PX4 itself: its estimator,
   its rate loop, its checks before arming (step 6).
+- **SIH, not Gazebo, for PX4 in the loop** (step 6): SIH is inside PX4 (no
+  external simulator, no graphics, lockstep with PX4), so PX4 runs whole
+  and light in WSL2 and in Claude's workspace; its quadrotor is simpler than
+  Jineta's (linear drag, one arm per axis, one thrust lag, no ground
+  effect), and it is set from the profile as closely as its parameters
+  allow. What SITL tests is PX4: its estimator, its rate loop and
+  allocation, its modes and checks; the physics stays Jineta's question.
+- **PX4's frame is put on the course's at the start, only when asked**
+  (step 6, `--align`): in SITL PX4's local frame starts where it booted and
+  points north; in a motion-capture lab the capture frame is the course's,
+  and aligning there would hide a drone put down off its start.
 - **The bridge is a package of its own, `riendas`**, outside `jineta/` like
   `tribuna`: it is not part of the simulator, it carries a trained policy to
   an autopilot, and only it will need pymavlink.
