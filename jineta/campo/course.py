@@ -41,7 +41,6 @@ out):
         height: 4.0
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -54,12 +53,13 @@ from jineta.campo.collision import CollisionMonitor
 from jineta.campo.gates import CircularGate, Gate, RectangularGate
 from jineta.campo.indoor import Box, Cylinder, Room
 from jineta.campo.referee import Referee
-from jineta.core import quaternion
+from jineta.core import quaternion, strict
+from jineta.core.strict import FileError
 
 Obstacle = Box | Cylinder
 
 
-class CourseError(ValueError):
+class CourseError(FileError):
     """A course that cannot be flown as written; the message says where."""
 
 
@@ -187,20 +187,29 @@ def course_to_dict(course: Course) -> dict[str, Any]:
 
 def course_from_dict(data: Any) -> Course:
     """Build a course from the contents of a course file (a dict)."""
-    fields = _keys(
+    try:
+        return _course(data)
+    except FileError as error:
+        raise CourseError(str(error)) from None
+
+
+def _course(data: Any) -> Course:
+    fields = strict.keys(
         data, "course", ["name", "time_limit", "room", "start", "gates"], ["obstacles"]
     )
     name = fields["name"]
     if not isinstance(name, str) or not name.strip():
         raise CourseError("name: must be a non-empty text")
-    time_limit = _positive(fields["time_limit"], "time_limit")
+    time_limit = strict.positive(fields["time_limit"], "time_limit")
 
-    room_fields = _keys(fields["room"], "room", ["size"])
-    room = _build(lambda: Room(_vector(room_fields["size"], 3, "room.size")), "room")
+    room_fields = strict.keys(fields["room"], "room", ["size"])
+    room = strict.build(
+        lambda: Room(strict.vector(room_fields["size"], 3, "room.size")), "room"
+    )
 
-    start_fields = _keys(fields["start"], "start", ["position", "yaw_deg"])
-    start = _vector(start_fields["position"], 2, "start.position")
-    start_yaw = np.radians(_number(start_fields["yaw_deg"], "start.yaw_deg"))
+    start_fields = strict.keys(fields["start"], "start", ["position", "yaw_deg"])
+    start = strict.vector(start_fields["position"], 2, "start.position")
+    start_yaw = np.radians(strict.number(start_fields["yaw_deg"], "start.yaw_deg"))
 
     gates_data = fields["gates"]
     if not isinstance(gates_data, list) or not gates_data:
@@ -227,52 +236,52 @@ def course_from_dict(data: Any) -> Course:
 
 
 def _gate(data: Any, where: str) -> Gate:
-    shape = _shape(data, where, ["rectangle", "circle"])
+    shape = strict.shape(data, where, ["rectangle", "circle"])
     if shape == "rectangle":
-        f = _keys(
+        f = strict.keys(
             data, where, ["shape", "center", "yaw_deg", "width", "height", "thickness"]
         )
-        return _build(
+        return strict.build(
             lambda: RectangularGate(
-                _vector(f["center"], 3, f"{where}.center"),
-                np.radians(_number(f["yaw_deg"], f"{where}.yaw_deg")),
-                _positive(f["width"], f"{where}.width"),
-                _positive(f["height"], f"{where}.height"),
-                _positive(f["thickness"], f"{where}.thickness"),
+                strict.vector(f["center"], 3, f"{where}.center"),
+                np.radians(strict.number(f["yaw_deg"], f"{where}.yaw_deg")),
+                strict.positive(f["width"], f"{where}.width"),
+                strict.positive(f["height"], f"{where}.height"),
+                strict.positive(f["thickness"], f"{where}.thickness"),
             ),
             where,
         )
-    f = _keys(data, where, ["shape", "center", "yaw_deg", "radius", "thickness"])
-    return _build(
+    f = strict.keys(data, where, ["shape", "center", "yaw_deg", "radius", "thickness"])
+    return strict.build(
         lambda: CircularGate(
-            _vector(f["center"], 3, f"{where}.center"),
-            np.radians(_number(f["yaw_deg"], f"{where}.yaw_deg")),
-            _positive(f["radius"], f"{where}.radius"),
-            _positive(f["thickness"], f"{where}.thickness"),
+            strict.vector(f["center"], 3, f"{where}.center"),
+            np.radians(strict.number(f["yaw_deg"], f"{where}.yaw_deg")),
+            strict.positive(f["radius"], f"{where}.radius"),
+            strict.positive(f["thickness"], f"{where}.thickness"),
         ),
         where,
     )
 
 
 def _obstacle(data: Any, where: str) -> Obstacle:
-    shape = _shape(data, where, ["box", "cylinder"])
+    shape = strict.shape(data, where, ["box", "cylinder"])
     if shape == "box":
-        f = _keys(data, where, ["shape", "center", "size"], ["yaw_deg"])
-        yaw = _number(f.get("yaw_deg", 0.0), f"{where}.yaw_deg")
-        return _build(
+        f = strict.keys(data, where, ["shape", "center", "size"], ["yaw_deg"])
+        yaw = strict.number(f.get("yaw_deg", 0.0), f"{where}.yaw_deg")
+        return strict.build(
             lambda: Box(
-                _vector(f["center"], 3, f"{where}.center"),
-                _vector(f["size"], 3, f"{where}.size"),
+                strict.vector(f["center"], 3, f"{where}.center"),
+                strict.vector(f["size"], 3, f"{where}.size"),
                 np.radians(yaw),
             ),
             where,
         )
-    f = _keys(data, where, ["shape", "base", "radius", "height"])
-    return _build(
+    f = strict.keys(data, where, ["shape", "base", "radius", "height"])
+    return strict.build(
         lambda: Cylinder(
-            _vector(f["base"], 3, f"{where}.base"),
-            _positive(f["radius"], f"{where}.radius"),
-            _positive(f["height"], f"{where}.height"),
+            strict.vector(f["base"], 3, f"{where}.base"),
+            strict.positive(f["radius"], f"{where}.radius"),
+            strict.positive(f["height"], f"{where}.height"),
         ),
         where,
     )
@@ -306,62 +315,3 @@ def _check_layout(course: Course) -> None:
     for i, obstacle in enumerate(course.obstacles):
         if obstacle.signed_distance(foot) <= 0.0:
             raise CourseError(f"start.position: inside obstacles[{i}]")
-
-
-# ---- strict reading -----------------------------------------------------------------
-
-
-def _keys(
-    data: Any, where: str, required: Sequence[str], optional: Sequence[str] = ()
-) -> dict:
-    if not isinstance(data, dict):
-        raise CourseError(f"{where}: must be a mapping of keys to values")
-    unknown = [k for k in data if k not in required and k not in optional]
-    if unknown:
-        allowed = ", ".join([*required, *optional])
-        raise CourseError(f"{where}: unknown key '{unknown[0]}' (expected: {allowed})")
-    missing = [k for k in required if k not in data]
-    if missing:
-        raise CourseError(f"{where}: missing key '{missing[0]}'")
-    return data
-
-
-def _shape(data: Any, where: str, shapes: Sequence[str]) -> str:
-    if not isinstance(data, dict) or "shape" not in data:
-        raise CourseError(f"{where}: missing key 'shape' (one of {', '.join(shapes)})")
-    shape = data["shape"]
-    if shape not in shapes:
-        raise CourseError(f"{where}.shape: '{shape}' is not one of {', '.join(shapes)}")
-    return shape
-
-
-def _number(value: Any, where: str) -> float:
-    # bool is a kind of int in Python; "true" is not a number in a course file.
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise CourseError(f"{where}: must be a number, not {value!r}")
-    if not np.isfinite(value):
-        raise CourseError(f"{where}: must be finite")
-    return float(value)
-
-
-def _positive(value: Any, where: str) -> float:
-    number = _number(value, where)
-    if not number > 0.0:
-        raise CourseError(f"{where}: must be > 0")
-    return number
-
-
-def _vector(value: Any, size: int, where: str) -> np.ndarray:
-    if not isinstance(value, list) or len(value) != size:
-        raise CourseError(f"{where}: must be a list of {size} numbers")
-    return np.array([_number(v, f"{where}[{i}]") for i, v in enumerate(value)])
-
-
-def _build(make: Any, where: str) -> Any:
-    """Call a constructor; its own ValueError becomes a CourseError at `where`."""
-    try:
-        return make()
-    except CourseError:
-        raise
-    except ValueError as error:
-        raise CourseError(f"{where}: {error}") from None

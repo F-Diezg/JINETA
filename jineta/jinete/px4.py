@@ -48,7 +48,9 @@ drone keeps the profile's numbers, as PX4 keeps its parameters whatever the
 battery or the payload do.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -390,6 +392,61 @@ class PX4RateParams:
         """The same loop with every K times `factor` (a faster or slower loop,
         as tuning MC_*RATE_K does)."""
         return replace(self, k=tuple(np.array(self.k) * factor))
+
+    def to_px4(self) -> dict[str, float]:
+        """The parameters by PX4's names (`PX4_NAMES`)."""
+        values = {}
+        for field_name, names in PX4_NAMES.items():
+            value = getattr(self, field_name)
+            if isinstance(names, tuple):
+                values.update(zip(names, map(float, value), strict=True))
+            else:
+                values[names] = float(value)
+        return values
+
+    @classmethod
+    def from_px4(cls, values: Mapping[str, float]) -> "PX4RateParams":
+        """The parameters from PX4's names; a name left out keeps PX4's
+        default, and a name that is not one of `PX4_NAMES` is an error."""
+        unknown = sorted(set(values) - set(px4_parameter_names()))
+        if unknown:
+            raise ValueError(f"not a parameter of PX4's rate loop: {unknown[0]}")
+        default = cls().to_px4()
+        merged = {**default, **{name: float(v) for name, v in values.items()}}
+        fields: dict[str, Any] = {}
+        for field_name, names in PX4_NAMES.items():
+            if isinstance(names, tuple):
+                fields[field_name] = tuple(merged[name] for name in names)
+            else:
+                fields[field_name] = merged[names]
+        return cls(**fields)
+
+
+def _axes(stem: str) -> tuple[str, str, str]:
+    return tuple(f"MC_{axis}RATE_{stem}" for axis in ("ROLL", "PITCH", "YAW"))
+
+
+# PX4's names of each field of `PX4RateParams` (per axis: roll, pitch, yaw).
+PX4_NAMES: dict[str, str | tuple[str, ...]] = {
+    "p": _axes("P"),
+    "i": _axes("I"),
+    "d": _axes("D"),
+    "ff": _axes("FF"),
+    "k": _axes("K"),
+    "integral_limit": ("MC_RR_INT_LIM", "MC_PR_INT_LIM", "MC_YR_INT_LIM"),
+    "yaw_torque_cutoff": "MC_YAW_TQ_CUTOFF",
+    "gyro_cutoff": "IMU_GYRO_CUTOFF",
+    "dgyro_cutoff": "IMU_DGYRO_CUTOFF",
+    "thrust_model_factor": "THR_MDL_FAC",
+}
+
+
+def px4_parameter_names() -> list[str]:
+    """Every PX4 parameter `PX4RateParams` holds, in its order."""
+    names: list[str] = []
+    for value in PX4_NAMES.values():
+        names.extend(value if isinstance(value, tuple) else (value,))
+    return names
 
 
 def butterworth(sample_rate: float, cutoff: float) -> np.ndarray:
