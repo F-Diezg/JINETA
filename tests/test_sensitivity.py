@@ -15,7 +15,7 @@ from jineta.jinete.profiles import IRIS
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.randomization import NARROWED, Randomization
 from jineta.picadero.realism import RANDOMISED_LAB, RANDOMISED_PX4_LAB
-from jineta.picadero.training import realism_from_label, realism_label
+from jineta.picadero.world import realism_from_label, realism_label
 from tests.test_env import COURSE_FILE
 
 COURSE = load_course(COURSE_FILE)

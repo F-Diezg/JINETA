@@ -166,7 +166,7 @@ def test_an_agent_flown_again_and_recorded(tmp_path, capsys):
 def test_the_realism_of_an_agent_from_its_label():
     from jineta.picadero.finish import StopAfterFinish
     from jineta.picadero.realism import IDEAL, LAB
-    from jineta.picadero.training import realism_from_label, realism_label
+    from jineta.picadero.world import realism_from_label, realism_label
 
     for realism in (IDEAL, LAB, RANDOMISED_LAB):
         for stop in (None, StopAfterFinish()):

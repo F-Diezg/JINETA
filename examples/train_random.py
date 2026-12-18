@@ -5,6 +5,7 @@ courses it never saw against the classical baseline swept on each.
     python -m examples.train_random --steps 100e6 --courses 8 --drones 128
     python -m examples.train_random --workers 8        # one course per core
     python -m examples.train_random --compare policies/random_courses.npz
+    python -m examples.train_random --drone drones/x500.yaml   # another drone
 
 Training: k courses at once, n drones each, every course replaced by a new one
 every 500 steps (10 s of flight); the drones see the 4 nearest surfaces. Every
@@ -15,6 +16,9 @@ Comparison: on 20 test courses (never trained on, nor used to pick the agent),
 the policy's mean action flies one lap, and the baseline is swept on each course
 (a smaller grid than the first course's, ~10 s per course) for its fastest
 robust lap.
+
+A drone file (`--drone`, phase 15) trains another drone; the agent keeps it,
+and the comparison flies the policy and the baseline on it.
 
 Every evaluation's laps (one on each validation course) are recorded with the
 agent that flew them (phase 13; `--no-record` to keep none): `python -m tribuna
@@ -28,12 +32,14 @@ import numpy as np
 
 from jineta.doma.policy import Agent
 from jineta.picadero.baseline import sweep
+from jineta.picadero.drone import load_drone
 from jineta.picadero.training import (
     TEST_SEED,
     evaluate_courses,
     random_courses,
     train_random,
 )
+from jineta.picadero.world import world_of
 
 # The grid the baseline is swept over on each random course.
 GRID = {
@@ -46,17 +52,19 @@ GRID = {
 
 
 def compare(agent: Agent, count: int = 20) -> None:
-    """The policy against the baseline on `count` test courses."""
+    """The policy against the baseline on `count` test courses, both on the
+    agent's drone (an agent from before phase 15: the Iris)."""
     courses = random_courses(count, TEST_SEED)
     nearest = int(agent.info.get("nearest", 4))
-    policy = evaluate_courses(agent, courses, nearest=nearest)
+    drone = world_of(agent, courses[0]).drone
+    policy = evaluate_courses(agent, courses, nearest=nearest, profile=drone.profile)
     print(f"\n{count} test courses (seed {TEST_SEED}), policy {agent.info}:")
     print("  course  gates obst | policy            | baseline")
     wins = both = 0
     baseline_times = []
     for i, course in enumerate(courses):
         try:
-            best = sweep(course, **GRID).lap_time
+            best = sweep(course, profile=drone.profile, **GRID).lap_time
         except RuntimeError:
             best = float("nan")
         baseline_times.append(best)
@@ -95,6 +103,7 @@ def main() -> None:
     )
     parser.add_argument("--out", default="runs/random_courses")
     parser.add_argument("--compare", help="only compare this agent (.npz)")
+    parser.add_argument("--drone", help="a drone file (default: the Iris)")
     parser.add_argument(
         "--no-record", action="store_true", help="keep no laps for the viewer"
     )
@@ -129,6 +138,7 @@ def main() -> None:
         report=report,
         workers=args.workers,
         record=not args.no_record,
+        drone=load_drone(args.drone) if args.drone else None,
     )
     print(f"\nTrained in {(time.perf_counter() - begin) / 60:.1f} min.")
     compare(agent)

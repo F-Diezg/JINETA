@@ -48,7 +48,7 @@ both run as fast as the computer can, step by step (`lockstep`, deterministic);
 
 import argparse
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -58,12 +58,15 @@ from jineta.campo.course import Course, load_course
 from jineta.core import quaternion
 from jineta.core.integrators import rk4_step
 from jineta.core.rigid_body import normalize_attitude
+from jineta.doma.policy import Agent
 from jineta.jinete.contact import GroundContact, resting_height
 from jineta.jinete.control import Autopilot, RatePilot
 from jineta.jinete.multirotor import Multirotor
 from jineta.jinete.profiles import MULTIROTOR_PROFILES, MultirotorProfile
 from jineta.jinete.proximity import GroundEffect
 from jineta.jinete.px4 import PX4RateParams, PX4RatePilot, thrust_newtons
+from jineta.picadero.drone import IRIS_DRONE, load_drone
+from jineta.picadero.world import World
 from riendas.mavlink import (
     MAIN_MODE_AUTO,
     MAIN_MODE_OFFBOARD,
@@ -378,11 +381,35 @@ def summary(stand_in: StandIn) -> str:
     return line
 
 
+def stand_in_for(world: World, address: str, **kwargs) -> StandIn:
+    """The stand-in playing a world (phase 15): its course, its drone (its
+    profile's numbers: nothing drawn), the effects of its realism (the motor
+    lag, the ground effect, the sensors, PX4's rate loop as the drone's) and
+    its latency in all."""
+    realism = world.realism
+    return StandIn(
+        world.course,
+        address,
+        profile=world.drone.profile,
+        motor_lag=realism.motor_lag,
+        ground_effect=realism.ground_effect,
+        px4=realism.autopilot,
+        sensors=realism.sensors,
+        latency=realism.latency,
+        **kwargs,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Jineta playing PX4 on the companion computer's MAVLink link"
     )
-    parser.add_argument("--course", default="courses/first_course.yaml")
+    parser.add_argument("--course", help="a course file (default: the first course)")
+    parser.add_argument(
+        "--agent",
+        help="play the world this agent was trained in (its course, drone, lab)",
+    )
+    parser.add_argument("--drone", help="a drone file (default: the Iris)")
     parser.add_argument("--address", default="udpout:127.0.0.1:14540")
     parser.add_argument("--motor-lag", action="store_true")
     parser.add_argument("--ground-effect", action="store_true")
@@ -406,15 +433,28 @@ def main() -> None:
     parser.add_argument("--seconds", type=float, default=np.inf)
     args = parser.parse_args()
     lab = args.lab
-    stand_in = StandIn(
-        load_course(Path(args.course)),
-        args.address,
-        motor_lag=args.motor_lag or lab,
-        ground_effect=args.ground_effect or lab,
-        px4=PX4RateParams() if args.px4_loop else None,
-        sensors=MOCAP_LAB if args.sensors or lab else None,
-        latency=args.latency if args.latency > 0.0 or not lab else 0.02,
-    )
+    if args.agent:
+        effects = (args.lab, args.motor_lag, args.ground_effect, args.px4_loop)
+        if any(effects) or args.sensors or args.latency > 0.0:
+            parser.error("--agent plays the agent's lab: give no effects with it")
+        from riendas.__main__ import agent_world
+
+        world = agent_world(Agent.load(args.agent), args.course)
+        if args.drone:
+            world = replace(world, drone=load_drone(args.drone))
+        stand_in = stand_in_for(world.nominal(), args.address)
+    else:
+        drone = load_drone(args.drone) if args.drone else IRIS_DRONE
+        stand_in = StandIn(
+            load_course(Path(args.course or "courses/first_course.yaml")),
+            args.address,
+            profile=drone.profile,
+            motor_lag=args.motor_lag or lab,
+            ground_effect=args.ground_effect or lab,
+            px4=drone.px4 if args.px4_loop else None,
+            sensors=MOCAP_LAB if args.sensors or lab else None,
+            latency=args.latency if args.latency > 0.0 or not lab else 0.02,
+        )
     effects = [
         name
         for name, on in (
@@ -427,6 +467,7 @@ def main() -> None:
         if on
     ]
     print(f"Jineta as PX4, sending to {args.address}; Ctrl+C to stop")
+    print(f"  {stand_in.course.name}")
     print(f"  {', '.join(effects) if effects else 'no lab effects'}")
     try:
         stand_in.run(args.seconds)

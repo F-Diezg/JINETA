@@ -29,7 +29,8 @@ from jineta.picadero.realism import (
     RANDOMISED_LAB,
     RANDOMISED_PX4_LAB,
 )
-from jineta.picadero.training import fly, realism_from_label, realism_label
+from jineta.picadero.training import fly
+from jineta.picadero.world import realism_from_label, realism_label
 from tests.test_env import COURSE, COURSE_FILE, DT, LIMITS, script
 
 PX4 = PX4RateParams()

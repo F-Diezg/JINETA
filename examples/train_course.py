@@ -3,6 +3,7 @@
     python -m examples.train_course
     python -m examples.train_course --steps 20e6 --refine 10e6 --drones 256 --seed 1
     python -m examples.train_course --workers 8      # the drones split over 8 cores
+    python -m examples.train_course --course courses/mine.yaml --drone drones/x500.yaml
 
 Two stages: first the policy learns to fly the course (`--steps`), then it keeps
 learning with every sphere of its hitbox 5 cm larger (`--refine`), so that it
@@ -20,6 +21,11 @@ Every evaluation's laps are recorded with the agent that flew them (phase 13;
 `--no-record` to keep none): `python -m tribuna <out>`, in another window,
 shows the policy learning, live while the training goes on and afterwards.
 
+Another course or drone (phase 15): `--course` a course file, `--drone` a drone
+file (`drones/`); every agent keeps them (its world), so what flies it again
+flies it on them. The classical baseline's 6.77 s is the first course's, with
+the Iris.
+
 Training is repeatable: the same seed on the same computer gives the same
 numbers. On another computer the numbers differ from the last digits on (the
 matrix products), and a training is a long chain of them, so its result
@@ -34,6 +40,7 @@ import numpy as np
 from examples.iris_course import COURSE_FILE
 from jineta.campo.course import load_course
 from jineta.doma.ppo import PPOSettings
+from jineta.picadero.drone import IRIS_DRONE, load_drone
 from jineta.picadero.training import (
     TRAINING_MARGIN,
     TRAINING_WEIGHTS,
@@ -54,16 +61,20 @@ def main() -> None:
         "--workers", type=int, default=1, help="processes (must divide --drones)"
     )
     parser.add_argument("--out", default="runs/first_course", help="output folder")
+    parser.add_argument("--course", default=str(COURSE_FILE), help="a course file")
+    parser.add_argument("--drone", help="a drone file (default: the Iris)")
     parser.add_argument(
         "--no-record", action="store_true", help="keep no laps for the viewer"
     )
     args = parser.parse_args()
 
-    course = load_course(COURSE_FILE)
+    course = load_course(args.course)
+    drone = load_drone(args.drone) if args.drone else IRIS_DRONE
     settings = PPOSettings()
     begin = time.perf_counter()
     print(
-        f"{course.name}: {args.drones} drones ({args.workers} processes), "
+        f"{course.name}, {drone.name}: {args.drones} drones "
+        f"({args.workers} processes), "
         f"{args.steps:.3g} steps, seed {args.seed}, reward {TRAINING_WEIGHTS}"
     )
     if not args.no_record:
@@ -98,6 +109,7 @@ def main() -> None:
         report=report,
         workers=args.workers,
         record=not args.no_record,
+        drone=drone,
     )
     print(f"Stage 2: keeping {100 * TRAINING_MARGIN:.0f} cm from everything")
     agent, _ = train(
@@ -112,9 +124,10 @@ def main() -> None:
         report=report,
         workers=args.workers,
         record=not args.no_record,
+        drone=drone,
     )
     minutes = (time.perf_counter() - begin) / 60.0
-    result = evaluate(agent, course, n=256, seed=args.seed)
+    result = evaluate(agent, course, n=256, seed=args.seed, profile=drone.profile)
     print(f"\nTrained in {minutes:.1f} min. Best agent ({args.out}/margin/best.npz):")
     print(
         f"  mean action: {result.status}"
@@ -129,7 +142,7 @@ def main() -> None:
             else ""
         )
     )
-    print(f"  classical baseline: {BASELINE_LAP:.2f} s")
+    print(f"  classical baseline (the first course, the Iris): {BASELINE_LAP:.2f} s")
 
 
 if __name__ == "__main__":

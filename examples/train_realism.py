@@ -36,6 +36,17 @@ baseline through the same interface, reading the same estimate; it was not
 designed to stop, and on this course it cannot: it is measured without the
 stop).
 
+Another course or drone (phase 15): `--course` a course file, `--drone` a drone
+file (`drones/`), whose own ranges and PX4 parameters the lab then draws and
+flies (`world.realism_for`); every agent keeps them. The first course's phase
+11 policy and baseline settings are measured only on the first course with the
+Iris. A drone of its own can start from a policy of another (`--start`, with
+`--px4-loop --warmup`), as the Iris's PX4 policy started from phase 11's:
+
+    python -m examples.train_realism --drone drones/x500.yaml --px4-loop
+        --start policies/px4_course.npz --no-stop --warmup 10e6 --refine 20e6
+        --workers 8 --drones 1024 --out runs/x500_course
+
 Every evaluation's laps (8 of its drawn drones) are recorded with the agent
 that flew them (phase 13; `--no-record` to keep none): `python -m tribuna
 <out>`, in another window, shows the policy learning, both stages.
@@ -44,6 +55,7 @@ that flew them (phase 13; `--no-record` to keep none): `python -m tribuna
 import argparse
 import dataclasses
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -51,8 +63,8 @@ from examples.iris_course import COURSE_FILE
 from jineta.campo.course import load_course
 from jineta.doma.policy import Agent
 from jineta.doma.ppo import PPOSettings
-from jineta.jinete.px4 import PX4RateParams
 from jineta.picadero.baseline import BaselineAgent, BaselineSettings
+from jineta.picadero.drone import IRIS_DRONE, Drone, load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.realism import IDEAL, RANDOMISED_LAB, RANDOMISED_PX4_LAB, Realism
@@ -63,6 +75,7 @@ from jineta.picadero.training import (
     fly,
     train,
 )
+from jineta.picadero.world import realism_for
 
 STOP = StopAfterFinish()
 # The baseline's best settings on the first course (examples.baseline_course).
@@ -71,14 +84,19 @@ MEASURE_SEED = 12345  # drones never flown in training (which judges with seed 0
 
 
 def measure(
-    agent: Agent, course, label: str, n: int = 256, realism: Realism = RANDOMISED_LAB
+    agent: Agent,
+    course,
+    label: str,
+    n: int = 256,
+    realism: Realism = RANDOMISED_LAB,
+    drone: Drone = IRIS_DRONE,
 ) -> None:
     """The mean action on n drawn drones (the stop included when the agent has
     the flag)."""
     stop = STOP if agent.info.get("stop") else None
     result = evaluate_drawn(
         agent, course, n, MEASURE_SEED, realism=realism, stop=stop,
-        nearest=int(agent.info.get("nearest", 0)),
+        nearest=int(agent.info.get("nearest", 0)), profile=drone.profile,
     )  # fmt: skip
     done = np.isfinite(result.lap_times)
     closest = np.min(result.clearances[done]) if np.any(done) else float("nan")
@@ -123,12 +141,20 @@ def main() -> None:
         default=0.0,
         help="with --px4-loop and --start: steps over PX4's loop alone first",
     )
+    parser.add_argument("--course", default=str(COURSE_FILE), help="a course file")
+    parser.add_argument(
+        "--drone", help="a drone file (default: the Iris, the lab's own ranges)"
+    )
     args = parser.parse_args()
     if args.warmup > 0 and not (args.px4_loop and args.start):
         parser.error("--warmup needs --px4-loop and --start")
     realism = RANDOMISED_PX4_LAB if args.px4_loop else RANDOMISED_LAB
+    drone = IRIS_DRONE
+    if args.drone:
+        drone = load_drone(args.drone)
+        realism = realism_for(drone, realism)
 
-    course = load_course(COURSE_FILE)
+    course = load_course(args.course)
     begin = time.perf_counter()
     if not args.no_record:
         print(f"Watch it learn (in another window): python -m tribuna {args.out}")
@@ -151,7 +177,7 @@ def main() -> None:
     common = {
         "n": args.drones, "realism": realism, "stop": stop,
         "report": report, "workers": args.workers, "weights": weights,
-        "record": not args.no_record,
+        "record": not args.no_record, "drone": drone,
     }  # fmt: skip
     if args.start:
         agent = Agent.load(args.start)
@@ -159,7 +185,7 @@ def main() -> None:
             agent = agent.widened(1)  # the stop's flag
         if args.warmup > 0:
             print(f"Warm-up: {args.start} over PX4's rate loop alone")
-            px4_alone = dataclasses.replace(IDEAL, autopilot=PX4RateParams())
+            px4_alone = dataclasses.replace(IDEAL, autopilot=realism.autopilot)
             agent, _ = train(
                 course, int(args.warmup), f"{args.out}/warmup", seed=args.seed,
                 settings=PPOSettings(learning_rate=1e-4), margin=TRAINING_MARGIN,
@@ -187,7 +213,9 @@ def main() -> None:
     where = "over PX4's rate loop" if args.px4_loop else ""
     print(f"\nTrained in {minutes:.1f} min. In the randomised lab {where}:")
     best = f"best agent ({args.out}/margin/best.npz)"
-    measure(agent, course, best, realism=realism)
+    measure(agent, course, best, realism=realism, drone=drone)
+    if args.drone or Path(args.course).resolve() != COURSE_FILE.resolve():
+        return  # phase 11's policy and the baseline's settings: the first course
     phase_11 = Agent.load("policies/first_course.npz")
     measure(phase_11, course, "phase 11 policy", realism=realism)
     env = CourseEnv(course, n=256, realism=realism)

@@ -25,7 +25,7 @@ are the evaluation's own.
 
 import csv
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -35,12 +35,10 @@ from jineta.campo.course import Course
 from jineta.doma.policy import Agent
 from jineta.doma.ppo import PPO, PPOSettings
 from jineta.escuadron.referee import CRASHED, FINISHED, STATUS_NAMES, TIMEOUT
-from jineta.jinete.profiles import MULTIROTOR_PROFILES
-from jineta.jinete.px4 import PX4RateParams
+from jineta.picadero.drone import IRIS_DRONE, Drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.parallel import CourseEnvPart, CourseSetEnvPart, make_parallel
-from jineta.picadero.randomization import Randomization
 from jineta.picadero.realism import IDEAL, Realism
 from jineta.picadero.recording import (
     DroneShape,
@@ -51,6 +49,12 @@ from jineta.picadero.recording import (
     write_recording,
 )
 from jineta.picadero.reward import RewardWeights
+from jineta.picadero.world import (
+    WORLD_KEY,
+    World,
+    realism_label,
+    world_info,
+)
 
 # The reward the policies of phase 11 are trained with (found by measurement;
 # the decision log of phase 11 has the experiments).
@@ -301,60 +305,6 @@ def evaluate_drawn(
     )
 
 
-def realism_label(realism: Realism, stop: StopAfterFinish | None = None) -> str:
-    """The effects of a realism (and the stop rule) in a few words, for an
-    agent's info: "ideal" when there are none."""
-    parts = [
-        name
-        for name, on in (
-            ("motor lag", realism.motor_lag),
-            ("ground effect", realism.ground_effect),
-            ("sensors", realism.sensors is not None),
-            (f"latency {1000 * realism.latency:.0f} ms", realism.latency > 0.0),
-            (_randomised(realism), realism.randomization is not None),
-            ("PX4 rate loop", realism.autopilot is not None),
-            ("stop", stop is not None),
-        )
-        if on
-    ]
-    return ", ".join(parts) if parts else "ideal"
-
-
-def _randomised(realism: Realism) -> str:
-    """How a realism draws its drones, for its label."""
-    from jineta.picadero.randomization import NARROWED
-
-    if realism.randomization is None or realism.randomization == Randomization():
-        return "randomised"
-    if realism.randomization == NARROWED:
-        return "randomised (narrowed)"
-    return "randomised (custom ranges)"
-
-
-def realism_from_label(label: str) -> Realism:
-    """The realism an agent was trained in, from its info's label
-    (`realism_label`): the randomised lab, the lab (sensors without draws) or
-    the ideal simulator, through PX4's rate loop if the label says so."""
-    from jineta.picadero.randomization import NARROWED
-    from jineta.picadero.realism import (
-        LAB,
-        PX4_LAB,
-        RANDOMISED_LAB,
-        RANDOMISED_PX4_LAB,
-    )
-
-    px4 = "PX4 rate loop" in label
-    if "randomised" in label:
-        lab = RANDOMISED_PX4_LAB if px4 else RANDOMISED_LAB
-        ranges = NARROWED if "narrowed" in label else Randomization()
-        if lab.randomization == ranges:
-            return lab  # the preset itself
-        return replace(lab, randomization=ranges)
-    if "sensors" in label:
-        return PX4_LAB if px4 else LAB
-    return replace(IDEAL, autopilot=PX4RateParams()) if px4 else IDEAL
-
-
 def record_agent(
     agent: Agent,
     course: Course,
@@ -374,7 +324,7 @@ def record_agent(
         result = evaluate_drawn(agent, course, n, seed, True, **env_kwargs)
     stop = env_kwargs.get("stop")
     info = {"replay": True, "flown_in": realism_label(realism, stop)}
-    shape = drone_shape(env_kwargs.get("profile", MULTIROTOR_PROFILES["iris"]))
+    shape = drone_shape(env_kwargs.get("profile", IRIS_DRONE.profile))
     return save_recording(out, agent, (course,), result.laps, shape, info)
 
 
@@ -478,7 +428,13 @@ def save_recording(
     name = f"{steps:012d}"
     (out / AGENTS_FOLDER).mkdir(parents=True, exist_ok=True)
     agent.save(out / AGENTS_FOLDER / f"{name}.npz")
-    details = {k: _plain(v) for k, v in {**agent.info, **(info or {})}.items()}
+    # The agent's world stays in its own file (its course and drone are the
+    # recording's too).
+    details = {
+        k: _plain(v)
+        for k, v in {**agent.info, **(info or {})}.items()
+        if k != WORLD_KEY
+    }
     recording = Recording(steps, tuple(courses), shape, tuple(laps), details)
     return write_recording(out / LAPS_FOLDER, name, recording)
 
@@ -598,6 +554,7 @@ def train(
     stop: StopAfterFinish | None = None,
     judged_by: int = 64,
     record: bool = True,
+    drone: Drone | None = None,
 ) -> tuple[Agent, Evaluation | DrawnEvaluation | None]:
     """Train an agent on one course for `total_steps` environment steps with n drones
     (split over `workers` processes, n / workers each; the same training with
@@ -621,9 +578,21 @@ def train(
     The policies of phase 11 are trained in two stages (`examples.train_course`):
     without the margin first (with it from the start, crashes are so frequent
     that the policy learns to wait until the time limit), then with it, starting
-    from the first stage's agent."""
+    from the first stage's agent.
 
-    effects = {"nearest": nearest, "realism": realism, "stop": stop}
+    The drone is the Iris unless one is given (`drone`, phase 15: a drone
+    file; the realism is flown as given, `world.realism_for` makes one with
+    the drone's ranges and PX4). Every agent keeps the world it was trained in
+    (`world.world_info`: the course, the drone, the realism, the stop, the
+    surroundings), so it can be flown again in it (`world.world_of`)."""
+
+    drone = IRIS_DRONE if drone is None else drone
+    effects = {
+        "nearest": nearest,
+        "realism": realism,
+        "stop": stop,
+        "profile": drone.profile,
+    }
 
     def judge(candidate: Agent):
         if realism.randomization is None and realism.sensors is None:
@@ -652,14 +621,16 @@ def train(
     )
     info = {
         "course": course.name,
+        "drone": drone.name,
         "drones": n,
         "nearest": nearest,
         "realism": realism_label(realism, stop),
         "stop": stop is not None,
+        **world_info(World(course, drone, realism, stop, nearest)),
     }
     return run_training(
         env, total_steps, out, judge, seed, settings, evaluate_every, agent, info,
-        report, (course,), drone_shape(MULTIROTOR_PROFILES["iris"]),
+        report, (course,), drone_shape(drone.profile),
     )  # fmt: skip
 
 
@@ -696,6 +667,7 @@ def train_random(
     report: Callable[[dict[str, Any]], None] | None = None,
     workers: int = 1,
     record: bool = True,
+    drone: Drone | None = None,
 ) -> tuple[Agent, CourseSetEvaluation | None]:
     """Train an agent on random courses: k at once (split over `workers`
     processes, k / workers each, each process drawing its own courses), n
@@ -705,7 +677,8 @@ def train_random(
     finishes the most of `validation` fixed courses (`VALIDATION_SEED`), and
     among those the fastest on average. Returns it and its evaluation. With
     `record` (the default) every evaluation's laps (one on each validation
-    course) are kept with the agent that flew them."""
+    course) are kept with the agent that flew them. The drone is the Iris
+    unless one is given (`drone`, phase 15)."""
     from functools import partial
 
     from jineta.picadero.courses import random_course
@@ -713,11 +686,13 @@ def train_random(
     if workers < 1 or k % workers != 0:
         raise ValueError("workers must be >= 1 and divide k")
     validation_courses = random_courses(validation, VALIDATION_SEED, ranges)
+    drone = IRIS_DRONE if drone is None else drone
 
     def judge(candidate: Agent):
         result = evaluate_courses(
-            candidate, validation_courses, record, nearest=nearest
-        )
+            candidate, validation_courses, record, nearest=nearest,
+            profile=drone.profile,
+        )  # fmt: skip
         lap = result.mean_lap_time
         fields = {
             "eval_status": f"{result.finished}/{validation} finished",
@@ -736,11 +711,18 @@ def train_random(
             weights=weights,
             nearest=nearest,
             margin=margin,
+            profile=drone.profile,
         ),
         workers,
     )
-    info = {"course": "random", "drones": k * n, "nearest": nearest}
+    info = {
+        "course": "random",
+        "drone": drone.name,
+        "drones": k * n,
+        "nearest": nearest,
+        **world_info(World(None, drone, nearest=nearest)),
+    }
     return run_training(
         env, total_steps, out, judge, seed, settings, evaluate_every, agent, info,
-        report, validation_courses, drone_shape(MULTIROTOR_PROFILES["iris"]),
+        report, validation_courses, drone_shape(drone.profile),
     )  # fmt: skip

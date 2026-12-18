@@ -324,6 +324,7 @@ def sweep(
     spread: float = 0.02,
     clearance: float = 0.05,
     seed: int = 0,
+    profile: MultirotorProfile = MULTIROTOR_PROFILES["iris"],
     **kwargs,
 ) -> SweepResult:
     """Fly every combination of these settings (one batch per approach) and keep
@@ -331,7 +332,8 @@ def sweep(
     wall, an obstacle or a frame, and the same with its four per-drone values each
     changed by up to +-spread (`copies` random combinations, seeded). A lap that
     only just clears a frame, which a 2 % change turns into a crash, is luck, not a
-    time a controller can be trusted to fly."""
+    time a controller can be trusted to fly. `profile`: the drone that flies
+    (the Iris by default)."""
     rng = np.random.default_rng(seed)
     grid = np.array(list(product(cruise, lateral_accel, braking_accel, lookahead)))
     k = len(grid)
@@ -341,7 +343,9 @@ def sweep(
         factors[:, 1:] = rng.uniform(1.0 - spread, 1.0 + spread, (k, copies, 4))
         values = (grid[:, None, :] * factors).reshape(-1, 4)
         settings = BaselineSettings(*values.T, approach=float(distance), **kwargs)
-        statuses, laps, gaps, _ = fly_baseline(course, settings, len(values))
+        statuses, laps, gaps, _ = fly_baseline(
+            course, settings, len(values), profile=profile
+        )
         safe = (statuses == FINISHED) & (gaps >= clearance)
         rows.append(np.column_stack([np.full(k, distance), grid]))
         robust.append(np.all(safe.reshape(k, copies + 1), axis=1))

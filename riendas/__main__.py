@@ -4,6 +4,12 @@
                                               PX4 SITL's companion link
     python -m riendas --agent runs/x/margin/best.npz --out runs/riendas
 
+The agent flies its own world (phase 15: its course and its drone, whose
+profile judges the lap and turns its thrust into PX4's; an agent from before
+keeps no course and flies the first course, on the Iris); `--course` flies it
+on another. The stand-in plays the same world with `python -m riendas.standin
+--agent <the same agent>`.
+
 PX4 (SITL, or the stand-in `python -m riendas.standin` in another window)
 must be running and sending to the address given (`--connection`, pymavlink's
 form; PX4 SITL sends to UDP 14540). The flight: PX4's estimate, a second of
@@ -18,17 +24,30 @@ from pathlib import Path
 
 from jineta.campo.course import load_course
 from jineta.doma.policy import Agent
-from jineta.jinete.profiles import MULTIROTOR_PROFILES
 from jineta.picadero.recording import drone_shape
 from jineta.picadero.training import save_recording
+from jineta.picadero.world import WORLD_KEY, World, world_of
 from riendas.mavlink import SITL_CONNECTION, Link, OffboardError, OffboardFlight
 from riendas.pilot import Pilot
+
+FIRST_COURSE = "courses/first_course.yaml"
+
+
+def agent_world(agent: Agent, course: str | None = None) -> World:
+    """The world an agent flies through PX4: its own, on `course` if given;
+    an agent from before phase 15 keeps no course: the first course."""
+    if course is None and WORLD_KEY not in agent.info:
+        course = FIRST_COURSE
+    world = world_of(agent, None if course is None else load_course(Path(course)))
+    if world.course is None:
+        raise SystemExit("the agent was trained on random courses: give --course")
+    return world
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--agent", default="policies/first_course.npz")
-    parser.add_argument("--course", default="courses/first_course.yaml")
+    parser.add_argument("--course", help="a course file (default: the agent's)")
     parser.add_argument("--connection", default=SITL_CONNECTION)
     parser.add_argument("--out", default="runs/riendas")
     parser.add_argument("--warmup", type=float, default=1.0)
@@ -41,8 +60,9 @@ def main() -> None:
     args = parser.parse_args()
 
     agent = Agent.load(args.agent)
-    course = load_course(Path(args.course))
-    profile = MULTIROTOR_PROFILES["iris"]
+    world = agent_world(agent, args.course)
+    course, profile = world.course, world.drone.profile
+    print(f"{world.drone.name} on {course.name}")
     pilot = Pilot(agent, course, profile)
     link = Link(args.connection)
     flight = OffboardFlight(
