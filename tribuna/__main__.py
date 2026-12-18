@@ -5,12 +5,18 @@
     python -m tribuna runs/replays/first_course      # examples.record_agent
     python -m tribuna runs/x/laps/000000163840.json  # one recording
     python -m tribuna runs/first_course --browser    # in the web browser
+    python -m tribuna courses/first_course.yaml --drone drones/x500.yaml
+                                                     # a preview (phase 15)
 
 The recordings are played in the training's order, from the first, each with
 the laps of the ones before as fading trails; while a training goes on, new
 ones are read every second and played when the player reaches them (End jumps
 to the newest). Beside them, the training's log: how its episodes ended and
 their lap time. The keys are in the window.
+
+A course file (.yaml) is shown before anything flies it (`tribuna.preview`):
+the room, the gates, the obstacles and the drone standing on the start (the
+Iris, or `--drone`); a file that cannot be read says why.
 
 The viewer is a web page (tribuna/web, three.js) served from this computer
 only (tribuna.server) and shown in a window of its own (pywebview, which uses
@@ -25,6 +31,11 @@ import time
 import webbrowser
 from pathlib import Path
 
+from jineta.campo.course import load_course
+from jineta.core.strict import FileError
+from jineta.picadero.drone import IRIS_DRONE, load_drone
+from jineta.picadero.recording import Recording
+from tribuna.preview import preview
 from tribuna.server import start
 
 TITLE = "Jineta · tribuna"
@@ -35,7 +46,11 @@ def main(argv: list[str] | None = None) -> None:
         prog="python -m tribuna", description=__doc__.splitlines()[0]
     )
     parser.add_argument(
-        "path", help="a run folder, a replay folder or a .json recording"
+        "path",
+        help="a run folder, a replay folder, a .json recording or a .yaml course",
+    )
+    parser.add_argument(
+        "--drone", help="with a course: a drone file (default: the Iris)"
     )
     parser.add_argument(
         "--browser",
@@ -48,12 +63,23 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     path = Path(args.path)
-    if path.suffix == ".json" and not path.is_file():
+    source: Path | Recording = path
+    if path.suffix in (".yaml", ".yml"):
+        try:
+            course = load_course(path)
+            drone = load_drone(args.drone) if args.drone else IRIS_DRONE
+        except (FileError, OSError) as error:
+            sys.exit(f"Not shown: {error}")
+        source = preview(course, drone)
+        print(f"Preview: {drone.name} on its start of {course.name}")
+    elif args.drone:
+        sys.exit("--drone goes with a course file")
+    elif path.suffix == ".json" and not path.is_file():
         sys.exit(f"No such recording: {path}")
-    if not path.exists():
+    elif not path.exists():
         # A training that has not made its folder yet: the page waits for it.
         print(f"{path} does not exist yet: waiting for its first recording")
-    server, url = start(path, args.port)
+    server, url = start(source, args.port)
     print(f"Viewer at {url}", flush=True)
     try:
         if args.browser or not window(url):

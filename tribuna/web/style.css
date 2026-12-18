@@ -12,6 +12,7 @@
   --crashed: #ff5c5c;
   --timeout: #9aa4b2;
   --flying: #4fb3ff;
+  --standing: #e8edf5;
   --mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
 }
 
@@ -192,6 +193,10 @@ input[type="range"] {
 
 .flying {
   background: var(--flying) !important;
+}
+
+.standing {
+  background: var(--standing) !important;
 }
 
 /* ---- the charts at the right ---- */

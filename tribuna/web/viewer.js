@@ -43,6 +43,7 @@ const COLORS = {
   finished: 0x3ddc84,
   crashed: 0xff5c5c,
   timeout: 0x9aa4b2,
+  standing: 0xe8edf5, // a preview's drone, never flown (phase 15)
 };
 const CSS = (hex) => `#${hex.toString(16).padStart(6, "0")}`;
 const POLL = 1000; // [ms] between asking the server for new recordings
@@ -297,9 +298,10 @@ function freeArea() {
   const width = window.innerWidth;
   const height = window.innerHeight;
   if (!panels) return { left: 0, right: width, top: 0, bottom: height };
+  const charts = $("charts");
   return {
     left: $("hud").getBoundingClientRect().right + 12,
-    right: $("charts").getBoundingClientRect().left - 12,
+    right: charts.classList.contains("hidden") ? width : charts.getBoundingClientRect().left - 12,
     top: $("top").getBoundingClientRect().bottom + 12,
     bottom: height - 36,
   };
@@ -617,7 +619,7 @@ function niceStep(range, ticks) {
 function short(steps) {
   if (steps >= 1e6) return `${+(steps / 1e6).toFixed(1)}M`;
   if (steps >= 1e3) return `${+(steps / 1e3).toFixed(0)}k`;
-  return `${steps}`;
+  return `${+steps.toPrecision(6)}`; // 0.6, not 0.6000000000000001
 }
 
 /** A chart on a canvas: lines and dots against steps, and a dashed line at the
@@ -692,6 +694,14 @@ let clickToSteps = null;
 
 function drawCharts() {
   const player = state.player;
+  // A preview (phase 15) has no training to chart.
+  const preview = Boolean(player.current?.info?.preview);
+  if (preview !== $("charts").classList.contains("hidden") && panels) {
+    $("charts").classList.toggle("hidden", preview);
+    resize();
+    if (!follow) overview();
+  }
+  if (preview) return;
   const size = `${$("ends").clientWidth}x${$("ends").clientHeight}`;
   const key = `${state.version}|${player.index}|${player.course}|${size}`;
   if (key === charted) return;

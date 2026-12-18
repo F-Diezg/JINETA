@@ -187,15 +187,16 @@ class Feed:
     run consistent while it reads new files. The JSON of each recording is
     made once and kept (a recording never changes once written)."""
 
-    def __init__(self, path: str | Path) -> None:
-        path = Path(path)
+    def __init__(self, path: str | Path | Recording) -> None:
         self.lock = threading.Lock()
         self.run: Run | None = None
         self.single: list[Recording] = []
-        if path.is_file():
+        if isinstance(path, Recording):  # made here, never written (a preview)
+            self.single = [path]
+        elif Path(path).is_file():
             self.single = [read_recording(path)]
         else:
-            self.run = Run(path)
+            self.run = Run(Path(path))
         self._summaries: dict[int, dict[str, Any]] = {}
 
     def recordings(self) -> list[Recording]:
@@ -324,10 +325,12 @@ def handler_for(feed: Feed, web: Path = WEB) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def start(path: str | Path, port: int = 0) -> tuple[ThreadingHTTPServer, str]:
-    """Serve a run folder (or a recording) on 127.0.0.1 from a background
-    thread; port 0 takes a free one. Returns the server (`shutdown()` stops
-    it) and the page's address."""
+def start(
+    path: str | Path | Recording, port: int = 0
+) -> tuple[ThreadingHTTPServer, str]:
+    """Serve a run folder (or a recording file, or a recording made here: a
+    preview) on 127.0.0.1 from a background thread; port 0 takes a free one.
+    Returns the server (`shutdown()` stops it) and the page's address."""
     server = ThreadingHTTPServer(("127.0.0.1", port), handler_for(Feed(path)))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()

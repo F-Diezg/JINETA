@@ -105,13 +105,18 @@ def drone_shape(profile: MultirotorProfile) -> DroneShape:
     )
 
 
+# How a lap ends (the referee's three), or that it was never flown.
+STATUSES = ("finished", "crashed", "timeout", "standing")
+
+
 @dataclass(frozen=True)
 class Lap:
     """One recorded lap of one drone.
 
     course: the index of its course in the recording.
     label: what flew it ("mean action", "noisy", "drawn drone 3", ...).
-    status: "finished", "crashed" or "timeout".
+    status: "finished", "crashed" or "timeout"; "standing" for a drone that
+        never flew, shown on its start (a preview, `tribuna.preview`).
     lap_time: [s], nan unless finished.
     gates: gates crossed; pass_times (gates,) [s], nan where not crossed.
     clearance: the closest approach to anything [m] (nan if not known).
@@ -137,7 +142,7 @@ class Lap:
     attitudes: np.ndarray = field(repr=False)
 
     def __post_init__(self) -> None:
-        if self.status not in ("finished", "crashed", "timeout"):
+        if self.status not in STATUSES:
             raise ValueError(f"unknown lap status {self.status!r}")
         times = _read_only(self.times)
         positions = _read_only(self.positions)

@@ -356,6 +356,13 @@ export function result(drone) {
 export function describe(player, total, stage = "") {
   const entry = player.current;
   if (!entry) return [];
+  if (entry.info && entry.info.preview) {
+    // A course and a drone before anything flies them (phase 15).
+    return [
+      `preview: ${entry.courses[player.course].name}, from its file`,
+      `the ${entry.info.drone} on its start (h: its hitbox); nothing flown`,
+    ];
+  }
   const iteration =
     entry.info && entry.info.iteration !== undefined
       ? ` (iteration ${entry.info.iteration})`

@@ -496,3 +496,28 @@ test("the page reads every summary again when the run's order changed", () => {
   assert.ok(!samePrefix(["fly:1", "fly:2"], ["fly:1", "margin:2", "fly:2"]));
   assert.ok(!samePrefix(["fly:1", "fly:2"], ["fly:1"]));
 });
+
+test("a preview shows a drone standing on its start", () => {
+  // Phase 15: `python -m tribuna <course.yaml>`: one recording, one lap of one
+  // sample (the drone on the start), never flown.
+  const standing = flown(0, { status: "standing", label: "X500 on its start" });
+  standing.positions = [[1.5, 5, -0.23]];
+  const preview = recording(0, [standing]);
+  preview.entry.info = { preview: true, drone: "X500" };
+  const player = new Player([preview.entry]);
+  assert.equal(player.duration(), 0);
+  assert.deepEqual(describe(player, 1), [
+    "preview: First course, from its file",
+    "the X500 on its start (h: its hitbox); nothing flown",
+  ]);
+  const frame = player.frame(preview.whole);
+  assert.equal(frame.drones.length, 1);
+  const drone = frame.drones[0];
+  assert.ok(drone.ended && drone.status === "standing");
+  allClose(drone.position, [1.5, 5, -0.23]);
+  assert.equal(result(drone), "standing");
+  // It stays: the player waits and starts it again.
+  player.advance(PAUSE + 0.1);
+  assert.equal(player.index, 0);
+  assert.equal(player.t, 0);
+});
