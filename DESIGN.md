@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 14b):** the physics engine is built and validated
+**Where it stands (end of phase 15):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -73,7 +73,21 @@ ranges that a real drone can be held to by the rules of its flights. The
 first one (`policies/px4_course.npz`, trained in Claude's workspace) flies
 31 % of the drawn drones, and flown through PX4 itself in SITL it crosses
 three of the four gates on Jineta's schedule and touches the last, where
-phase 11's crossed none. Next: phase 15, the builder.
+phase 11's crossed none. **The builder (phase 15):** a drone is a file
+(`drones/*.yaml`) anyone can write: its numbers, landing gear and hitbox,
+the parameters of its PX4's rate loop by PX4's names (or its own
+QGroundControl parameter file, checked against its rotors) and the ranges
+its numbers are drawn from, every section with its source. The Holybro
+X500, PX4's reference quadrotor, is the first drone written only as a file.
+Course files are checked for their gates' frames and ways, and a drone for
+fitting the course; every agent keeps the world it was trained in (course,
+drone, realism), so the examples, `riendas` and the stand-in fly it in it;
+`python -m taller` checks and starts files, and `python -m tribuna
+<course>` shows a course and a drone before anything flies them.
+A first training of the X500 in Claude's workspace (from the Iris's PX4 policy,
+8.6 M steps over the X500's PX4 loop) flies the course in 6.72 s over that loop,
+the same lap through the stand-in playing its world; in its randomised lab it
+is not trained yet (loose end 69). Next: phase 16, the final README and a demo.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -122,14 +136,16 @@ code should be clear and every concept explained before it is used.
   training runs (`--browser`: in the web browser instead of a window); a
   policy flown through PX4 over MAVLink: `python -m riendas` (phase 14), with
   PX4 SITL or the stand-in `python -m riendas.standin` running in another
-  window.
+  window; the builder (phase 15): `python -m taller check <course and drone
+  files>`, `python -m taller new course|drone <file>`, and `python -m tribuna
+  <course.yaml> --drone <drone.yaml>` to see them.
 - Save all open files (Ctrl+S) before running tests: pytest runs what is on disk.
 - Before every commit run `ruff format .` (not only `--check`): it adds the final
   newline and fixes blank lines that are easy to lose when pasting code. In VS
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
-- The full test run takes ~3 min with two processes (`-n 2`; 1134 tests, in
-  Claude's workspace at the end of phase 14b, with Gymnasium, pymavlink and
+- The full test run takes ~3 min with two processes (`-n 2`; 1268 tests, in
+  Claude's workspace at the end of phase 15, with Gymnasium, pymavlink and
   Node.js installed there; without pymavlink the MAVLink tests are skipped,
   without Gymnasium the adapter's; its speed changes from session to
   session; in one process it took ~6.5 min at the end of phase 14);
@@ -200,8 +216,9 @@ code should be clear and every concept explained before it is used.
   never know which vehicle they fly. The controller gains live next to the
   physical parameters of each profile, not inside them. Files that describe a
   flight name a profile (`MULTIROTOR_PROFILES`, `FIXED_WING_PROFILES`); the
-  numbers stay in code next to their sources. A user-built profile (phase 15) is
-  the same thing written by someone else.
+  numbers stay in code next to their sources. A drone anyone writes is a
+  drone file (phase 15, below); the Iris stays in code and `drones/iris.yaml`
+  is the same drone, tied to it by a test.
 - **Vehicle interface:** a vehicle contains a `RigidBody` and hands it its own
   `force_moment` (vehicles do not subclass `RigidBody`). It exposes
   `derivative(t, state)` and is commanded through attributes that a controller sets
@@ -228,6 +245,51 @@ code should be clear and every concept explained before it is used.
   NED (z down: 1.5 m up is z = -1.5), angles `yaw_deg` in degrees, stored in
   radians. The format is in the docstring of `campo/course.py`, and a test reads
   that example as a course so the two cannot drift apart.
+- **Strict reading (`core.strict`, phase 15):** course and drone files are
+  read by the same helpers (`keys`, `number`, `vector`, `build`, ...), which
+  raise `FileError` with the place (`CourseError` and `DroneError` are
+  kinds of it). YAML reads `1e-3` as text: the error says to write `1.0e-3`.
+- **Course checks (phase 15):** besides the room, every gate's frame must
+  be clear of the obstacles and of the other frames, and its way (its
+  opening, `CLEAR_WAY` = 0.5 m in front and behind) clear of everything:
+  checked on samples `SPACING` = 5 cm apart against exact signed distances,
+  on the safe side (it may refuse by up to 5 cm, never let an overlap
+  through). A drone fits a course (`drone_fit`, `check_fit`) when it stands
+  on its start clear of the walls, the ceiling, the obstacles and the frames
+  (the floor is its gear's), and its hitbox's outline passes every gate
+  level and centred; `CourseEnv` refuses a drone that does not fit with its
+  margin. Random courses check the ways once, on the course drawn (the
+  courses drawn are those of before, byte for byte).
+- **Drone files (`picadero.drone`, `drones/*.yaml`, phase 15):** a `Drone`
+  is a `MultirotorProfile` with the parameters of PX4's rate loop it flies
+  (`px4`) and its randomisation ranges (`ranges`), and the `source` of every
+  section (required: comments are lost when a file is read, and a drone
+  travels inside its agents). Positions in `frame` frd or flu, measured
+  from the centre of mass or from another point (`center_of_mass`); a
+  hitbox from rotor discs, boxes cut into cells and spheres; the gear from a
+  box's bottom corners or points, sized by its sink or given its springs.
+  Left out, the gains are the Iris's (their units do not depend on the
+  vehicle), PX4's parameters its defaults, the ranges `NARROWED`.
+  THR_MDL_FAC is always 1 (Jineta's rotors are PX4's motor model inverted).
+  `drone_to_dict` writes the explicit form; read back it is the same drone.
+- **A real drone's PX4 (`picadero.px4_parameters`, phase 15):** its
+  QGroundControl parameter file (or a PX4 airframe file) gives its rate loop;
+  a loop that uses what the model leaves out (airmode, battery scale, gain
+  compression, notch filters) is refused; PX4's allocation must be the
+  profile's frame (its normalised mix within 0.05 of the profile's: a
+  rotor 2 cm out of place on the Iris; PX4 scales positions out, so a +-1
+  square is a square in metres); what differs without changing the mix
+  (moment constants, a hover thrust off by more than 0.05) is noted.
+- **An agent's world (`picadero.world`, phase 15):** an agent keeps the
+  course, the drone, the realism (in full: sensors, ranges, PX4's
+  parameters), the stop and the surroundings it was trained in, as JSON text
+  in its info (`world`); `world_of(agent, course)` reads it back (an agent
+  from before phase 15: the Iris and the realism of its label, on a course
+  given). Whatever flies an agent again flies its world by default (its
+  nominal drone where one drone flies: `World.nominal`).
+  `realism_for(drone, realism)` gives a realism the drone's ranges and PX4
+  where it draws drones or flies PX4's loop; the presets stay for the Iris
+  as before. A recording keeps its course and drone's shape, not the world.
 - **A lap** is judged by a `Referee` (the `stop` of the run): it starts at t = 0
   and ends "finished" (last gate crossed; lap time = that moment), "crashed" or
   "timeout". Gates count only in order and forward. It takes
@@ -386,6 +448,13 @@ code should be clear and every concept explained before it is used.
   clock (steps run, stage after stage), not the agents' steps: a second stage
   starts from an earlier best agent. Trajectories are never averaged; what can
   be averaged (how episodes ended, lap times) goes in charts beside them.
+  A preview (phase 15, `tribuna.preview`) is a recording made in memory: a
+  course and a drone standing on its start (a lap `standing`, never flown),
+  shown without the training's charts.
+- **The builder (`taller`, phase 15):** outside `jineta/`; `check` reads
+  files as a training does and says what they make or what is wrong and
+  where (exit code 1); `new` copies the first course or the Iris as a
+  template and never writes over a file.
 - **From a policy to PX4 (`riendas`, phase 14):** outside `jineta/`, like
   `tribuna`. PX4 takes collective thrust normalised to 0..1 (1: every rotor
   at full thrust, through PX4's allocation, `jinete.px4`) and body rates
@@ -400,7 +469,9 @@ code should be clear and every concept explained before it is used.
   sample it answers. Clocks and sleeps are given to it, so tests run whole
   flights step by step against a stand-in (`StandIn`: Jineta playing PX4).
   PX4's frame is put on the course's at the start only when asked
-  (`--align`, for SITL).
+  (`--align`, for SITL). The stand-in's latency is the total from a sample
+  to the rate loop (phase 15): each setpoint is due at its sample's time
+  plus the latency; one later than that is flown at once and counted.
 - Type hints and docstrings on every public function.
 - Every physics module ships with tests against known analytic results.
 - Git: pull when starting, commit + push when finishing. Small commits, clear
@@ -414,12 +485,13 @@ Today:
 jineta/
 ├── jineta/
 │   ├── core/       # physics engine: integrators, point mass, rotating and rigid
-│   │               #   body, quaternions, inertia, environment interfaces, run loop
+│   │               #   body, quaternions, inertia, environment interfaces, run
+│   │               #   loop; strict (reading the files users write)
 │   ├── campo/      # environment: atmosphere.py (ISA), wind.py, indoor.py (room
 │   │               #   and obstacles by signed distance), gates.py (frames and
 │   │               #   crossings), collision.py (collisions in flight),
 │   │               #   referee.py (gates in order, lap time, end of a lap),
-│   │               #   course.py (course files)
+│   │               #   course.py (course files, their checks, a drone's fit)
 │   ├── jinete/     # vehicles: aero, multirotor (with motor lag), control
 │   │               #   (multirotor autopilot), px4 (PX4's rate loop and
 │   │               #   allocation), contact (landing gear on the floor),
@@ -441,12 +513,15 @@ jineta/
 │                   #   gymnasium_adapter, training (train, evaluate), courses
 │                   #   (random courses, many courses at once), parallel
 │                   #   (workers), realism, randomization, finish (stop after
-│                   #   the last gate), recording (recorded laps)
+│                   #   the last gate), recording (recorded laps), drone
+│                   #   (drone files), px4_parameters (a drone's PX4
+│                   #   parameters), world (what an agent was trained in)
 ├── tribuna/        # the viewer of recorded flights (phase 13): run (a run
 │                   #   folder read as it grows), geometry (course and drone as
 │                   #   meshes), server (what the page asks for), __main__
 │                   #   (python -m tribuna: the server and the window), web/
-│                   #   (the page: viewer.js, playback.js, three.js in vendor/)
+│                   #   (the page: viewer.js, playback.js, three.js in vendor/),
+│                   #   preview (a course and a drone before they fly)
 ├── riendas/        # from a policy to PX4 (phase 14): observation (what
 │                   #   the policy sees, for one drone), pilot (a policy flying
 │                   #   from state samples: lap, safety, commands, recording),
@@ -457,8 +532,11 @@ jineta/
 │                   #   rate loop, a test fixture), __main__
 │                   #   (python -m riendas), SITL.md (PX4 in WSL2),
 │                   #   FIRST_FLIGHTS.md (a protocol for a real drone)
+├── taller/         # the builder (phase 15): check (course and drone files
+│                   #   checked and described), __main__ (python -m taller)
 ├── tests/          # and tests/data (PX4's logged rate loop), tests/web
 ├── courses/        # course files (YAML)
+├── drones/         # drone files (YAML): iris.yaml (the template), x500.yaml
 ├── policies/       # trained policies kept in the repository (.npz)
 ├── examples/       # runnable scripts (python -m examples.<name>)
 ├── pyproject.toml  # pytest + ruff configuration
@@ -476,7 +554,8 @@ imports `jineta` (to read recordings and courses, and for quaternions), never
 runs the physics, and nothing imports it; only its `__main__.py` imports
 pywebview (and only to open the window). `riendas` (phase 14) also sits
 outside: it imports `jineta`, and nothing in `jineta` or `tribuna` imports it;
-only its `mavlink.py` imports pymavlink.
+only its `mavlink.py` imports pymavlink. `taller` (phase 15) sits outside
+too: it imports `jineta`, and nothing imports it.
 
 ## 5. Roadmap
 
@@ -499,7 +578,7 @@ only its `mavlink.py` imports pymavlink.
 | 13 | 3D viewer of recorded flights | ✅ Done |
 | 14 | Towards the real drone: its profile, PX4 software-in-the-loop, offboard interface | ✅ Done |
 | 14b | PX4's rate loop in training, narrowed ranges, the stand-in as the training's world | ✅ Done |
-| 15 | Builder: any user defines the environment and the drone profile | ⏳ |
+| 15 | Builder: any user defines the environment and the drone profile | ✅ Done |
 | 16 | Final README, demo video | ⏳ |
 
 Each phase's step plan is drawn up with the author at its start and written here.
@@ -1974,55 +2053,241 @@ project rather than the cheapest ("14b completa").
    64 drawn drones (36 % here).
 7. ✅ **Close the phase**: this document and the README.
 
-**Phase 15 — in progress.** The builder: environments and drones written by
-any user, as files, validated with clear errors, and carried by every agent
-trained on them.
+**Phase 15 — done.** The builder: environments and drones written by any
+user, as files, validated with clear errors, and carried by every agent
+trained on them. A drone file holds a profile, the parameters of its PX4's
+rate loop by PX4's names (or its own QGroundControl file, checked against
+its rotors) and its ranges, every section with its source; the Holybro X500
+is the first drone written only as a file. Course files check their gates'
+frames and ways; a drone is checked for fitting a course, and the
+environment refuses one that does not. Every agent keeps its world (course,
+drone, realism), and the examples, `riendas` and the stand-in fly it in it.
+`python -m taller` checks and starts files; `python -m tribuna <course>`
+shows a course and a drone before anything flies them. Loose end 64 fixed:
+the stand-in's latency is the total. Changed on the way, with the author
+told at the end: PX4's allocation is compared as its normalised mix, not
+rotor by rotor in metres (the real X500 V2's airframe gives its rotors as
+a +-1 square); drone files may measure positions from another point than
+the centre of mass (`center_of_mass`, for the X500's model); `sweep` takes
+a profile (the baseline on another drone); the viewer hides the training's
+charts for a preview, and its step labels are rounded (0.6, not
+0.6000000000000001). Tests: 1268 in Claude's workspace (Gymnasium,
+pymavlink and Node.js installed there), ruff clean.
 
 Plan agreed with the author at the start of the phase (December 2026; each
 step: tests green, ruff clean, one commit; the whole phase done and checked by
 Claude and applied with one block). Found when the phase was planned: the
-Iris is fixed in the training (`train` takes no profile; recordings draw the
-Iris's shape whatever flies) and in `riendas`; an agent keeps its course by
-name only and its realism as a label that `realism_from_label` guesses back
-(custom ranges and PX4 parameters cannot be rebuilt); course files do not
-check gates against obstacles or each other, nor whether a drone fits.
+Iris was fixed in the training (`train` took no profile; recordings drew
+the Iris's shape whatever flew) and in `riendas`; an agent kept its course by
+name only and its realism as a label that `realism_from_label` guessed back
+(custom ranges and PX4 parameters could not be rebuilt); course files did
+not check gates against obstacles or each other, nor whether a drone fits.
 Decided with the author: every section of a drone file has a required
 `source`; the Iris stays in code and `drones/iris.yaml` is its template,
 tied to it by a test; the second drone is the Holybro X500 (PX4's reference
 quadrotor, open data; not agile: loose end 9 stays open); the whole phase,
 the viewer's preview included; no graphical editor in this phase.
 
-1. **The stand-in's latency is the total** (loose end 64): a setpoint
-   reaches the rate loop at the time of the sample it answers plus the
-   latency, so the network's share is taken off command by command;
-   `--latency` is the total, `--lab` 20 ms in all.
-2. **Drone files** (`drones/*.yaml`, strict like course files): the
-   physical numbers, landing gear and hitbox (rotors and boxes), Jineta's
-   gains (optional), PX4's rate-loop parameters by PX4's names (`px4`) and
-   the randomisation ranges (`ranges`), each section with its `source`;
-   `drones/iris.yaml` gives the code's Iris exactly.
-3. **A real drone's PX4**: a QGroundControl parameter file (`.params`)
-   read into `PX4RateParams`, checked against the profile (PX4's rotor
-   geometry `CA_ROTORn_PX/PY/KM`, its hover thrust `MPC_THR_HOVER`);
-   `riendas.sih` sets SIH from any drone file (loose ends 55, 56).
-4. **A second drone, only as a file: the Holybro X500** (PX4's gz model
-   `x500` and airframe `4001_gz_x500`).
-5. **Course checks**: gates inside obstacles or each other, an obstacle in
-   a gate's way in or out; with a drone: it fits through every opening, at
-   the start and under the ceiling.
-6. **The world travels with the agent**: the trainings take a course and a
-   drone; an agent's info keeps the course, the drone and the realism in
-   full; `policy_course`, `sensitivity`, `record_agent`, `riendas` and the
-   stand-in (`--agent`) fly what the agent says; older agents are still read
-   by their label.
-7. **`python -m taller`** (outside `jineta/`): `check` a course and a drone,
-   `new course` and `new drone` templates.
-8. **The viewer's preview**: `python -m tribuna <course> --drone <drone>`
-   shows a course and a drone on its start, without laps.
-9. **Close the phase**: a short training of the X500 end to end in Claude's
-   workspace; this document and the README.
+1. ✅ **The stand-in's latency is the total** (loose end 64;
+   `StandIn.late`): a setpoint reaches the rate loop at the time of the
+   sample it answers plus the latency, so the network's share is taken off
+   command by command; one later than that is flown at once and counted
+   (`summary` says how many); `--latency` is the total, `--lab` 20 ms in
+   all. A setpoint whose stamp is another program's clock (the neutral ones
+   before a lap) is held the latency after its arrival, and neither measured
+   nor counted. Tests: 20 ms in all over a network of 1 ms, 1-6 ms and
+   9-17 ms is the environment's 20 ms lap; 5 ms over 6 ms of network: every
+   command late, flown at the next step (the environment's 10 ms); each
+   setpoint due by its own sample, in the order of their due times. Checked
+   by breaking the code (9 mistakes): 7 made a test fail; the due times not
+   kept in order and a stamp of another clock taken as this one survived
+   and got their own test.
+2. ✅ **Drone files** (`jineta/picadero/drone.py`: `Drone`, `load_drone`,
+   `drone_from_dict`, `drone_to_dict`, `IRIS_DRONE`, `px4_file`;
+   `jineta/core/strict.py`, shared with `campo/course.py`;
+   `PX4RateParams.to_px4`, `from_px4`, `PX4_NAMES`, `px4_parameter_names`
+   in `jinete/px4.py`; `drones/iris.yaml`). Tests: the file is the code's
+   Iris number for number (every field, the gear's springs, the 13 spheres,
+   the gains); written back through JSON and YAML, the same drone (every
+   number of the vehicle, a full inertia tensor, its own PX4 and ranges);
+   flu and frd agree; left out, the defaults and their sources; PX4's names
+   (one given, the rest PX4's); presets of ranges with changes; the gear's
+   springs by hand (4 k sink = m g; the damping ratio); the hitbox holds its
+   box and its rotors' rims; 31 mistakes in a file, each naming its place;
+   the file's name and bad YAML. Checked by breaking the code (18
+   mistakes): 16 made a test fail; the motors' lag down not written back
+   (the round trip compared only the written form) and `from_px4` taking an
+   unknown name survived and got their own test.
+3. ✅ **A real drone's PX4** (`jineta/picadero/px4_parameters.py`:
+   `read_parameters`, `rate_loop`, `px4_mix`, `check_geometry`, `notes`,
+   `NOT_MODELLED`; a drone file's `px4.file`; `riendas.sih.drone_parameters`,
+   `python -m riendas.sih --drone`, which now sets PX4's rate loop too: 61
+   parameters). QGroundControl's format read in its source
+   (`ParameterManager::writeParametersToStream`), PX4's defaults of
+   `CA_ROTORn_CT` (6.5) and `_KM` (0.05) in its `control_allocator` module.
+   Changed on the way: PX4's allocation compared as its normalised mix
+   (`MIX_TOLERANCE` 0.05), not rotor by rotor within 1 cm, since PX4's own
+   airframe of the real X500 V2 gives its rotors as a +-1 square, which is
+   a square in metres for PX4. Tests: both formats (float32 values, the
+   last value of a name kept, shell lines left out); broken files; the rate
+   loop taken and the defaults kept, THR_MDL_FAC not taken; each feature not
+   modelled refused (6); the Iris's allocation is its frame, at any scale,
+   height, default moment constant and thrust, a centimetre out; another
+   frame refused (6 ways: count, a rotor 2.5 cm out in y or x, a spin, a
+   tilted rotor, a position missing); a +-1 square is not the Iris; the
+   notes; a drone file reads its PX4 file, its own names win, another frame
+   refused, a missing file; SIH's and PX4's 61 parameters from a drone, set
+   and confirmed by the stand-in. Checked by breaking the code (16 + 9
+   mistakes, before and after the change): each made a test fail.
+4. ✅ **The Holybro X500, only as a file** (`drones/x500.yaml`; drone files'
+   `center_of_mass`). PX4-gazebo-models at e5997f4 (`x500_base`, `x500`)
+   for the vehicle, gear and hitbox; PX4's airframe `4019_x500_v2` (the real
+   drone's, at 1453571) for its rate loop (P 0.14, I 0.3, D 0.004 for roll
+   and pitch, gyro cutoff 30 Hz); `4001_gz_x500` (the Gazebo model's)
+   leaves PX4's defaults. Mass 2.064 kg (the body's 2.0 and four rotors'
+   links), inertia of the whole about its centre of mass (10 % above the
+   body's: the rotors' parallel-axis terms, which the Iris's profile leaves
+   out at 1-3 %), thrust-to-weight 1.69, hover thrust 0.592 (PX4's gz
+   airframe: MPC_THR_HOVER 0.6), 23 spheres. Tests: mass and inertia by
+   hand from the model; the rotors from the centre of mass and the motor
+   model; every collision box of the model (and each blade swept round)
+   inside the hitbox; the skids on the floor; both PX4 airframes allocate
+   its frame (the moment constant noted: PX4's 0.05, the model's 0.016); its
+   rate loop the real X500 V2's; it takes off and hovers with Jineta's loops
+   and the Iris's gains. Checked by breaking the code and the file (4 + 7
+   mistakes): 10 made a test fail; the legs given as upright boxes instead
+   of their bounding boxes survived: the plate's and the skids' spheres
+   already hold the tilted legs, which is what the test asks.
+5. ✅ **Course checks** (`campo.course`: `check_ways`, `CLEAR_WAY`,
+   `SPACING`, `Fit`, `drone_fit`, `check_fit`; `course_from_dict(data,
+   ways=True)`; `CourseEnv` refuses a drone that does not fit with its
+   margin). Tests: the frame's samples on its centre line (the signed
+   distance -t/2), close together, their reach; the way's samples fill the
+   opening 0.5 m in front and behind; the first course and random ones pass;
+   a crate on a bar, two frames touching, a box in front (0.45 m refused, 0.56
+   m taken), a pole 2 cm across between the samples, a wall, a gate in
+   another's way; the generator's last call; the Iris on the first course
+   by hand (1.22 m from the wall behind it; 0.45 m through a 1.6 m rectangle
+   and a 0.8 m ring); a gate too small, a box beside the start, its heading,
+   a ring standing beside it; the environment with and without its 5 cm.
+   1300 random courses (300 seeds x 3, and the validation and test seeds)
+   are those of before, byte for byte. Checked by breaking the code (15
+   mistakes): 12 made a test fail; the way's 5 cm, the frames near the
+   start and the start's heading survived and got their own tests.
+6. ✅ **The world travels with the agent** (`jineta/picadero/world.py`:
+   `World`, `world_info`, `world_of`, `world_to_dict`, `world_from_dict`,
+   `realism_to_dict`, `realism_from_dict`, `realism_for`, `WORLD_KEY`;
+   `realism_label` and `realism_from_label` moved there; `train(...,
+   drone)`, `train_random(..., drone)`; `sweep(..., profile)`;
+   `--course`/`--drone` in `train_course`, `train_random`, `train_realism`,
+   `record_agent`, `sensitivity`, `policy_course` (`--ideal`),
+   `riendas.standin --agent`, `riendas.__main__.agent_world`,
+   `riendas.standin.stand_in_for`). Tests: realisms (the presets and one of
+   their own) and worlds through JSON; kept in an agent's file; the agents
+   of phases 11-14b by their label (with a stop); a realism for a drone; a
+   short training of the X500 keeps its course, drone and realism, its
+   recordings draw it and keep no world, its laps are the X500's (not the
+   Iris's), flown again in its world as in training; a random-course
+   training keeps its drone and validates with it; `record_agent`,
+   `sensitivity` (the X500's drawn thrust-to-weight) and `riendas` fly its
+   world; through the stand-in playing its world over UDP its path is the
+   environment's within 2.4e-7 m; the stand-in refuses effects with an
+   agent. Checked by breaking the code (22 mistakes): 18 made a test fail;
+   an old label's stop, the training on the Iris, the random courses'
+   validation on the Iris and `sensitivity`'s numbers of the Iris survived
+   and got their own tests.
+7. ✅ **`python -m taller`** (`taller/check.py`: `check`, `read`, `kind_of`,
+   `describe_drone`, `describe_course`, `describe_fit`, `thrust_to_weight`,
+   `drawn_thrust_to_weight`, `template`; `taller/__main__.py`). Tests: the
+   Iris and the first course by hand (1.90, 0.527, 1.39-2.10 drawn, 0.45 m
+   through the gates); the X500's own PX4 and gains; a course alone with
+   the Iris; a mistake, a drone that does not fit, a gap under the margin;
+   a PX4 file's notes; files of neither kind, missing, two drones; each
+   template checks and is not written twice. Checked by breaking the code
+   (11 mistakes): each made a test fail.
+8. ✅ **The viewer's preview** (`tribuna/preview.py`: `preview`; a lap
+   `standing`, `recording.STATUSES`; `Feed` and `start` take a recording;
+   `python -m tribuna <course.yaml> [--drone]`; the page: `describe` of a
+   preview, the charts hidden, `standing`'s colour). Tests: the drone
+   standing on the start (its rest height, heading, shape); only `standing`
+   added; served as any recording; the command line with and without a
+   drone, a file that cannot be read, `--drone` without a course; the page's
+   playback of a preview (node). Looked at in headless Chrome: the course,
+   the X500 on its start and its hitbox. Checked by breaking the code (8
+   mistakes): each made a test fail (two made the viewer start for real
+   until the test was told to stop it there).
+9. ✅ **Close the phase**: a training of the X500 in Claude's workspace (2
+   workers, 512 drones, `train_realism --drone drones/x500.yaml --px4-loop
+   --start policies/px4_course.npz --warmup`). The Iris's PX4 policy,
+   unchanged, crashes after two gates over the X500's loop and finishes none
+   of its drawn drones. 6 M steps over the X500's PX4 loop alone finished no
+   lap (the return rose from 1.6 to 12.5), and a randomised-lab stage from
+   there finished none of 64 drones; 14 M more over its loop alone finished
+   laps from 2.3 M steps on, the best kept (the fastest keeping 5 cm) 6.716 s
+   at 2.6 M (7.9 cm), the lap then stuck at 6.8-6.9 s and worse after 11 M;
+   3 M in the randomised lab from that agent:
+   0.4 % of 256 drones never flown (the warm-up's best: 1.6 %, 6.95 s on
+   average). The whole chain checked with it: its drone file, its world kept
+   in its agent and read back, flown again in it, and through the stand-in
+   playing its world over UDP the same lap (6.715894 s, within 5e-8 s). Its
+   real training is the author's (loose end 69). This document and the README.
 
 ## 6. Decision log
+
+Phase 15 (the builder):
+- **A drone file is read in `picadero`, not `jinete`**: it carries the
+  randomisation ranges, which are the training's (`picadero.randomization`),
+  and `jinete` keeps only models; `MultirotorProfile` (a 4-tuple unpacked in
+  many places) is kept as it is, inside a `Drone`.
+- **Sources are required, section by section**: a YAML comment is lost once
+  the file is read, and a drone travels inside every agent trained on it;
+  the defaults (gains, PX4, ranges) say where they come from too.
+- **THR_MDL_FAC is not a drone file's**: Jineta's rotor turns at its signal
+  times its maximum, PX4's motor model inverted exactly; a real drone's
+  factor describes its motors, which its thrust coefficient stands for
+  (equivalent as long as PX4's factor is right for its motors).
+- **The X500's inertia includes its rotors** (10 % above the body's; the
+  Iris's profile leaves them out at 1-3 %): the model's rotors are links of
+  their own, and the inertia of the whole is what Jineta's one rigid body
+  flies. Its body drag is the Iris's generic rule (PX4's EKF2 ballistic
+  coefficient), the weakest number again.
+- **PX4's allocation is checked as its normalised mix**: PX4 scales
+  positions, moment constants and thrusts out of its mix, and its airframe
+  files often give a quadrotor X as a +-1 square; what must match is the
+  mix (within 0.05, a rotor 2 cm out of place on the Iris), and what does
+  not change it is noted, not refused.
+- **What the model leaves out is refused, not warned**: a real drone whose
+  PX4 runs airmode, battery scaling, gain compression or notch filters
+  flies another loop than the one a policy would be trained over.
+- **Course checks on the safe side**: frames and ways are sampled 5 cm
+  apart and compared with exact signed distances, so a check may refuse a
+  course by up to 5 cm but never let an overlap through; the way is a
+  straight 0.5 m in front and behind (a choice). Random courses check the
+  ways once, on the course drawn: their draws are unchanged.
+- **A drone fits a gate level and centred**: a drone that would have to
+  cross tilted or off-centre is refused (Jineta's drones do not knife-edge
+  through gates); the environment applies it with its margin, so a course
+  no lap can finish is refused before a training, not after.
+- **An agent keeps its whole world as JSON text**: an agent's info holds
+  numbers and text, and the world (course, drone, realism with its ranges
+  and PX4, stop, surroundings) is what flies it again; recordings leave it
+  out (they keep the course and the drone's shape). The realism kept is
+  authoritative (what was flown); the drone's ranges in it are what the
+  drone file said. Older agents keep being read by their label.
+- **What flies an agent again flies its world**: `policy_course` flies its
+  nominal world (it flew the ideal simulator before; `--ideal`), and
+  `sensitivity` its own randomised lab (the presets with `--px4-loop`, or
+  when it was trained without draws); `realism_for` applies a drone's
+  ranges and PX4 only when the drone comes from a file, so the Iris's
+  presets (phase 12's ranges included) stay as they were.
+- **The stand-in's latency is the total, per command**: each setpoint
+  carries the time of its sample, so the network's share is taken off
+  command by command, not by an average of the network.
+- **A preview is a recording**: one lap of one sample, `standing`, made in
+  memory and served as any recording, so the viewer needs only a line of
+  text and a colour; the training's charts are hidden for it.
+- **No graphical editor**: files, their checks and the preview first (the
+  roadmap's "only if it earns its place").
 
 Phase 14b (PX4's rate loop in training):
 - **PX4's loop is modelled in Jineta, not PX4 tuned to Jineta's** (loose end
@@ -3355,6 +3620,9 @@ Phase 6c (Kalman filter):
 - `jineta/core/environment.py` — interfaces between dynamics and environment:
   `GRAVITY`, `DensityModel`, `WindModel`, and the defaults `sea_level_density` and
   `no_wind`.
+- `jineta/core/strict.py` — strict reading of the files users write (phase
+  15): `FileError`, `keys`, `shape`, `text`, `number` (the `1.0e-3` hint),
+  `positive`, `non_negative`, `integer`, `vector`, `items`, `build`.
 - `jineta/core/inertia.py` — `inertia_tensor(value)`: validates a 3x3 inertia tensor
   and returns a read-only copy.
 - `jineta/core/point_mass.py` — `PointMass` dataclass (mass, drag_area, density
@@ -3428,7 +3696,9 @@ Phase 6c (Kalman filter):
 - `jineta/jinete/px4.py` — PX4's rate loop and allocation (phase 14b; PX4 main
   at b5f21ea): `PX4RateParams(p, i, d, ff, k, integral_limit,
   yaw_torque_cutoff, gyro_cutoff, dgyro_cutoff, thrust_model_factor)` (PX4's
-  defaults; `kp`, `ki`, `kd`, `feedforward`, `limit`, `scaled(factor)`),
+  defaults; `kp`, `ki`, `kd`, `feedforward`, `limit`, `scaled(factor)`;
+  phase 15: `to_px4()` and `from_px4(values)` by PX4's names, `PX4_NAMES`,
+  `px4_parameter_names()`),
   `PX4RateController(params, px4, dt)` (`filter(gyro)`, `torque(setpoint,
   rate, landed)`, `update(setpoint, thrust, gyro, landed)` -> relative
   thrusts, `reset(rate)`), `PX4RatePilot(vehicle, px4, dt, thrust_command,
@@ -3503,8 +3773,11 @@ Phase 6c (Kalman filter):
 - `jineta/campo/course.py` — `Course(name, room, start, start_yaw, gates,
   obstacles, time_limit)` (`start_state(rest_height)`, `monitor(...)`,
   `referee(...)` from a hitbox and gear), `load_course(path)`,
-  `course_from_dict(data)`, `course_to_dict(course)` (its inverse: a file's
-  contents), `CourseError`. The format is in its docstring.
+  `course_from_dict(data, ways=True)`, `course_to_dict(course)` (its
+  inverse: a file's contents), `CourseError` (a `core.strict.FileError`).
+  The format is in its docstring. Phase 15: `check_ways(course)` (frames and
+  ways; `CLEAR_WAY` 0.5 m, `SPACING` 0.05 m), `Fit(where, clearance, what)`,
+  `drone_fit(course, centers, radii, rest_height)`, `check_fit(...)`.
 - `courses/first_course.yaml` — the first course.
 - `jineta/campo/referee.py` — `GatePass(gate, time, point)`, `Referee(gates,
   monitor, time_limit)`: callable `stop`; `status` ("flying", "finished",
@@ -3594,7 +3867,25 @@ Phase 6c (Kalman filter):
     `episode_steps`), `close()`, `observation_space`,
     `action_space`, `step_time`, `np_random`; `flight`, `pilot`, `observer`,
     `reward`, `start`, `vehicles`, `estimator`, `delays`, `ring`, `stopping`,
-    `outcome`.
+    `outcome`. It refuses a drone that does not fit the course with its
+    margin (`campo.course.check_fit`, phase 15).
+  - `drone.py` — drone files (phase 15; format in the module): `Drone(name,
+    profile, px4, ranges, sources)` (`same_as`), `load_drone(path)`,
+    `drone_from_dict(data, folder)`, `drone_to_dict(drone)`, `px4_file(data,
+    folder)`, `IRIS_DRONE`, `DroneError`, `SECTIONS`, `DEFAULT_SOURCES`,
+    `PRESETS` (narrowed, phase12, none).
+  - `px4_parameters.py` — a real drone's PX4 parameters (phase 15):
+    `read_parameters(path)` (QGroundControl's .params, PX4's airframe
+    files), `rate_loop(values)`, `px4_mix(values, count)`,
+    `check_geometry(values, params)`, `notes(values, params)`,
+    `NOT_MODELLED`, `MIX_TOLERANCE` (0.05), `HOVER_TOLERANCE` (0.05),
+    `CA_DEFAULTS`, `ParameterFileError`.
+  - `world.py` — what an agent was trained in (phase 15): `World(course,
+    drone, realism, stop, nearest)` (`env_kwargs()`, `nominal()`),
+    `world_info`, `world_of(agent, course)`, `world_to_dict`,
+    `world_from_dict`, `realism_to_dict`, `realism_from_dict`,
+    `realism_for(drone, realism)`, `realism_label`, `realism_from_label`,
+    `WORLD_KEY`.
   - `realism.py` — `Realism(motor_lag, ground_effect, sensors, latency,
     randomization, autopilot)` (`latency_steps`, `max_latency_steps`),
     `IDEAL`, `LAB`, `RANDOMISED_LAB`, `PX4_LAB`, `RANDOMISED_PX4_LAB`.
@@ -3612,7 +3903,7 @@ Phase 6c (Kalman filter):
     (`commands(states)`, `speed_limit(s)`, `reset(drones)`), `BaselinePilot`,
     `baseline_flight`, `fly_baseline` (statuses, lap times, clearances, flight),
     `sweep(course, ...)` → `SweepResult(best, lap_time, tried, robust,
-    lap_times)`, `BaselineAgent(env, settings)` (the baseline through an
+    lap_times)` (`profile`, phase 15), `BaselineAgent(env, settings)` (the baseline through an
     environment's interface, `act`).
   - `gymnasium_adapter.py` — `CourseGymEnv(course, **env)` (`gymnasium.Env`,
     one drone), `CourseVectorEnv(course, n, **env)` (`VectorEnv`, same-step
@@ -3621,15 +3912,16 @@ Phase 6c (Kalman filter):
     `record`: every drone's lap, gate passes, where it touched something),
     `Evaluation`, `evaluate(agent, course, n, seed, record, **env)`,
     `DrawnEvaluation`, `evaluate_drawn(agent, course, n, seed, record, **env)`,
-    `realism_label`, `realism_from_label`, `CourseSetEvaluation`,
+    `CourseSetEvaluation`,
     `evaluate_courses(agent, courses, record, **env)` (each evaluation's
     `laps` with `record`), `save_recording(out, agent, courses, laps, shape,
     info)`, `record_agent(agent, course, out, n, seed, **env)`,
     `run_training(env, steps, out, judge, ..., courses, shape)`, `train(course,
     steps, out, n, seed, settings, weights, evaluate_every, agent, nearest,
-    margin, report, workers, realism, stop, judged_by, record=True)`,
+    margin, report, workers, realism, stop, judged_by, record=True, drone)`,
     `random_courses(count, seed)`, `train_random(steps, out, k, n,
-    renew_every, nearest, ..., workers, record=True)`; `TRAINING_WEIGHTS`
+    renew_every, nearest, ..., workers, record=True, drone)` (an agent keeps
+    its world, `world.world_info`; phase 15); `TRAINING_WEIGHTS`
     (time 0.25), `TRAINING_MARGIN` (0.05), `LOG_COLUMNS`, `VALIDATION_SEED`
     (1000), `TEST_SEED` (2000), `RECORDED_LAPS` (8), `LAPS_FOLDER`,
     `AGENTS_FOLDER`.
@@ -3638,7 +3930,8 @@ Phase 6c (Kalman filter):
     k, n, renew_every, **env)` (k courses of n drones, renewed in turn, with
     `CourseEnv`'s shape).
   - `recording.py` — recorded laps (phase 13; format in the module):
-    `DroneShape`, `drone_shape(profile)`, `Lap`, `Recording`,
+    `DroneShape`, `drone_shape(profile)`, `Lap` (`STATUSES`: a lap
+    `standing` is a preview's, phase 15), `Recording`,
     `laps_from_flight(result, drones, labels, course)`, `recording_to_dict`,
     `recording_from_dict`, `write_recording(folder, name, recording)` (whole
     or not at all), `read_recording(path)`, `recording_files(folder)`.
@@ -3669,14 +3962,17 @@ Phase 6c (Kalman filter):
     `CourseMeshes`, `course_meshes`, `disc`, `DroneMeshes`, `drone_meshes`,
     `sphere`, `hitbox_mesh`, `overview_camera`; for the page `triangles`,
     `segments`, `surface_json`, `lines_json`.
-  - `server.py` — `Feed(path)` (`poll(known)`, `recording(i)`, `course(i, c)`,
+  - `preview.py` — `preview(course, drone)`: a recording of the drone
+    standing on the course's start (phase 15).
+  - `server.py` — `Feed(path or recording)` (`poll(known)`, `recording(i)`, `course(i, c)`,
     `drone(i)`, `log()`), `summary`, `course_json`, `drone_json`, `course_id`,
     `shape_id`, `plain`, `handler_for(feed, web)`, `start(path, port)`;
     `CONTENT_TYPES`, `WEB`. Endpoints: `/api/poll?known=k`,
     `/api/recording?index=i`, `/api/course?index=i&course=c`,
     `/api/drone?index=i`, `/api/log`, and the page's files.
-  - `__main__.py` — `python -m tribuna <run | replay | recording> [--browser]
-    [--port N]`; `window(url)` (pywebview; False when it cannot open one).
+  - `__main__.py` — `python -m tribuna <run | replay | recording |
+    course.yaml> [--drone drone.yaml] [--browser] [--port N]`; `window(url)`
+    (pywebview; False when it cannot open one).
   - `web/` — `index.html`, `style.css`, `viewer.js` (the three.js scene, the
     panels, the charts, the keys), `playback.js` (`Player`, `slerp`, `poseAt`,
     `countUpTo`, `threeQuaternion`, `trailOpacity`, `stepSpeed`, `describe`,
@@ -3704,11 +4000,14 @@ Phase 6c (Kalman filter):
   - `standin.py` — `StandIn(course, address, profile, motor_lag,
     ground_effect, dt, offboard_loss, heartbeat_period, origin, heading,
     unknown, px4, sensors, latency, seed)`: `advance(dt)`, `run(seconds)`,
-    `reported()`, `latencies`, `events`, `parameters`; `summary`; `python -m
-    riendas.standin [--motor-lag] [--ground-effect] [--px4-loop] [--sensors]
-    [--latency S] [--lab]`.
+    `reported()`, `latencies`, `late`, `events`, `parameters`; `summary`;
+    `stand_in_for(world, address)` (phase 15); `python -m riendas.standin
+    [--agent A | --motor-lag --ground-effect --px4-loop --sensors --latency S
+    --lab] [--course] [--drone]` (the latency: the total from a sample).
   - `sih.py` — `sih_parameters`, `px4_parameters`, `parameters`,
-    `hover_rotor_speed`, `INTEGER_PARAMETERS`; `python -m riendas.sih`.
+    `drone_parameters(drone)` (with its rate loop, phase 15),
+    `hover_rotor_speed`, `INTEGER_PARAMETERS`; `python -m riendas.sih
+    [--drone]`.
   - `frame.py` — `StartFrame(px4_start, course_start)`, `yaw_of`.
   - `steps.py` — `step_metrics`, `fly_steps`, `StepResponse`; `python -m
     riendas.steps`.
@@ -3717,8 +4016,16 @@ Phase 6c (Kalman filter):
     --windows a:b ...`.
   - `__main__.py` — `python -m riendas [--agent] [--course] [--connection]
     [--out] [--warmup] [--timeout] [--align]`: a lap through PX4, recorded in
-    `runs/riendas/<time>`.
+    `runs/riendas/<time>`, in the agent's world (`agent_world(agent,
+    course)`, phase 15).
   - `SITL.md` (PX4 in WSL2), `FIRST_FLIGHTS.md` (the first real flights).
+- `taller/` — the builder (phase 15; outside `jineta/`): `check.py`
+  (`check(paths)`, `read`, `kind_of`, `describe_drone`, `describe_course`,
+  `describe_fit`, `thrust_to_weight`, `drawn_thrust_to_weight`,
+  `template`), `__main__.py` (`python -m taller check <files> | new
+  course|drone <file>`).
+- `drones/iris.yaml` — the Iris as a drone file (the template; equal to the
+  code's); `drones/x500.yaml` — the Holybro X500 (phase 15).
 - `policies/first_course.npz` — the policy of phase 11 on the first course
   (3.235 s; trained on the author's computer).
 - `policies/px4_course.npz` — the first policy over PX4's rate loop (phase
@@ -3726,7 +4033,7 @@ Phase 6c (Kalman filter):
   drones, 3.395 s over PX4's loop alone.
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1134 passing in Claude's workspace at the end of phase 14b, with
+- Tests (1268 passing in Claude's workspace at the end of phase 15, with
   Gymnasium, pymavlink and Node.js for the page's playback; without
   pymavlink the MAVLink tests are skipped, without Gymnasium the adapter's,
   without Node.js the playback's; ruff check + ruff format clean):
@@ -4114,14 +4421,14 @@ Phase 6c (Kalman filter):
     a drone for the page; bad requests; one file and a folder not there yet;
     the browser or the window, and the server stopped; a window that cannot
     open; the playback in JavaScript (with node, skipped without it).
-  - the page's playback (17, `tests/web/playback.test.mjs`, node): slerp; a
+  - the page's playback (18, `tests/web/playback.test.mjs`, node): slerp; a
     pose between samples; the samples behind the drone; three.js places the
     body in NED as the simulator does; order and the pause; the pause in wall
     time; nothing moves before the samples arrive; new recordings; the run's
     order changing; the keys; one course at a time; where every drone is;
     trails fading; trails of the earlier first laps; trails of the same course
     only; what the recordings say about learning; the page reads every summary
-    again when the order changed.
+    again when the order changed; a preview (phase 15).
   - PX4's thrust (19, `test_px4_thrust.py`): PX4's unit tests'
     effectiveness (quadrotor X,
     hexarotor X); the Iris's against its allocation; the square X's mix by
@@ -4143,13 +4450,14 @@ Phase 6c (Kalman filter):
     scripted PX4 (the order of the start, every command on the wire with
     its sample's time, Hold); a crash kills; silence lands; PX4 leaving
     offboard gets nothing; no PX4.
-  - stand-in (15, skipped without pymavlink): phase 11's lap through the
+  - stand-in (19, skipped without pymavlink): phase 11's lap through the
     network as in training (2e-7 s); with the motor lag; a crash; free fall
     at g; silence lands; offboard rules; ODOMETRY rates; arming on the
     ground; aligned from another frame; the spool-up wait; `python -m
     riendas` on the wall clock; PX4's loop (the environment's crash); a
-    latency (the environment's 20 ms); the estimate reported; the command
-    line's lab.
+    latency in all over three networks (the environment's 20 ms), commands
+    later than it, each setpoint due by its own sample (phase 15); the
+    estimate reported; the command line's lab.
   - SIH and PX4's parameters (9): SIH's numbers by hand; SIH's forces as the
     Iris's; PX4's allocation from the parameters; every parameter in PX4
     with its type; integers bytewise; set and confirmed by the stand-in; one
@@ -4181,6 +4489,33 @@ Phase 6c (Kalman filter):
     their thrust-to-weight; the labels of the ranges.
   - the policy over PX4's loop (2): the course over PX4's loop and its lab,
     not over Jineta's; more than 15 % of 64 drawn drones.
+  - drone files (44, phase 15): the Iris's file is the code's Iris; written
+    back through JSON and YAML; flu and frd; another origin than the centre
+    of mass; the defaults and their sources; PX4's names; presets of
+    ranges; the gear's springs by hand; the hitbox; 31 mistakes and their
+    places; a file's name, bad YAML.
+  - a real drone's PX4 (27): QGroundControl's and an airframe's files;
+    broken files; the rate loop and its defaults; 6 features refused; the
+    Iris's allocation at any scale, another frame (6), a square not the
+    Iris; the notes; a drone file's PX4 file; SIH's 61 parameters.
+  - the X500 (7): mass and inertia by hand; rotors and motor model; its
+    collision boxes in its hitbox; its skids; PX4's two airframes; its rate
+    loop; a take-off and hover.
+  - course checks (16): the samples of a frame and of a way; the first and
+    random courses; frames on obstacles and on each other; things in a
+    way (a box on the safe side, a thin pole, a wall, a gate); the
+    generator's last call; the Iris's fit by hand; a drone that does not
+    fit, its start's heading and frames; the environment's margin.
+  - worlds (20): realisms and worlds through JSON; in an agent's file; old
+    agents by their label; a realism for a drone; a training of the X500
+    and its recordings, laps and world; random courses with a drone;
+    `record_agent`, `sensitivity`, `riendas` and the stand-in in an agent's
+    world (its path within 2.4e-7 m).
+  - the builder (11): the Iris and the X500 described by hand; a course
+    alone; mistakes; a drone that does not fit; a margin's warning; a PX4
+    file's notes; files of neither kind; templates.
+  - the viewer's preview (5): the drone standing; only `standing` added;
+    served; the command line; files that cannot be read.
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -4225,9 +4560,14 @@ Phase 6c (Kalman filter):
     steps over PX4's loop alone first (phase 14b).
   - `sensitivity.py` — which drawn drones a policy (or `--baseline`) fails:
     the share that finishes in each third of every drawn number (phase 14b;
-    `--px4-loop`, `--drones`, `--seed`).
+    `--px4-loop`, `--drones`, `--seed`; phase 15: the agent's own lab,
+    course and drone, `--course`, `--drone`).
   - `record_agent.py` — flies a saved agent again (as an evaluation does) and
-    records it for the viewer (`runs/replays/<agent>`).
+    records it for the viewer (`runs/replays/<agent>`), in its world
+    (`--course`, `--drone`, `--realism`).
+  - Phase 15: `train_course`, `train_random` and `train_realism` take
+    `--drone` (and `--course` but `train_random`); `policy_course` flies an
+    agent's nominal world (`--lab`, `--ideal`, `--course`).
   - The training examples record by default (`--no-record`) and print the
     command to watch them: `python -m tribuna <out>` (the viewer, phase 13).
 - Physics note (intermediate-axis instability, torque-free): spin Ω about the
@@ -4264,7 +4604,8 @@ Phase 6c (Kalman filter):
   8. (Closed in phase 10: the policy acts at 50 Hz, `action_repeat` = 2 over the
      100 Hz rate loop.)
   9. An agile multirotor profile (thrust-to-weight around 5–10, as data with open
-     sources): the Iris (1.9) is enough to start, not to race.
+     sources): the Iris (1.9) is enough to start, not to race. (Phase 15: a
+     drone file can hold one; the X500, the second drone, is slower: 1.69.)
   10. No position loop in the autopilot: the velocity loop holds vertical speed,
       not altitude (the Iris climbs ~0.6 m during a 10 m/s cruise). The phase 10
       baseline closes it outside, by pure pursuit of its path; a vehicle asked to
@@ -4327,7 +4668,10 @@ Phase 6c (Kalman filter):
       a few thousand iterations (measured: ~2 000 at 2 µm, ~100 at 1 mm).
   27. The hitbox spheres hold the PX4 collision geometry, which is itself a coarse
       envelope (a 0.47 x 0.47 x 0.11 m box for arms, body and legs). A real drone's
-      shape, measured, comes with its profile (phase 14).
+      shape, measured, comes with its profile (phase 14). (Phase 15: a drone
+      file builds its hitbox from boxes, rotor discs and spheres, the X500's
+      from its model's collision boxes; boxes are upright, so a tilted part
+      is held by its bounding box.)
   28. (Closed in phase 10: the baseline plans through the gates, looking ahead
       along its path; the straight-at-each-centre guidance stays as an example.)
   29. (Closed in phase 10, step 1: the overhang formula written out, the same
@@ -4470,10 +4814,13 @@ Phase 6c (Kalman filter):
       against PX4's log, trained over with its K drawn per drone; measured
       from inside, its rise is 129-134 ms against Jineta's 64-67 ms, its
       delay 19-21 ms against 15 ms.) What is left: a real drone's own PX4
-      parameters (`PX4RateParams`) for its training; the loop runs at the
+      parameters (`PX4RateParams`) for its training (phase 15: a drone file
+      reads them from its QGroundControl parameter file; the real drone's
+      file is still to come); the loop runs at the
       environment's 100 Hz (250 Hz in SITL, 800 Hz on a flight controller:
       100 Hz instead of 250 Hz moves the response by less than 1 ms).
-  56. SIH is simpler than Jineta's Iris: linear drag (the rotor drag at
+  56. (Phase 15: `python -m riendas.sih --drone` sets SIH, the allocation and
+      PX4's rate loop from any drone file.) SIH is simpler than Jineta's Iris: linear drag (the rotor drag at
       hover), one arm for roll (the mean of the Iris's 0.22 and 0.20 m), one
       thrust lag (the mean of 12.5 and 25 ms), no ground effect, GPS and a
       magnetometer instead of motion capture. SITL tests PX4, not the
@@ -4529,7 +4876,9 @@ Phase 6c (Kalman filter):
   63. The sensitivity splits drones by numbers drawn together: a third's share
       averages the other numbers, so it shows which number matters, not how
       much alone (one number at a time would need a flight per value).
-  64. The stand-in's `--lab` adds its 20 ms of latency on top of the
+  64. (Closed in phase 15, step 1: the stand-in's latency is the total, each
+      command due at its sample's time plus the latency; `--lab` is 20 ms in
+      all, as the environment's.) The stand-in's `--lab` adds its 20 ms of latency on top of the
       network's, so the total (~21-25 ms) is more than the environment's 20
       ms: there `policies/px4_course.npz` touched a gate in 3 of 3 laps (in
       Claude's workspace), and with `--latency 0.016` it finished 2 of 2
@@ -4538,6 +4887,36 @@ Phase 6c (Kalman filter):
       `--lab --px4-loop --latency 0.015` in 3.644 s (10.4 cm). To fix:
       `--lab`'s latency should be the total, the network's measured share
       taken off it.
+  65. The X500's numbers are PX4's Gazebo model's, not a measured X500 V2's:
+      its body drag is the generic rule (as the Iris's), its moment constant
+      (0.016) is not PX4's (0.05: normalised out of the mix, noted), its
+      thrust and motor lag are the model's. A real one is to be measured
+      (`riendas/FIRST_FLIGHTS.md`).
+  66. The course checks are choices: a way is a straight 0.5 m in and out
+      of a gate, sampled on the safe side (up to 5 cm too cautious); a drone
+      must fit a gate level and centred (one that would fit only tilted is
+      refused).
+  67. An agent keeps its world, but a training's measures beyond its own
+      (`train_realism`'s phase 11 policy and baseline) are the first
+      course's with the Iris; on another course or drone only the agent is
+      measured. `examples.realism_policy` still flies the Iris on the first
+      course.
+  68. A recording keeps its course and its drone's shape, not the agent's
+      world (the agent saved beside it has it). The agents of phases 11 to
+      14b keep their label, read as before.
+  69. The X500 is not trained in its randomised lab yet. In Claude's workspace
+      (phase 15, step 9) the Iris's PX4 policy warmed up over the X500's PX4
+      loop (its best agent after 8.6 M of 20 M steps) flies the course in 6.72 s over that loop alone (the
+      Iris's policy over the Iris's: 3.40 s), crashes after three gates in the
+      X500's nominal PX4 lab and finishes 1.6 % of its drawn drones (its
+      narrowed ranges draw a thrust-to-weight from 1.24 to 1.87). On the
+      author's computer: `python -m examples.train_realism --drone
+      drones/x500.yaml --px4-loop --start policies/px4_course.npz --no-stop
+      --warmup 20e6 --refine 20e6 --workers 8 --drones 1024 --out
+      runs/x500_course`, then `python -m examples.sensitivity --agent
+      runs/x500_course/margin/best.npz` and the stand-in with `--agent`. Open:
+      whether the warm-up keeps the Iris's habits (its laps stayed at 6.8-6.9
+      s) and a policy from scratch would do better.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -4557,10 +4936,16 @@ Phase 6c (Kalman filter):
   (loose end 62). From then on Claude may read the author's repository folder
   on his computer (read-only, through the Claude desktop app) to see runs and
   logs for itself.
-- Next: phase 15 (the builder: environments and profiles from any user),
-  whose profiles should carry their PX4 parameters (`PX4RateParams`) and
-  their ranges; loose end 64 fixed on the way. New chat in the Project:
-  "Seguimos con Jineta, fase 15: el constructor".
+- Phase 15 done in Claude's workspace (December 2026): every step's
+  commit with the full test run; the viewer's preview looked at in headless
+  Chrome; PX4's and QGroundControl's sources read for the formats and
+  defaults; an X500 trained there and flown through the stand-in in its
+  world (step 9).
+- Next: phase 16 (the final README and a demo). Before it, on the author's
+  computer: the X500's training (loose end 69), and a look at the preview
+  (`python -m tribuna courses/first_course.yaml --drone drones/x500.yaml`).
+  New chat in the Project: "Seguimos con Jineta, fase 16: README final y
+  demo".
 
 ## 8. Working with Claude
 
