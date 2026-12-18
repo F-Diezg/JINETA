@@ -47,10 +47,15 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def fly_through(after: float = 2.0, standin_kwargs=None, pilot=None, **kwargs):
+def fly_through(
+    after: float = 2.0, standin_kwargs=None, pilot=None, network=None, **kwargs
+):
     """A lap of `pilot` (phase 11's by default) through the stand-in, step by
     step (the flight's sleep moves the stand-in's time), then `after` more
-    seconds of the stand-in alone. Returns the flight and the stand-in."""
+    seconds of the stand-in alone. Returns the flight and the stand-in.
+    `network` [s]: each of the flight's waits lasts that long instead of what
+    it asks, so a command reaches the stand-in about that long after its
+    sample (1 ms by default)."""
     port = free_port()
     link = Link(f"udpin:127.0.0.1:{port}")
     stand_in = StandIn(COURSE, f"udpout:127.0.0.1:{port}", **(standin_kwargs or {}))
@@ -59,7 +64,7 @@ def fly_through(after: float = 2.0, standin_kwargs=None, pilot=None, **kwargs):
     def sleep(dt: float) -> None:
         if stand_in.time > 60.0:
             raise AssertionError("the flight did not end in 60 s")
-        stand_in.advance(dt)
+        stand_in.advance(dt if network is None else network)
 
     flight = OffboardFlight(
         link, pilot, clock=lambda: stand_in.time, sleep=sleep, **kwargs
@@ -330,21 +335,75 @@ def test_through_px4s_loop_the_lap_is_the_environments_over_it():
     )
 
 
-def test_a_latency_holds_each_setpoint_before_the_rate_loop():
-    """A command reaches the stand-in 1 ms after its sample; 19 ms more make
-    it act two physics steps after the sample, as the environment's 20 ms of
-    latency do: the lap is the environment's with that latency."""
-    lap = fly(PHASE_11, CourseEnv(COURSE, n=1, realism=Realism(latency=0.02)))
-    flight, stand_in = fly_through(standin_kwargs={"latency": 0.019})
-    assert np.median(stand_in.latencies) == pytest.approx(0.001, abs=1e-6)
+def same_lap(flight, lap) -> None:
     status = {1: "finished", 2: "crashed", 3: "timeout"}[int(lap["status"][0])]
     assert flight.pilot.status == status
     if status == "finished":
         assert flight.pilot.lap_time == pytest.approx(lap["lap_time"][0], abs=1e-4)
     else:
         assert flight.pilot.crash_time == pytest.approx(lap["crash_time"][0], abs=1e-3)
+
+
+@pytest.mark.parametrize("network", [0.001, 0.004, 0.009])
+def test_a_latency_is_the_total_whatever_the_network_takes(network):
+    """The stand-in's latency is the time from a sample to the rate loop, the
+    network's share included (loose end 64): whether a command takes 1 ms or
+    up to 17 ms to arrive (the flight's waits of 9 ms), 20 ms in all make it
+    act two physics steps after its sample, as the environment's 20 ms of
+    latency do, and the lap is the environment's with that latency."""
+    lap = fly(PHASE_11, CourseEnv(COURSE, n=1, realism=Realism(latency=0.02)))
+    flight, stand_in = fly_through(standin_kwargs={"latency": 0.02}, network=network)
+    assert min(stand_in.latencies) >= network - 1e-6
+    assert max(stand_in.latencies) < 0.02
+    assert stand_in.late == 0
+    same_lap(flight, lap)
     with pytest.raises(ValueError):
         StandIn(COURSE, f"udpout:127.0.0.1:{free_port()}", latency=-0.01)
+
+
+def test_a_command_later_than_its_latency_is_flown_at_once():
+    """With 5 ms in all and 6 ms of network (the flight's waits of 4 ms)
+    every command arrives late: each is flown at the next physics step,
+    counted, and the summary says so; the lap is the environment's with 10
+    ms."""
+    lap = fly(PHASE_11, CourseEnv(COURSE, n=1, realism=Realism(latency=0.01)))
+    flight, stand_in = fly_through(standin_kwargs={"latency": 0.005}, network=0.004)
+    assert np.median(stand_in.latencies) == pytest.approx(0.006, abs=1e-6)
+    assert stand_in.late > 100
+    assert f"{stand_in.late} arrived after their 5 ms" in summary(stand_in)
+    same_lap(flight, lap)
+
+
+class Setpoint:
+    """A SET_ATTITUDE_TARGET as the stand-in reads it (rates and thrust)."""
+
+    type_mask = MAV.ATTITUDE_TARGET_TYPEMASK_ATTITUDE_IGNORE
+    body_roll_rate = body_pitch_rate = body_yaw_rate = 0.0
+
+    def __init__(self, thrust: float, stamp: float) -> None:
+        self.thrust = thrust
+        self.time_boot_ms = round(1000 * stamp)
+
+
+def test_each_setpoint_is_due_by_its_own_sample():
+    """A setpoint whose stamp is another program's clock (the neutral ones
+    before a lap) is held the latency after its arrival; one that answers a
+    sample, the latency after that sample. Each is flown when due, in the
+    order of their due times, whatever order they arrived in."""
+    stand_in = StandIn(COURSE, f"udpout:127.0.0.1:{free_port()}", latency=0.02)
+    try:
+        stand_in.advance(2.0)
+        stand_in._setpoint(Setpoint(0.3, stamp=50.0))  # due 2.020
+        stand_in.advance(0.001)
+        stand_in._setpoint(Setpoint(0.4, stamp=1.995))  # due 2.015
+        assert [due for due, _, _ in stand_in.pending] == pytest.approx([2.015, 2.02])
+        stand_in.advance(0.02)  # the physics steps from 2.000 and 2.010
+        assert stand_in.thrust == 0.0 and len(stand_in.pending) == 2
+        stand_in.advance(0.01)  # the step from 2.020 flies both, the later last
+        assert stand_in.thrust == 0.3 and not stand_in.pending
+        assert stand_in.late == 0  # not flying: nothing counted
+    finally:
+        stand_in.close()
 
 
 def test_with_sensors_it_reports_the_onboard_estimate():

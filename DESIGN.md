@@ -1974,6 +1974,54 @@ project rather than the cheapest ("14b completa").
    64 drawn drones (36 % here).
 7. ✅ **Close the phase**: this document and the README.
 
+**Phase 15 — in progress.** The builder: environments and drones written by
+any user, as files, validated with clear errors, and carried by every agent
+trained on them.
+
+Plan agreed with the author at the start of the phase (December 2026; each
+step: tests green, ruff clean, one commit; the whole phase done and checked by
+Claude and applied with one block). Found when the phase was planned: the
+Iris is fixed in the training (`train` takes no profile; recordings draw the
+Iris's shape whatever flies) and in `riendas`; an agent keeps its course by
+name only and its realism as a label that `realism_from_label` guesses back
+(custom ranges and PX4 parameters cannot be rebuilt); course files do not
+check gates against obstacles or each other, nor whether a drone fits.
+Decided with the author: every section of a drone file has a required
+`source`; the Iris stays in code and `drones/iris.yaml` is its template,
+tied to it by a test; the second drone is the Holybro X500 (PX4's reference
+quadrotor, open data; not agile: loose end 9 stays open); the whole phase,
+the viewer's preview included; no graphical editor in this phase.
+
+1. **The stand-in's latency is the total** (loose end 64): a setpoint
+   reaches the rate loop at the time of the sample it answers plus the
+   latency, so the network's share is taken off command by command;
+   `--latency` is the total, `--lab` 20 ms in all.
+2. **Drone files** (`drones/*.yaml`, strict like course files): the
+   physical numbers, landing gear and hitbox (rotors and boxes), Jineta's
+   gains (optional), PX4's rate-loop parameters by PX4's names (`px4`) and
+   the randomisation ranges (`ranges`), each section with its `source`;
+   `drones/iris.yaml` gives the code's Iris exactly.
+3. **A real drone's PX4**: a QGroundControl parameter file (`.params`)
+   read into `PX4RateParams`, checked against the profile (PX4's rotor
+   geometry `CA_ROTORn_PX/PY/KM`, its hover thrust `MPC_THR_HOVER`);
+   `riendas.sih` sets SIH from any drone file (loose ends 55, 56).
+4. **A second drone, only as a file: the Holybro X500** (PX4's gz model
+   `x500` and airframe `4001_gz_x500`).
+5. **Course checks**: gates inside obstacles or each other, an obstacle in
+   a gate's way in or out; with a drone: it fits through every opening, at
+   the start and under the ceiling.
+6. **The world travels with the agent**: the trainings take a course and a
+   drone; an agent's info keeps the course, the drone and the realism in
+   full; `policy_course`, `sensitivity`, `record_agent`, `riendas` and the
+   stand-in (`--agent`) fly what the agent says; older agents are still read
+   by their label.
+7. **`python -m taller`** (outside `jineta/`): `check` a course and a drone,
+   `new course` and `new drone` templates.
+8. **The viewer's preview**: `python -m tribuna <course> --drone <drone>`
+   shows a course and a drone on its start, without laps.
+9. **Close the phase**: a short training of the X500 end to end in Claude's
+   workspace; this document and the README.
+
 ## 6. Decision log
 
 Phase 14b (PX4's rate loop in training):

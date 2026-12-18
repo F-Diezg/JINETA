@@ -27,10 +27,14 @@ It is not PX4: its rate loop is Jineta's unless it is given PX4's
 the true state (rounded to float32 by MAVLink) unless it is given sensors
 (`sensors`: the onboard estimate of `atalaya.estimator` is what it reports,
 and PX4's loop reads a gyro with their noise), and it checks nothing before
-arming. A `latency` [s] holds each setpoint that long before the rate loop
-gets it (the rest of a real chain: the companion computer, a serial line),
-on top of the network's own. With all of them (`--lab --px4-loop`) a policy
-flies in the world it was trained in, behind a real network. What it checks
+arming. A `latency` [s] is the time from a sample to the moment the rate
+loop gets the command that answers it, as the environment's latency is
+(phase 15, loose end 64): each setpoint carries the time of its sample, so it
+is held until that time plus the latency, and the network's own share is
+taken off command by command (a command that arrives later than that is
+flown at once and counted in `late`). With all of them (`--lab --px4-loop`)
+a policy flies in the world it was trained in, behind a real network. What
+it checks
 is everything on our side of the link: the messages, the order of the
 start, the timing, and the latency from a sample to the command that
 answers it (each command carries its sample's time, `Link.setpoint`), which
@@ -103,6 +107,7 @@ class StandIn:
         default=(MAIN_MODE_AUTO, SUB_MODE_AUTO_LOITER), init=False
     )
     latencies: list[float] = field(default_factory=list, init=False)
+    late: int = field(default=0, init=False)
     parameters: dict[str, float] = field(default_factory=dict, init=False)
     stop: bool = field(default=False, init=False)
     events: list[str] = field(default_factory=list, init=False)
@@ -214,14 +219,24 @@ class StandIn:
         self.last_setpoint = self.time
         rates = np.array([msg.body_roll_rate, msg.body_pitch_rate, msg.body_yaw_rate])
         thrust = float(np.clip(msg.thrust, 0.0, 1.0))
-        if self.latency > 0.0:  # the rate loop gets it that much later
-            self.pending.append((self.time + self.latency, thrust, rates))
+        stamp = msg.time_boot_ms / 1000.0
+        # A stamp on this clock answers one of its samples (the neutral
+        # setpoints before a lap may carry another program's clock: they are
+        # zero, and neither measured nor counted).
+        answers = 0.0 <= self.time - stamp < 1.0
+        flying = self.mode[0] == MAIN_MODE_OFFBOARD and self.armed and msg.thrust > 0
+        if self.latency > 0.0:
+            # The rate loop gets it `latency` after its sample (after its
+            # arrival when it answers none); later than that: at once.
+            due = (stamp if answers else self.time) + self.latency
+            if due < self.time and flying:
+                self.late += 1
+            self.pending.append((due, thrust, rates))
+            self.pending.sort(key=lambda item: item[0])  # stable: equal dues in order
         else:
             self.thrust, self.rates = thrust, rates
-        if self.mode[0] == MAIN_MODE_OFFBOARD and self.armed and msg.thrust > 0:
-            stamp = msg.time_boot_ms / 1000.0
-            if 0.0 < self.time - stamp < 1.0:
-                self.latencies.append(self.time - stamp)
+        if flying and answers and self.time > stamp:
+            self.latencies.append(self.time - stamp)
 
     def _command(self, msg) -> int:
         accepted, denied = MAV.MAV_RESULT_ACCEPTED, MAV.MAV_RESULT_DENIED
@@ -351,11 +366,16 @@ def summary(stand_in: StandIn) -> str:
     lat = np.array(stand_in.latencies) * 1000.0
     if len(lat) == 0:
         return "no commands answered a sample"
-    return (
+    line = (
         f"{len(lat)} commands; latency from sample to command: median "
         f"{np.median(lat):.1f} ms, 95 % {np.percentile(lat, 95):.1f} ms, "
         f"max {np.max(lat):.1f} ms"
     )
+    if stand_in.latency > 0.0:
+        line += (
+            f"; {stand_in.late} arrived after their {1000 * stand_in.latency:.0f} ms"
+        )
+    return line
 
 
 def main() -> None:
@@ -372,11 +392,16 @@ def main() -> None:
     parser.add_argument(
         "--sensors", action="store_true", help="report the onboard estimate"
     )
-    parser.add_argument("--latency", type=float, default=0.0, help="[s], added")
+    parser.add_argument(
+        "--latency",
+        type=float,
+        default=0.0,
+        help="[s] from a sample to the rate loop, the network's share included",
+    )
     parser.add_argument(
         "--lab",
         action="store_true",
-        help="the lab of phase 12: motor lag, ground effect, sensors, 20 ms",
+        help="the lab of phase 12: motor lag, ground effect, sensors, 20 ms in all",
     )
     parser.add_argument("--seconds", type=float, default=np.inf)
     args = parser.parse_args()
