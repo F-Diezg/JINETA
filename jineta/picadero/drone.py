@@ -55,7 +55,10 @@ keys are marked):
                  max_tilt_deg: 45, thrust_range: [0.1, 0.9]}
     px4:                        # optional: PX4's rate loop by PX4's names
       source: ...               #   (MC_ROLLRATE_P ...); a name left out keeps
-      MC_ROLLRATE_K: 1.0        #   PX4's default; the whole section left
+      file: my_drone.params     #   the file's (optional: the drone's own PX4
+      MC_ROLLRATE_K: 1.0        #   parameters, a QGroundControl .params file
+                                #   next to this one, picadero.px4_parameters)
+                                #   or PX4's default; the whole section left
                                 #   out: PX4's defaults
     ranges:                     # optional: the randomisation in training
       source: ...
@@ -98,6 +101,7 @@ from jineta.jinete.hitbox import Hitbox, box_spheres, rotor_spheres, union
 from jineta.jinete.multirotor import MultirotorParams, Rotor
 from jineta.jinete.profiles import IRIS_GAINS, MULTIROTOR_PROFILES, MultirotorProfile
 from jineta.jinete.px4 import PX4RateParams, px4_parameter_names
+from jineta.picadero.px4_parameters import check_geometry, rate_loop, read_parameters
 from jineta.picadero.randomization import NARROWED, NONE, Randomization
 
 
@@ -166,23 +170,34 @@ def load_drone(path: str | Path) -> Drone:
     except yaml.YAMLError as error:
         raise DroneError(f"{path}: not valid YAML: {error}") from None
     try:
-        return drone_from_dict(data)
+        return drone_from_dict(data, path.parent)
     except DroneError as error:
         raise DroneError(f"{path}: {error}") from None
 
 
-def drone_from_dict(data: Any) -> Drone:
-    """Build a drone from the contents of a drone file (a dict)."""
+def drone_from_dict(data: Any, folder: str | Path | None = None) -> Drone:
+    """Build a drone from the contents of a drone file (a dict); a PX4
+    parameter file it names (`px4.file`) is read from `folder` (the drone
+    file's)."""
     try:
-        return _drone(data)
+        return _drone(data, None if folder is None else Path(folder))
     except FileError as error:
         raise DroneError(str(error)) from None
+
+
+def px4_file(data: Any, folder: str | Path) -> Path | None:
+    """The PX4 parameter file a drone file's contents name, if any."""
+    if isinstance(data, dict) and isinstance(data.get("px4"), dict):
+        name = data["px4"].get("file")
+        if isinstance(name, str):
+            return Path(folder) / name
+    return None
 
 
 # ---- reading ------------------------------------------------------------------------
 
 
-def _drone(data: Any) -> Drone:
+def _drone(data: Any, folder: Path | None) -> Drone:
     f = strict.keys(
         data,
         "drone",
@@ -215,8 +230,8 @@ def _drone(data: Any) -> Drone:
     )
     gains_data = section("gains", ["rate", "attitude", "velocity"], [])
     gains = IRIS_GAINS if gains_data is None else _gains(gains_data)
-    px4_data = section("px4", [], px4_parameter_names())
-    px4 = PX4RateParams() if px4_data is None else _px4(px4_data)
+    px4_data = section("px4", [], ["file", *px4_parameter_names()])
+    px4 = PX4RateParams() if px4_data is None else _px4(px4_data, folder, params)
     ranges_data = section("ranges", [], ["preset", *RANGE_NAMES])
     ranges = NARROWED if ranges_data is None else _ranges(ranges_data)
     return Drone(
@@ -464,11 +479,11 @@ def _gains(g: Any) -> MultirotorGains:
     )
 
 
-def _px4(p: Any) -> PX4RateParams:
+def _px4(p: Any, folder: Path | None, params: MultirotorParams) -> PX4RateParams:
     values = {
         name: strict.number(value, f"px4.{name}")
         for name, value in p.items()
-        if name != "source"
+        if name not in ("source", "file")
     }
     if values.get(THRUST_MODEL, 1.0) != 1.0:
         raise DroneError(
@@ -476,7 +491,22 @@ def _px4(p: Any) -> PX4RateParams:
             "exactly (1); a real drone's factor describes its motors, which the "
             "vehicle's thrust coefficient stands for: leave it out"
         )
-    return strict.build(lambda: PX4RateParams.from_px4(values), "px4")
+    base = PX4RateParams()
+    if "file" in p:
+        name = strict.text(p["file"], "px4.file")
+        if folder is None:
+            raise DroneError("px4.file: only a drone file read from disk can name one")
+        path = folder / name
+        if not path.is_file():
+            raise DroneError(f"px4.file: no such file: {path}")
+        try:
+            from_file = read_parameters(path)
+            base = rate_loop(from_file)
+            check_geometry(from_file, params)
+        except FileError as error:
+            raise DroneError(f"px4.file: {error}") from None
+    merged = {**base.to_px4(), **values}
+    return strict.build(lambda: PX4RateParams.from_px4(merged), "px4")
 
 
 RANGE_NAMES = [f.name for f in fields(Randomization)]

@@ -43,9 +43,10 @@ The Windows and WSL2 parts are the author's to check.
 1. Ubuntu: `cd PX4-Autopilot && make px4_sitl_sih sihsim_quadx` (Ctrl+C or
    `shutdown` in `pxh>` stops it).
 2. Windows, in the repository, the first time only: `python -m riendas.sih`.
-   It sets SIH's drone and PX4's allocation to the Iris and confirms the 40
-   parameters; PX4 keeps them. Stop PX4 and start it again (step 1), so SIH
-   starts with them.
+   It sets SIH's drone, PX4's allocation and PX4's rate loop to the Iris
+   (`drones/iris.yaml`; another drone: `--drone drones/<file>.yaml`) and
+   confirms the 61 parameters; PX4 keeps them. Stop PX4 and start it again
+   (step 1), so SIH starts with them.
 3. Windows: `python -m riendas --align`, with `--agent <file.npz>` for another
    policy. `--align` puts PX4's frame (it starts where PX4 booted, x to the
    north) on the course's at the start of the lap. The lap is recorded:

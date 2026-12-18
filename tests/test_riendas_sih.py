@@ -15,8 +15,10 @@ from jineta.campo.course import load_course
 from jineta.core.environment import GRAVITY
 from jineta.jinete.profiles import IRIS
 from jineta.jinete.px4 import effectiveness, hover_thrust, normalized_mix
+from jineta.picadero.drone import IRIS_DRONE
 from riendas.sih import (
     INTEGER_PARAMETERS,
+    drone_parameters,
     hover_rotor_speed,
     parameters,
     px4_parameters,
@@ -113,7 +115,7 @@ def test_px4s_allocation_from_the_parameters_is_riendas():
 
 
 def test_every_integer_parameter_is_named():
-    for name, value in parameters(IRIS).items():
+    for name, value in drone_parameters(IRIS_DRONE).items():
         if name in INTEGER_PARAMETERS:
             assert float(value).is_integer()
 
@@ -153,7 +155,7 @@ def test_parameters_set_and_confirmed_by_the_stand_in():
         clock[0] += dt
         stand_in.advance(dt)
 
-    values = parameters(IRIS)
+    values = drone_parameters(IRIS_DRONE)  # SIH, the allocation, the rate loop
     try:
         refused = set_parameters(
             link, values, INTEGER_PARAMETERS, clock=lambda: clock[0], sleep=sleep

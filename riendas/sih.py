@@ -33,12 +33,18 @@ MPC_THR_HOVER is set to `thrust.hover_thrust`.
 For a lap from a companion computer with no radio and no ground station:
 COM_RC_IN_MODE = 4 (no manual control, so no radio checks or radio-loss
 failsafe), and COM_OBL_RC_ACT = 4 (Land when the setpoints stop, as the
-stand-in does). PX4's own rate-loop gains are left at its defaults: what they
-do with the policy's commands is what step 7 measures.
+stand-in does).
 
-`parameters(profile)` gives them; `python -m riendas.sih` sends them to a
-running PX4 over MAVLink (PARAM_SET) and checks each answer; restart PX4 if it
-asks (SIH reads its parameters when they change; the allocation too).
+PX4's rate loop is set as the drone's (phase 15: a drone file's `px4`,
+`picadero.drone`; PX4's defaults for the Iris), but for THR_MDL_FAC, which
+stays SIH's 0: what a policy trained over that loop meets in SITL is the
+loop it was trained over.
+
+`parameters(params)` gives the vehicle's, `drone_parameters(drone)` a drone
+file's with its rate loop; `python -m riendas.sih --drone drones/x.yaml`
+sends them to a running PX4 over MAVLink (PARAM_SET) and checks each answer;
+restart PX4 if it asks (SIH reads its parameters when they change; the
+allocation too).
 """
 
 import argparse
@@ -47,8 +53,8 @@ import numpy as np
 
 from jineta.core.environment import GRAVITY
 from jineta.jinete.multirotor import MultirotorParams
-from jineta.jinete.profiles import MULTIROTOR_PROFILES
 from jineta.jinete.px4 import hover_thrust
+from jineta.picadero.drone import Drone, load_drone
 
 # PX4 parameters that are integers (the rest are floats).
 INTEGER_PARAMETERS = frozenset(
@@ -110,20 +116,28 @@ def px4_parameters(params: MultirotorParams) -> dict[str, float]:
 
 
 def parameters(params: MultirotorParams) -> dict[str, float]:
-    """Everything `python -m riendas.sih` sets."""
+    """SIH and PX4's allocation for a vehicle (see the module)."""
     return {**sih_parameters(params), **px4_parameters(params)}
+
+
+def drone_parameters(drone: Drone) -> dict[str, float]:
+    """Everything `python -m riendas.sih` sets for a drone: its vehicle's
+    `parameters` and its PX4 rate loop, but for THR_MDL_FAC (SIH's 0)."""
+    loop = drone.px4.to_px4()
+    del loop["THR_MDL_FAC"]
+    return {**parameters(drone.profile.params), **loop}
 
 
 def main() -> None:
     from riendas.mavlink import SITL_CONNECTION, Link, set_parameters
 
     parser = argparse.ArgumentParser(
-        description="Set PX4 SITL's SIH and allocation to a Jineta profile"
+        description="Set PX4 SITL's SIH, allocation and rate loop to a drone file"
     )
     parser.add_argument("--connection", default=SITL_CONNECTION)
-    parser.add_argument("--profile", default="iris")
+    parser.add_argument("--drone", default="drones/iris.yaml", help="a drone file")
     args = parser.parse_args()
-    values = parameters(MULTIROTOR_PROFILES[args.profile].params)
+    values = drone_parameters(load_drone(args.drone))
     link = Link(args.connection)
     try:
         refused = set_parameters(link, values, INTEGER_PARAMETERS)
