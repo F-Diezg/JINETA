@@ -1,0 +1,110 @@
+# The Holybro X500 V2 as PX4 models it: PX4's reference quadrotor.
+#
+# Written only as a file (phase 15): no constant in the code. Its numbers are
+# PX4's Gazebo model `x500` (PX4-gazebo-models main at e5997f4, December 2026:
+# models/x500_base/model.sdf, the body, the rotors' links and the collisions;
+# models/x500/model.sdf, the motor model plugins) and PX4's airframe of the
+# real X500 V2 for its rate loop (PX4-Autopilot main at 1453571, December
+# 2026: ROMFS/px4fmu_common/init.d/airframes/4019_x500_v2). The format is
+# described in jineta/picadero/drone.py; drones/iris.yaml is the commented
+# template.
+#
+# Thrust-to-weight 1.69 (4 x 8.54858e-6 x 1000^2 = 34.19 N for 2.064 kg), hover
+# thrust 0.592 (PX4's gz airframe sets MPC_THR_HOVER 0.6): slower than the
+# Iris (1.90), not an agile drone.
+
+name: X500
+
+# The model's positions are FLU, from the origin of its base_link.
+frame: flu
+
+# The rotors' links (4 x 0.0161 kg at 0.06 m up) lift the centre of mass of
+# the whole 1.87 mm above base_link's origin: 4 x 0.016077 x 0.06 / 2.0643.
+center_of_mass: [0.0, 0.0, 0.00187]
+
+vehicle:
+  source: >-
+    PX4-gazebo-models (main at e5997f4) models/x500_base/model.sdf and
+    models/x500/model.sdf: base_link mass 2.0 kg and inertia, four rotor links
+    of 0.016077 kg at (+-0.174, +-0.174, 0.06) m; their MulticopterMotorModel
+    plugins (motorConstant, momentConstant, maxRotVelocity, rotorDragCoefficient,
+    timeConstantUp/Down, turningDirection); the inertia of the whole, about its
+    centre of mass (base_link's plus each rotor's own, averaged over its
+    spin, and m d^2); propeller radius: half the rotor collision box's length
+    (0.27923 m); body drag: the model has none and its airframe turns PX4's
+    drag fusion off (EKF2_BCOEF_X/Y 0): CdA = mass / 100 kg/m^2 as for the Iris
+    (PX4's default ballistic coefficient), a generic value, not measured
+  mass: 2.0643               # 2.0 + 4 x 0.016077
+  inertia: [0.023891, 0.023891, 0.044000]   # 0.021667, 0.021667, 0.040 + rotors
+  rotors:                     # in PX4's motor order (motorNumber 0-3)
+    - {position: [0.174, -0.174, 0.06], spin: ccw}   # 0 front right
+    - {position: [-0.174, 0.174, 0.06], spin: ccw}   # 1 back left
+    - {position: [0.174, 0.174, 0.06], spin: cw}     # 2 front left
+    - {position: [-0.174, -0.174, 0.06], spin: cw}   # 3 back right
+  thrust_coefficient: 8.54858e-6        # motorConstant [N/(rad/s)^2]
+  moment_constant: 0.016                # momentConstant [m]
+  max_rotor_speed: 1000.0               # maxRotVelocity [rad/s]
+  rotor_drag_coefficient: 8.06428e-5    # rotorDragCoefficient
+  body_drag_area: [0.020643, 0.020643, 0.020643]   # 2.0643 / 100 [m^2]
+  motor_time_constant_up: 0.0125        # timeConstantUp [s]
+  motor_time_constant_down: 0.025       # timeConstantDown [s]
+  propeller_radius: 0.13962             # 0.27923 / 2 [m]
+
+landing_gear:
+  source: >-
+    the two skids of x500_base/model.sdf (base_link_collision_3 and _4: boxes
+    0.25 x 0.015 x 0.015 m at y = +-0.132 m, z = -0.2195 m): the four ends of
+    their bottom edges, 0.227 m below base_link's origin; sink: the
+    collisions' contact min_depth; friction: the SDF default (their
+    <friction><ode/> is empty); damping ratio and slip speed as the Iris's,
+    chosen so that RK4 at 100 Hz is stable on the ground (the springs scale
+    with the mass, so the bounce's frequency is the Iris's)
+  points:
+    - [0.125, 0.132, -0.227]
+    - [0.125, -0.132, -0.227]
+    - [-0.125, 0.132, -0.227]
+    - [-0.125, -0.132, -0.227]
+  sink: 0.001
+  damping_ratio: 0.5
+  friction: 1.0
+  slip_speed: 0.2
+
+hitbox:
+  source: >-
+    the collision geometry of x500_base/model.sdf: each rotor_N_collision box
+    (0.27923 x 0.01692 x 0.00085 m, a blade) swept round its hub, one sphere
+    per propeller disc; base_link_collision_0, the plate (0.35355 x 0.35355 x
+    0.05 m, 7 mm up), in 3 x 3 cells; the legs (_1, _2: 0.015 x 0.015 x 0.21
+    m rolled 0.35 rad, at y = +-0.098, z = -0.123 m) as their upright
+    bounding boxes (0.015 x 0.0861 x 0.2024 m), 2 cells each; the skids (_3,
+    _4) in 3 cells each
+  rotors: {thickness: 0.00085}
+  boxes:
+    - {size: [0.35355, 0.35355, 0.05], center: [0.0, 0.0, 0.007], divisions: [3, 3, 1]}
+    - {size: [0.015, 0.0861, 0.2024], center: [0.0, -0.098, -0.123], divisions: [1, 1, 2]}
+    - {size: [0.015, 0.0861, 0.2024], center: [0.0, 0.098, -0.123], divisions: [1, 1, 2]}
+    - {size: [0.25, 0.015, 0.015], center: [0.0, -0.132, -0.2195], divisions: [3, 1, 1]}
+    - {size: [0.25, 0.015, 0.015], center: [0.0, 0.132, -0.2195], divisions: [3, 1, 1]}
+
+# Jineta's own loops (the classical baseline, Jineta's rate loop): left out,
+# the Iris's, whose units do not depend on the vehicle.
+
+px4:
+  source: >-
+    PX4-Autopilot (main at 1453571) ROMFS/px4fmu_common/init.d/airframes/
+    4019_x500_v2, the real X500 V2's airframe; the names it leaves out, PX4's
+    defaults (PX4's SITL flies the Gazebo x500 with the defaults alone:
+    airframe 4001_gz_x500 sets none)
+  IMU_GYRO_CUTOFF: 30.0
+  MC_ROLLRATE_P: 0.14
+  MC_PITCHRATE_P: 0.14
+  MC_ROLLRATE_I: 0.3
+  MC_PITCHRATE_I: 0.3
+  MC_ROLLRATE_D: 0.004
+  MC_PITCHRATE_D: 0.004
+
+ranges:
+  source: >-
+    the narrowed ranges of phase 14b (jineta/picadero/randomization.py,
+    NARROWED), held by the rules of riendas/FIRST_FLIGHTS.md for any drone
+  preset: narrowed

@@ -169,6 +169,48 @@ def test_flu_and_frd_give_the_same_drone():
     np.testing.assert_allclose(moved.centers[13], [0.1, -0.2, -0.3])
 
 
+def test_positions_from_another_point_than_the_centre_of_mass():
+    """With `center_of_mass` every position of the file (rotors, the gear's
+    points, the hitbox's boxes and spheres) is measured from the file's
+    origin: the same drone as one given from its centre of mass. A box
+    without a centre (the gear's `box`, a hitbox box) is centred on the
+    origin."""
+    offset = np.array([0.01, 0.02, 0.03])  # the centre of mass, flu
+    data = iris_data()
+    data["hitbox"]["spheres"] = [{"center": [0.1, 0.0, 0.0], "radius": 0.05}]
+    data["hitbox"]["boxes"][0]["center"] = [0.0, 0.0, 0.0]
+    centred = drone_from_dict(data)
+    moved = copy.deepcopy(data)
+    moved["center_of_mass"] = offset.tolist()
+    for rotor in moved["vehicle"]["rotors"]:
+        rotor["position"] = (np.array(rotor["position"]) + offset).tolist()
+    moved["hitbox"]["boxes"][0]["center"] = offset.tolist()
+    moved["hitbox"]["spheres"][0]["center"] = (
+        offset + np.array([0.1, 0.0, 0.0])
+    ).tolist()
+    del moved["landing_gear"]["box"]
+    points = flip_all(centred.profile.gear.points) + offset
+    moved["landing_gear"]["points"] = points.tolist()
+    same = drone_from_dict(moved)
+    p, q = same.profile, centred.profile
+    for mine, theirs in zip(p.params.rotors, q.params.rotors, strict=True):
+        np.testing.assert_allclose(mine.position, theirs.position, atol=1e-15)
+    np.testing.assert_allclose(p.gear.points, q.gear.points, atol=1e-15)
+    np.testing.assert_allclose(p.hitbox.centers, q.hitbox.centers, atol=1e-15)
+    # The gear's box is centred on the origin: its corners move with it.
+    boxed = copy.deepcopy(data)
+    boxed["center_of_mass"] = offset.tolist()
+    np.testing.assert_allclose(
+        drone_from_dict(boxed).profile.gear.points,
+        q.gear.points - flip_all(offset[None])[0],
+        atol=1e-15,
+    )
+
+
+def flip_all(points: np.ndarray) -> np.ndarray:
+    return np.asarray(points) * [1.0, -1.0, -1.0]
+
+
 def test_left_out_the_gains_px4_and_ranges_are_the_defaults_and_say_so():
     data = iris_data()
     for key in ("gains", "px4", "ranges"):

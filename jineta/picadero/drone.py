@@ -18,6 +18,9 @@ keys are marked):
     frame: flu                  # axes of every position in the file: frd
                                 #   (x forward, y right, z down) or flu
                                 #   (x forward, y left, z up: Gazebo, ROS)
+    center_of_mass: [0, 0, 0]   # (optional) where the centre of mass is from
+                                #   the point every position is measured from
+                                #   (a box without a center is centred there)
     vehicle:
       source: where the numbers come from
       mass: 1.52                                    # kg
@@ -202,16 +205,24 @@ def _drone(data: Any, folder: Path | None) -> Drone:
         data,
         "drone",
         ["name", "frame", "vehicle", "landing_gear", "hitbox"],
-        ["gains", "px4", "ranges"],
+        ["center_of_mass", "gains", "px4", "ranges"],
     )
     name = strict.text(f["name"], "name")
     frame = f["frame"]
     if frame not in ("frd", "flu"):
         raise DroneError(f"frame: '{frame}' is not one of frd, flu")
 
-    def position(value: Any, where: str) -> np.ndarray:
-        p = strict.vector(value, 3, where)
+    def frd(p: np.ndarray) -> np.ndarray:
         return p if frame == "frd" else np.array([p[0], -p[1], -p[2]])
+
+    com = frd(
+        strict.vector(f.get("center_of_mass", [0.0, 0.0, 0.0]), 3, "center_of_mass")
+    )
+
+    def position(value: Any, where: str) -> np.ndarray:
+        """A position of the file: from its origin, in its frame; from the
+        centre of mass in frd."""
+        return frd(strict.vector(value, 3, where)) - com
 
     sources: dict[str, str] = {}
 
@@ -224,7 +235,7 @@ def _drone(data: Any, folder: Path | None) -> Drone:
         return s
 
     params = _vehicle(section("vehicle", *VEHICLE_KEYS), position)
-    gear = _gear(section("landing_gear", [], GEAR_KEYS), params.mass, position)
+    gear = _gear(section("landing_gear", [], GEAR_KEYS), params.mass, position, com)
     hitbox = _hitbox(
         section("hitbox", [], ["rotors", "boxes", "spheres"]), params, position
     )
@@ -339,7 +350,7 @@ GEAR_KEYS = [
 ]
 
 
-def _gear(g: Any, mass: float, position) -> LandingGear:
+def _gear(g: Any, mass: float, position, com: np.ndarray) -> LandingGear:
     w = "landing_gear"
     if ("box" in g) == ("points" in g):
         raise DroneError(f"{w}: give either 'box' (its bottom corners) or 'points'")
@@ -347,7 +358,7 @@ def _gear(g: Any, mass: float, position) -> LandingGear:
         size = strict.vector(g["box"], 3, f"{w}.box")
         if not np.all(size > 0.0):
             raise DroneError(f"{w}.box: every side must be > 0")
-        points = box_bottom_corners(size)
+        points = box_bottom_corners(size) - com  # a box centred on the origin
     else:
         rows = strict.items(g["points"], f"{w}.points", least=1)
         points = np.array([position(p, f"{w}.points[{i}]") for i, p in enumerate(rows)])
