@@ -61,7 +61,7 @@ import numpy as np
 import numpy.typing as npt
 
 from jineta.atalaya.estimator import BatchEstimator
-from jineta.campo.course import Course
+from jineta.campo.course import Course, check_fit
 from jineta.escuadron.contact import BatchGroundContact
 from jineta.escuadron.control import BatchRatePilot
 from jineta.escuadron.multirotor import BatchMultirotor
@@ -146,6 +146,10 @@ class CourseEnv:
             motor_lag=self.realism.motor_lag,
             ground_effect=GroundEffect() if self.realism.ground_effect else None,
         )
+        # A drone that cannot stand on the start or fit through a gate (with
+        # the margin) could never fly the lap: refused (phase 15).
+        rest = resting_height(gear, params.mass)
+        check_fit(self.course, hitbox.centers, hitbox.radii + self.margin, rest)
         referee = batch_referee(
             self.course, hitbox.centers, hitbox.radii + self.margin, gear.points, self.n
         )

@@ -14,7 +14,8 @@ obstacle too close to the path) is thrown away and drawn again, so every course
 returned can be flown: the path the classical baseline follows (`GatePath`)
 keeps `path_clearance` from every obstacle and the frames it does not go through.
 The course is built through `course_from_dict`, so it passes the checks of a
-course file.
+course file (the ways through its gates checked once, on the course drawn:
+phase 15).
 
 `CourseSetEnv` flies k courses at once, n drones on each (a `CourseEnv` per
 course: the batch engine flies one course per batch), with the shape of
@@ -208,7 +209,7 @@ def random_course(
             "obstacles": [],
         }
         try:
-            course = course_from_dict(data)
+            course = course_from_dict(data, ways=False)
         except ValueError:
             continue  # a frame that does not fit in the room
         samples = _path_samples(course, r.approach)
@@ -224,7 +225,7 @@ def random_course(
             entry = _obstacle(rng, r, room, samples)
             try:
                 trial = course_from_dict(
-                    {**data, "obstacles": [*data["obstacles"], entry]}
+                    {**data, "obstacles": [*data["obstacles"], entry]}, ways=False
                 )
             except ValueError:
                 continue  # outside the room
@@ -238,7 +239,10 @@ def random_course(
             ):  # away from every frame
                 continue
             data["obstacles"].append(entry)
-        return course_from_dict(data)
+        try:
+            return course_from_dict(data)  # with the ways through the gates
+        except ValueError:
+            continue
 
 
 def gate_count(course: Course) -> tuple[int, int]:

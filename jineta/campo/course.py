@@ -185,10 +185,16 @@ def course_to_dict(course: Course) -> dict[str, Any]:
     }
 
 
-def course_from_dict(data: Any) -> Course:
-    """Build a course from the contents of a course file (a dict)."""
+def course_from_dict(data: Any, ways: bool = True) -> Course:
+    """Build a course from the contents of a course file (a dict). With
+    `ways` (the default) every gate's frame and way through are checked too
+    (`check_ways`); a generator that checks its drawings its own way may
+    leave that to its last call."""
     try:
-        return _course(data)
+        course = _course(data)
+        if ways:
+            check_ways(course)
+        return course
     except FileError as error:
         raise CourseError(str(error)) from None
 
@@ -315,3 +321,172 @@ def _check_layout(course: Course) -> None:
     for i, obstacle in enumerate(course.obstacles):
         if obstacle.signed_distance(foot) <= 0.0:
             raise CourseError(f"start.position: inside obstacles[{i}]")
+
+
+# ---- the gates' frames and ways through them -------------------------------------
+
+# How far in front of and behind its opening a gate's way must be clear [m]
+# (chosen: a drone comes in and goes out of a gate on a straight line).
+CLEAR_WAY = 0.5
+
+# Spacing of the points the checks below sample [m]. The signed distances of
+# the room, the obstacles and the frames are exact (a point that far from a
+# surface has nothing of it closer), so a sample farther from an obstacle than
+# the gap to the points it stands for proves them clear: the checks err on the
+# safe side by at most this spacing, never let an overlap through.
+SPACING = 0.05
+
+
+def _frame_samples(gate: Gate) -> tuple[np.ndarray, float]:
+    """Points along the centre line of a gate's frame (NED) and the radius
+    around them that holds the whole frame (half the spacing along the line
+    and the bar's cross-section: a square bar's half diagonal, a tube's
+    radius)."""
+    t = gate.thickness
+    if isinstance(gate, RectangularGate):
+        a, b = gate.width / 2.0 + t / 2.0, gate.height / 2.0 + t / 2.0
+        count = int(np.ceil(8.0 * max(a, b) / (SPACING / 2.0)))
+        s = np.linspace(0.0, 1.0, count, endpoint=False)
+        # Round the rectangle's perimeter, one side after the other.
+        perimeter = 4.0 * (a + b)
+        d = s * perimeter
+        u = np.select(
+            [d < 2 * a, d < 2 * a + 2 * b, d < 4 * a + 2 * b],
+            [-a + d, a + 0 * d, a - (d - 2 * a - 2 * b)],
+            -a + 0 * d,
+        )
+        v = np.select(
+            [d < 2 * a, d < 2 * a + 2 * b, d < 4 * a + 2 * b],
+            [-b + 0 * d, -b + (d - 2 * a), b + 0 * d],
+            b - (d - 4 * a - 2 * b),
+        )
+        step = perimeter / count
+        cross = t / np.sqrt(2.0)
+    else:
+        r = gate.radius + t / 2.0
+        count = int(np.ceil(2.0 * np.pi * r / (SPACING / 2.0)))
+        angle = np.linspace(0.0, 2.0 * np.pi, count, endpoint=False)
+        u, v = r * np.cos(angle), r * np.sin(angle)
+        step = 2.0 * np.pi * r / count
+        cross = t / 2.0
+    return _from_gate(gate, np.zeros_like(u), u, v), float(np.hypot(step / 2, cross))
+
+
+def _way_samples(gate: Gate) -> np.ndarray:
+    """Points every `SPACING` (at most) of a gate's way: its opening, from
+    `CLEAR_WAY` in front of it to `CLEAR_WAY` behind."""
+    if isinstance(gate, RectangularGate):
+        half = np.array([gate.width, gate.height]) / 2.0
+    else:
+        half = np.array([gate.radius, gate.radius])
+    axes = [
+        np.linspace(-h, h, int(np.ceil(2.0 * h / SPACING)) + 1)
+        for h in (CLEAR_WAY, *half)
+    ]
+    n, u, v = (a.ravel() for a in np.meshgrid(*axes, indexing="ij"))
+    if isinstance(gate, CircularGate):
+        keep = u * u + v * v <= gate.radius**2
+        n, u, v = n[keep], u[keep], v[keep]
+    return _from_gate(gate, n, u, v)
+
+
+def _from_gate(gate: Gate, n: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """Points given in a gate's axes (n along its heading, u to its right, v
+    down) in NED."""
+    c, s = np.cos(gate.yaw), np.sin(gate.yaw)
+    north = n * c - u * s
+    east = n * s + u * c
+    return gate.center + np.stack([north, east, v], axis=-1)
+
+
+def check_ways(course: Course) -> None:
+    """Every gate's frame clear of the obstacles and of the other frames, and
+    its way (`CLEAR_WAY` in front of and behind its opening) clear of the
+    obstacles, the other frames, the walls, the floor and the ceiling. A
+    CourseError says which gate and what is in the way (see `SPACING`)."""
+    for i, gate in enumerate(course.gates):
+        frame, reach = _frame_samples(gate)
+        for j, obstacle in enumerate(course.obstacles):
+            if np.min(obstacle.signed_distance(frame)) <= reach:
+                raise CourseError(f"gates[{i}]: its frame touches obstacles[{j}]")
+        for j, other in enumerate(course.gates):
+            if j != i and np.min(other.signed_distance(frame)) <= reach:
+                raise CourseError(f"gates[{i}]: its frame touches gates[{j}]'s")
+        way = _way_samples(gate)
+        where = (
+            f"gates[{i}]: {{}} is in its way (within {CLEAR_WAY:g} m of its opening)"
+        )
+        if np.min(course.room.clearance(way)) <= SPACING:
+            raise CourseError(where.format("a wall, the floor or the ceiling"))
+        for j, obstacle in enumerate(course.obstacles):
+            if np.min(obstacle.signed_distance(way)) <= SPACING:
+                raise CourseError(where.format(f"obstacles[{j}]"))
+        for j, other in enumerate(course.gates):
+            if j != i and np.min(other.signed_distance(way)) <= SPACING:
+                raise CourseError(where.format(f"gates[{j}]'s frame"))
+
+
+# ---- a drone on the course -------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Fit:
+    """How a drone fits a place of a course: `clearance` [m], the smallest gap
+    between its hitbox and anything there (< 0: it reaches that far in), and
+    what is closest (`what`)."""
+
+    where: str
+    clearance: float
+    what: str
+
+
+def drone_fit(
+    course: Course,
+    sphere_centers: npt.ArrayLike,
+    sphere_radii: npt.ArrayLike,
+    rest_height: float,
+) -> list[Fit]:
+    """How a drone (its hitbox's spheres in body axes, and how high its centre
+    of mass stands on the floor) fits the course: standing on its start (the
+    walls, the ceiling, the obstacles and the frames; the floor is its landing
+    gear's), and through every gate, level and centred, heading through it
+    (its hitbox's outline against the frame: each sphere where it crosses the
+    gate's plane). A drone that does not fit through a gate that way would
+    have to cross it tilted or off-centre."""
+    centers = np.asarray(sphere_centers, dtype=float)
+    radii = np.asarray(sphere_radii, dtype=float)
+    state = course.start_state(rest_height)
+    rotation = quaternion.to_matrix(state[6:10])
+    spheres = state[0:3] + centers @ rotation.T
+    gaps = {"a wall or the ceiling": course.room.wall_clearance(spheres) - radii}
+    for j, obstacle in enumerate(course.obstacles):
+        gaps[f"obstacles[{j}]"] = obstacle.signed_distance(spheres) - radii
+    for j, gate in enumerate(course.gates):
+        gaps[f"gates[{j}]'s frame"] = gate.signed_distance(spheres) - radii
+    what = min(gaps, key=lambda k: np.min(gaps[k]))
+    fits = [Fit("start", float(np.min(gaps[what])), what)]
+    for i, gate in enumerate(course.gates):
+        outline = _from_gate(gate, np.zeros(len(centers)), centers[:, 1], centers[:, 2])
+        gap = float(np.min(gate.signed_distance(outline) - radii))
+        fits.append(Fit(f"gates[{i}]", gap, "its frame"))
+    return fits
+
+
+def check_fit(
+    course: Course,
+    sphere_centers: npt.ArrayLike,
+    sphere_radii: npt.ArrayLike,
+    rest_height: float,
+) -> None:
+    """A CourseError when a drone does not fit the course (`drone_fit`)."""
+    for fit in drone_fit(course, sphere_centers, sphere_radii, rest_height):
+        if fit.clearance <= 0.0:
+            if fit.where == "start":
+                raise CourseError(
+                    f"start.position: the drone standing there reaches "
+                    f"{-fit.clearance:.3f} m into {fit.what}"
+                )
+            raise CourseError(
+                f"{fit.where}: the drone does not fit through it level and "
+                f"centred (its hitbox reaches {-fit.clearance:.3f} m into the frame)"
+            )
