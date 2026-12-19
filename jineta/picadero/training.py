@@ -2,8 +2,8 @@
 
 `train` runs PPO (`jineta.doma`) on a `CourseEnv` and, after every update,
 writes a row of the training log (CSV: how the episodes ended, the lap times, the
-diagnostics of the update); every `evaluate_every` updates it flies the
-deterministic policy (the mean action, as a real drone would fly it) and keeps
+diagnostics of the update). Every `evaluate_every` updates and at the end it
+flies the deterministic policy (the mean action) and keeps
 the best agent so far (`best.npz`: the fastest finished lap; while none
 finishes, the most gates), and the last one (`last.npz`).
 
@@ -439,7 +439,7 @@ def save_recording(
     return write_recording(out / LAPS_FOLDER, name, recording)
 
 
-Judge = Callable[[Agent], tuple[tuple[float, float], dict[str, Any], Any]]
+Judge = Callable[[Agent], tuple[tuple[float, ...], dict[str, Any], Any]]
 
 
 def run_training(
@@ -455,6 +455,7 @@ def run_training(
     report: Callable[[dict[str, Any]], None] | None = None,
     courses: Sequence[Course] = (),
     shape: DroneShape | None = None,
+    judge_initial: bool = False,
 ) -> tuple[Agent, Any]:
     """Train an agent on any environment with CourseEnv's shape. Every
     `evaluate_every` updates `judge(agent)` gives (a rank, higher is better; the
@@ -465,11 +466,14 @@ def run_training(
     and calls `report(row)` after every update. When the judge's result has
     recorded laps (`laps`, flown on `courses` by a drone of this `shape`), they
     are written with the agent (`save_recording`). Returns the best agent and
-    its result (the last agent and None if it was never judged)."""
+    its result. Also judge the last update, and with `judge_initial`, the
+    incoming policy before any updates (iteration zero in the log and recordings)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     ppo = PPO(env, settings, seed, agent, episode_info=("status", "lap_time"))
     info = {**(info or {}), "seed": seed}
+    if ppo.settings.freeze_normalizer:
+        info["freeze_normalizer"] = True
     # The steps an agent has been trained for, counting those it brought with it
     # (a second stage starts from the first stage's agent).
     trained = int(agent.info.get("steps", 0)) if agent is not None else 0
@@ -478,12 +482,27 @@ def run_training(
     best_agent = ppo.agent
     lap_times: list[float] = []
 
+    def assess(iteration: int) -> dict[str, Any]:
+        nonlocal best_rank, best_result, best_agent
+        ppo.agent.info = {**info, "steps": trained + ppo.steps}
+        rank, fields, result = judge(ppo.agent)
+        laps = getattr(result, "laps", ())
+        if laps and courses and shape is not None:
+            save_recording(
+                out, ppo.agent, courses, laps, shape, {"iteration": iteration, **fields}
+            )
+        ppo.agent.save(out / "last.npz")
+        if best_rank is None or rank > best_rank:
+            best_rank, best_result = rank, result
+            ppo.agent.save(out / "best.npz")
+            best_agent = Agent.load(out / "best.npz")
+        return fields
+
     with open(out / "log.csv", "w", newline="", encoding="ascii") as file:
         writer = csv.DictWriter(file, LOG_COLUMNS)
         writer.writeheader()
 
         def callback(stats: dict[str, Any]) -> None:
-            nonlocal best_rank, best_result, best_agent
             episodes = stats["episodes"]
             statuses = np.array([e["status"] for e in episodes.infos], dtype=int)
             laps = [e["lap_time"] for e in episodes.infos if e["status"] == FINISHED]
@@ -502,21 +521,8 @@ def run_training(
             for key in LOG_COLUMNS:
                 if key in stats and key not in row:
                     row[key] = stats[key]
-            if stats["iteration"] % evaluate_every == 0:
-                ppo.agent.info = {**info, "steps": trained + ppo.steps}
-                rank, fields, result = judge(ppo.agent)
-                row.update(fields)
-                laps = getattr(result, "laps", ())
-                if laps and courses and shape is not None:
-                    save_recording(
-                        out, ppo.agent, courses, laps, shape,
-                        {"iteration": stats["iteration"], **fields},
-                    )  # fmt: skip
-                ppo.agent.save(out / "last.npz")
-                if best_rank is None or rank > best_rank:
-                    best_rank, best_result = rank, result
-                    ppo.agent.save(out / "best.npz")
-                    best_agent = Agent.load(out / "best.npz")
+            if stats["iteration"] % evaluate_every == 0 or ppo.steps >= total_steps:
+                row.update(assess(stats["iteration"]))
             writer.writerow(
                 {
                     key: (f"{value:.6g}" if isinstance(value, float) else value)
@@ -528,11 +534,23 @@ def run_training(
                 report(row)
 
         try:
+            if judge_initial:
+                writer.writerow(
+                    {
+                        "iteration": 0,
+                        "steps": 0,
+                        "seconds": 0,
+                        "episodes": 0,
+                        "finished": 0,
+                        "crashed": 0,
+                        "timeout": 0,
+                        **assess(0),
+                    }
+                )
+                file.flush()
             ppo.learn(total_steps, callback)
         finally:
             env.close()
-    ppo.agent.info = {**info, "steps": trained + ppo.steps}
-    ppo.agent.save(out / "last.npz")
     return best_agent, best_result
 
 
@@ -555,6 +573,7 @@ def train(
     judged_by: int = 64,
     record: bool = True,
     drone: Drone | None = None,
+    judge_initial: bool = False,
 ) -> tuple[Agent, Evaluation | DrawnEvaluation | None]:
     """Train an agent on one course for `total_steps` environment steps with n drones
     (split over `workers` processes, n / workers each; the same training with
@@ -562,7 +581,8 @@ def train(
     every sphere of their hitbox `margin` larger; the best agent is the one
     whose mean action flies the fastest lap, preferring laps that keep the
     margin (judged on the course as it is; see `run_training`). Returns the best
-    agent and its evaluation.
+    agent and its evaluation. With `judge_initial`, the starting agent also
+    competes for best.npz before any PPO updates.
 
     With a `realism` (phase 12) the drones fly with its effects, and with a
     `stop` they must stop after the finish. When the realism draws (sensors'
@@ -630,7 +650,7 @@ def train(
     }
     return run_training(
         env, total_steps, out, judge, seed, settings, evaluate_every, agent, info,
-        report, (course,), drone_shape(drone.profile),
+        report, (course,), drone_shape(drone.profile), judge_initial=judge_initial,
     )  # fmt: skip
 
 

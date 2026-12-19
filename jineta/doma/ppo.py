@@ -101,6 +101,8 @@ class PPOSettings:
     entropy_coef: weight of an entropy bonus (0: none).
     hidden: sizes of the hidden layers of the policy and the critic.
     log_std: the initial log standard deviation of the actions.
+    freeze_normalizer: keep an existing agent's observation statistics fixed
+        (e.g. after imitation, while a rollout covers only part of a lap).
     """
 
     rollout_steps: int = 64
@@ -115,6 +117,7 @@ class PPOSettings:
     entropy_coef: float = 0.0
     hidden: tuple[int, ...] = (64, 64)
     log_std: float = -0.5
+    freeze_normalizer: bool = False
 
     def __post_init__(self) -> None:
         if min(self.rollout_steps, self.epochs, self.minibatch_size) < 1:
@@ -264,7 +267,8 @@ class PPO:
                 )
             self.observations = observations
         self.steps += T * n
-        agent.normalizer.update(rollout.raw_observations.reshape(-1, size))
+        if not s.freeze_normalizer:
+            agent.normalizer.update(rollout.raw_observations.reshape(-1, size))
         return rollout, episodes
 
     # ---- learning ------------------------------------------------------------------

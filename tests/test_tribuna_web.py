@@ -441,7 +441,7 @@ def test_the_playback_in_javascript():
     files = sorted(str(p) for p in (ROOT / "tests" / "web").glob("*.test.mjs"))
     assert files
     done = subprocess.run(
-        ["node", "--test", *files],
+        ["node", "--test", "--test-reporter=tap", *files],
         cwd=ROOT,
         capture_output=True,
         text=True,

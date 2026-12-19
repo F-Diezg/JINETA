@@ -98,8 +98,17 @@ python -m riendas --agent policies/px4_course.npz           # ... and its policy
 python -m taller new course courses/mine.yaml               # the builder: a course ...
 python -m taller check courses/mine.yaml drones/x500.yaml   # ... checked with a drone
 python -m tribuna courses/mine.yaml --drone drones/x500.yaml  # ... and seen
-python -m examples.train_realism --drone drones/x500.yaml --course courses/mine.yaml --px4-loop --start policies/px4_course.npz --no-stop --warmup 20e6 --refine 20e6 --workers 8 --drones 1024
+python -m examples.train_realism --drone drones/x500.yaml --px4-loop --imitate-baseline --no-stop --refine 245760 --drones 128 --out runs/x500_imitation
+python -m examples.sensitivity --agent runs/x500_imitation/margin/best.npz
 ```
+
+The X500 does not learn its randomised lab from the Iris's policy (the weaker
+half of its drawn drones cannot lean as far without sinking), so it starts
+by imitating the classical path follower slowed down to 3 m/s
+(`--imitate-baseline`, phase 15b; first course only, laps that end at the
+last gate): one minute in all, and the copy flies all 256 drawn drones it
+never saw, in 8.65 s, as its teacher does (254/256, 8.62 s). Making it faster
+than its teacher, and teaching it the stop, is PPO's work still to do.
 
 With PX4 SITL in WSL2 (`riendas/SITL.md`): `python -m riendas.sih` once
 (`--drone drones/<file>.yaml` for another drone),
