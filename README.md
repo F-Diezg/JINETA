@@ -194,7 +194,8 @@ vehicle, or a drone file, every number with its source). Details in [`DESIGN.md`
 | 14b | PX4's rate loop in training, narrowed ranges ✅ |
 | 15 | Environment and profile builder ✅ |
 | 15b | The X500 learns from a classical teacher ✅ |
-| 16 | Final README and demo |
+| 16 | The automatic teacher: any drone, any course, no hand tuning |
+| 17 | Final README and demo |
 
 ## License
 

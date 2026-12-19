@@ -92,8 +92,11 @@ sinking, and a policy cannot tell which drone it flies. A policy that
 first imitates the classical path follower slowed down to 3 m/s (one
 minute) flies all 256 drawn drones it never saw, in 8.65 s, as its teacher
 does; making it faster than its teacher, and teaching it the stop, is
-still to do (loose ends 70-71). Next: phase 16, the final README and a
-demo.
+still to do (loose ends 70-71). A faster teacher written by hand for the
+X500 on the first course (a timed spline, 5.8 s) showed the way, but a
+program for any drone and any course cannot need hand tuning. Next: phase
+16, the automatic teacher (from the drone's and the course's files alone);
+the final README and the demo move to phase 17.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -586,7 +589,8 @@ too: it imports `jineta`, and nothing imports it.
 | 14b | PX4's rate loop in training, narrowed ranges, the stand-in as the training's world | ✅ Done |
 | 15 | Builder: any user defines the environment and the drone profile | ✅ Done |
 | 15b | The X500 learns its randomised lab from a copy of the classical controller | ✅ Done |
-| 16 | Final README, demo video | ⏳ |
+| 16 | The automatic teacher: any drone, any course, no hand tuning | ⏳ Next |
+| 17 | Final README, demo video | ⏳ |
 
 Each phase's step plan is drawn up with the author at its start and written here.
 What each phase is meant to deliver:
@@ -647,6 +651,14 @@ What each phase is meant to deliver:
   needs its position from a motion-capture system or onboard vision.
 - **15 — Builder.** Environments and profiles written by any user, validated with
   clear errors, from files first; a graphical editor only if it earns its place.
+- **16 — The automatic teacher.** Given a drone file and a course file, and
+  nothing tuned by hand, a timed path through the gates that the drone's
+  weakest draw can fly, a controller that follows it with the drone's own
+  gains, a policy that imitates it and PPO that makes it faster. Measured
+  on random courses with the Iris and the X500. Planned with the author at
+  its start; see phase 15b's entry for its starting point.
+- **17 — Final README, demo video.** The demo shows what phase 16 makes
+  true: a drone and a course in, a policy that flies them out.
 
 **Phase 7 — done.** The project's goal was set (indoor training simulator, MVP
 above); the repository was reduced to the physics engine (core, environment,
@@ -2314,7 +2326,65 @@ no stop, unless said):
    slower; it fits the known function better), kept as measured.
 2. ✅ **Close the phase**: this document and the README.
 
+After phase 15b (December 2026), measured, not yet part of the project:
+- The author's `runs/x500_imitation` (the recipe above): PPO made the copy
+  slower at every evaluation (64 drones: 8.63 s, then 8.74, 8.81, 8.94 s
+  over 0.25 M steps), so `best.npz` is the copy itself.
+- A faster teacher from the author's other assistant (`--race`,
+  `picadero/trajectory.py`): a cubic spline from the start through the
+  gates' centres (a smooth curve whose pieces are cubic polynomials joined
+  with no jump in velocity or acceleration), timed by hand for this course
+  (1.65, 2.70, 4.45, 5.75 s at the gates), followed with feed-forward of
+  its acceleration and about fifteen gains tuned by hand; PPO with longer
+  rollouts (320 steps), a time weight of 1.5 and a crash penalty of 12.
+  Checked in Claude's workspace (on phase 15b's commit, full test run 1291
+  passed; 256 drawn X500s, seeds 12345 and 45678): the teacher alone
+  256/256 on both, 5.89 s; its copy 5.91 and 5.88 s; after PPO (0.74 M
+  steps) 5.79 and 5.76 s, 100 % in every half of thrust-to-weight and of
+  latency; it leans at most 24-25 degrees at the take-off; the run
+  reproduced in 1.9 min (5.83 s, 11.8 cm at the closest; PPO not
+  identical bit for bit between computers). Its "5.30 s, 99.2 %" was not
+  checked (no files). Not taken as it is: its times and gains fit one
+  drone on one course, the spline does not look at the obstacles, the
+  teacher is tested only through its copy, and it uses a private function
+  (`escuadron.control._attitudes_from`). Phase 16 starts from it.
+
+**Phase 16 — next: the automatic teacher.** Agreed with the author
+(December 2026) to come before the final README and demo: a program meant
+to train any drone on any course cannot need a person to tune a teacher
+for each pair. The plan of steps is drawn up with the author at the start
+of the phase; what it is meant to settle:
+- The path: through the gates (a spline, as above), checked against the
+  obstacles with the course checks of phase 15 (extra waypoints or a clear
+  refusal when it touches one).
+- The timing computed, not typed: the drone file gives the thrust and the
+  ranges, so the weakest drawn usable thrust-to-weight τ; leaning without
+  sinking allows a sideways acceleration of g·sqrt(τ² − 1) (X500: τ 1.13,
+  about 5.2 m/s², 28 degrees; Iris: τ 1.27, about 7.7 m/s²). The speed
+  along the path follows from it (the curvature's limit, then forward and
+  backward passes for speeding up and braking): a standard time
+  parametrisation of a path.
+- The controller that follows it with the drone file's own gains, not new
+  numbers; the teacher tested on its own against known results.
+- What to do with `--imitate-baseline` (the slow teacher) once there is an
+  automatic one; the stop after the finish (loose end 71) if it fits.
+- The measure, with nothing tuned by hand: random courses
+  (`picadero.courses`) with the Iris and the X500; on how many the teacher
+  finishes 95 % or more of the drawn drones, whether its copy matches it,
+  how much PPO improves it.
+
 ## 6. Decision log
+
+After phase 15b (the roadmap changed):
+- **The automatic teacher comes before the demo** (phase 16; the final
+  README and the demo become phase 17): the X500's fast lap (5.8 s) needed
+  a teacher timed and tuned by hand for one course; a demo of a program for
+  any drone and any course must show it working on pairs nobody tuned.
+- **The timing comes from the drone's limits, not from a person**: the
+  weakest drawn thrust-to-weight bounds how far the drone may lean, which
+  bounds its acceleration along the path.
+- **Success is measured on random courses with two drones**, with nothing
+  tuned by hand, not on the first course alone.
 
 Phase 15b (the X500 learns from a teacher):
 - **A new drone starts from a classical controller that flies it, not from
@@ -5028,16 +5098,17 @@ Phase 6c (Kalman filter):
       256 of 256 drawn drones in 8.65 s; the author's three trainings from
       the Iris's policy and why they failed are in phase 15b's entry.) The
       X500 was not trained in its randomised lab.
-  70. The X500's policy is its teacher's copy (8.65 s; 0.25 M steps of PPO
-      after it made it slower, 8.96 s), not faster than a classical
-      controller. Ways to try: a longer refinement; an observation of the
+  70. (Taken up by phase 16.) The X500's policy is its teacher's copy
+      (8.65 s; 0.25 M steps of PPO after it made it slower, 8.96 s), not
+      faster than a classical controller. Ways to try: a longer refinement; an observation of the
       drone's thrust, PX4's hover thrust estimate (`hover_thrust_estimate`,
       in [0.1, 0.9]; whether it reaches a companion computer over MAVLink
       is not checked, else `riendas` estimates it), so a policy leans as far
       as its drone can; memory (past observations).
   71. The teacher cannot stop: the X500's laps end at the last gate
       (`--no-stop`), and a real flight needs the stop.
-  72. `imitation.TEACHER` is chosen on the first course with the X500;
+  72. (Taken up by phase 16.) `imitation.TEACHER` is chosen on the first
+      course with the X500;
       another course or drone may need other settings (the imitation
       refuses when no demonstration finishes). The fit's falling step is a
       choice: a constant one flies as well (phase 15b, step 1).
@@ -5071,12 +5142,14 @@ Phase 6c (Kalman filter):
   assistant's code applied to phase 15's commit and its full test run
   passed, its run reproduced (the same numbers), its agents measured with
   Claude's scripts, then the step written and checked as any other.
-- Next: phase 16 (the final README and a demo). Before it, on the author's
-  computer: the X500's imitation (`python -m examples.train_realism --drone
-  drones/x500.yaml --px4-loop --imitate-baseline --no-stop --refine 245760
-  --drones 128 --out runs/x500_imitation`, about a minute) and its laps in
-  the viewer (`python -m tribuna runs/x500_imitation`). New chat in the
-  Project: "Seguimos con Jineta, fase 16: README final y demo".
+- Phase 15b applied on the author's computer (December 2026); the X500's
+  imitation trained there (`runs/x500_imitation`, PPO slower than the
+  copy) and a faster teacher from another assistant checked in Claude's
+  workspace (both in phase 15b's entry, after its steps).
+- Next: phase 16, the automatic teacher (section 5); the final README and
+  the demo are phase 17. New chat in the Project, with the other
+  assistant's patch and comparison attached: "Seguimos con Jineta, fase
+  16: el profesor automático".
 
 ## 8. Working with Claude
 
