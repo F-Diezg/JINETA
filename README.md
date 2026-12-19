@@ -7,7 +7,7 @@ vehicle.
 
 *Jineta* is a working name.
 
-> **Status: phase 15 done — the builder.** The MVP (phase 11): the
+> **Status: phase 15b done — the builder, and the X500 learns from a teacher.** The MVP (phase 11): the
 > Iris learned the first course with reinforcement learning (PPO, written in
 > NumPy in this project) in **3.23 s against 6.77 s** for a classical
 > controller with the same limits. Phase 12 added what separates a simulator
@@ -22,8 +22,10 @@ vehicle.
 > drones and courses: drone files (`drones/`: a profile, its PX4 parameters
 > and its ranges, every number with its source), checked course files, agents
 > that keep the world they were trained in, `python -m taller` to check and
-> start files and a 3D preview. See [`DESIGN.md`](DESIGN.md) for the roadmap
-> and the decision log (1268 tests).
+> start files and a 3D preview. Phase 15b: the X500, which did not learn its
+> randomised lab from the Iris's policy, flies all its drawn drones as a copy
+> of the classical controller slowed down (8.65 s). See [`DESIGN.md`](DESIGN.md)
+> for the roadmap and the decision log (1279 tests).
 
 ## The goal
 
@@ -191,6 +193,7 @@ vehicle, or a drone file, every number with its source). Details in [`DESIGN.md`
 | 14 | Towards the real drone: PX4 SITL, offboard interface ✅ (the profile waits for a drone) |
 | 14b | PX4's rate loop in training, narrowed ranges ✅ |
 | 15 | Environment and profile builder ✅ |
+| 15b | The X500 learns from a classical teacher ✅ |
 | 16 | Final README and demo |
 
 ## License

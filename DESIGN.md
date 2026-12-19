@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 15):** the physics engine is built and validated
+**Where it stands (end of phase 15b):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -84,10 +84,16 @@ fitting the course; every agent keeps the world it was trained in (course,
 drone, realism), so the examples, `riendas` and the stand-in fly it in it;
 `python -m taller` checks and starts files, and `python -m tribuna
 <course>` shows a course and a drone before anything flies them.
-A first training of the X500 in Claude's workspace (from the Iris's PX4 policy,
-8.6 M steps over the X500's PX4 loop) flies the course in 6.72 s over that loop,
-the same lap through the stand-in playing its world; in its randomised lab it
-is not trained yet (loose end 69). Next: phase 16, the final README and a demo.
+**The X500 learns from a teacher (phase 15b):** started from the Iris's
+policy, the X500 did not learn its randomised lab (five trainings, at most
+0.4 % of its drawn drones): the Iris's policy leans 35-48 degrees at the
+take-off, which the weaker half of the drawn X500s cannot do without
+sinking, and a policy cannot tell which drone it flies. A policy that
+first imitates the classical path follower slowed down to 3 m/s (one
+minute) flies all 256 drawn drones it never saw, in 8.65 s, as its teacher
+does; making it faster than its teacher, and teaching it the stop, is
+still to do (loose ends 70-71). Next: phase 16, the final README and a
+demo.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -144,8 +150,8 @@ code should be clear and every concept explained before it is used.
   newline and fixes blank lines that are easy to lose when pasting code. In VS
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
-- The full test run takes ~3 min with two processes (`-n 2`; 1268 tests, in
-  Claude's workspace at the end of phase 15, with Gymnasium, pymavlink and
+- The full test run takes ~4 min with two processes (`-n 2`; 1279 tests, in
+  Claude's workspace at the end of phase 15b, with Gymnasium, pymavlink and
   Node.js installed there; without pymavlink the MAVLink tests are skipped,
   without Gymnasium the adapter's; its speed changes from session to
   session; in one process it took ~6.5 min at the end of phase 14);
@@ -579,6 +585,7 @@ too: it imports `jineta`, and nothing imports it.
 | 14 | Towards the real drone: its profile, PX4 software-in-the-loop, offboard interface | ✅ Done |
 | 14b | PX4's rate loop in training, narrowed ranges, the stand-in as the training's world | ✅ Done |
 | 15 | Builder: any user defines the environment and the drone profile | ✅ Done |
+| 15b | The X500 learns its randomised lab from a copy of the classical controller | ✅ Done |
 | 16 | Final README, demo video | ⏳ |
 
 Each phase's step plan is drawn up with the author at its start and written here.
@@ -2232,7 +2239,105 @@ the viewer's preview included; no graphical editor in this phase.
    playing its world over UDP the same lap (6.715894 s, within 5e-8 s). Its
    real training is the author's (loose end 69). This document and the README.
 
+**Phase 15b — done.** The X500 learns its randomised lab by starting from a
+copy of the classical path follower, not from the Iris's policy. Inserted
+before phase 16 with the author (December 2026), after his X500 trainings
+failed. The idea and its first code came from another assistant the author
+consulted; Claude checked it (the same code on phase 15's commit, its run
+reproduced, its agents measured with Claude's own scripts) and wrote it as a
+step of this project. Tests: 1279 in Claude's workspace, ruff clean.
+
+What was measured before it (256 drawn X500s, seed 12345, over PX4's loop,
+no stop, unless said):
+- The author's trainings from the Iris's PX4 policy: `runs/x500_course`
+  (20 M steps over the X500's loop alone, then 20 M in its lab): the warm-up
+  never finished a lap, the lab 0 of 64; `runs/x500_course_b` (20 M in the
+  lab from the warm-up's best of Claude's workspace, phase 15 step 9): 0.4 %;
+  `runs/x500_course_c` (40 M more from b's last; measured at 22 M): none,
+  the return still rising slowly (2 to 5).
+- Why: every policy (the Iris's, the author's, Claude's) leans 33-48
+  degrees within 0.4-0.6 s of the take-off to reach the first gate (5
+  drones measured each, from the weakest to the strongest). Leaning by
+  an angle, the thrust holds the drone up only by its cosine: not to sink,
+  the usable thrust-to-weight (the drawn one times 0.9, the action's top)
+  must be at least 1 / cos 45 = 1.41. The drawn X500s' is 1.13-1.63
+  (median 1.37; the Iris's 1.27-1.83: the X500's model has a
+  thrust-to-weight of 1.69, and the battery above 0.9 leaves 81 % of the
+  thrust). The weaker half skims the floor and hits it within 0.7-1.2 s;
+  of the policies only `x500_course_c` gets 27-28 % of them through the
+  first gate, the others 0-3 %. The latency changes little. A policy sees
+  no thrust-to-weight and has no memory, so it must fly every drone the
+  same way.
+- The path follower at `train_realism`'s settings (5 m/s) takes every drawn
+  X500 through the first gate (it climbs first) and finishes 18 % (0-5 %
+  of the weaker half).
+- Tried in Claude's workspace, without success: the Iris's policy with its
+  thrust scaled by the mass ratio (no change); 6 M steps on the nominal
+  X500 without draws (100 % of the nominal drone, none of the weaker half
+  through the first gate); then half the ranges (6 M) and the whole ranges
+  (8 M): 2.3 %.
+
+1. ✅ **Imitation of the path follower** (`jineta/picadero/imitation.py`:
+   `TEACHER`, `fit_actions`, `imitate_baseline`; `PPOSettings.freeze_normalizer`;
+   `run_training(..., judge_initial)` and `train(..., judge_initial)`;
+   `train_realism --imitate-baseline`, the teacher measured beside the
+   agent, `measure_baseline`). The teacher, the path follower slowed down
+   (3 m/s, 5 m/s^2 in corners, 4 m/s^2 braking), flies 96 drones of the
+   target lab for 550 commands with noise of 0.06 added to what is sent;
+   a new agent's normaliser is fitted on the 52 800 observations and its
+   network on the clean commands (least squares, Adam, 25 epochs); PPO
+   refines it with the normaliser fixed and the imitated agent itself
+   competing for `best.npz`. Every training now also judges its last
+   update. Measured (Claude's workspace, the author's other assistant's
+   numbers reproduced): the teacher 254/256 (seed 12345) and 256/256
+   (45678), 8.62 and 8.61 s; the copy 256/256 on both, 8.65 and 8.63 s,
+   3.5 cm at the closest, 100 % in every third of every drawn number (64
+   drones); it climbs level first (0-1 degrees in the first 0.4 s, the
+   teacher's 0.5 m straight up) and leans at most 29 degrees in the first
+   second;
+   PPO's 0.25 M steps after it kept 256/256 but slower (8.96 s); one
+   minute in all. Changed from the other assistant's version: the
+   teacher's settings named and measured, the fit a function of its own
+   tested on a known function, the teacher measured beside the agent, the
+   run's folder `runs/x500_imitation` (theirs was the author's failed
+   run's name), node's test reporter fixed to TAP (its summary lines;
+   reported on Node 24, not checked here: Node 22 passes either way).
+   Tests: the fit learns a known function of inputs of scales 0.1 to 10 on
+   inputs it never saw (90 % of the variance); its refusals; the teacher
+   flies 32 drawn X500s of 32, the faster settings 7; the copy flies 16 of
+   16 it never saw in 8.4-8.9 s; the teacher's refusals (no lap, a stop,
+   no noise); the starting agent wins `best.npz` and the last update is
+   judged; the normaliser learns the rollouts unless fixed; the command
+   line's refusals and its wiring. Checked by breaking the code (17
+   mistakes): 16 made a test fail; the fit's step falling to zero, made
+   constant, survived: equivalent in effect (256/256 on both seeds, 0.05 s
+   slower; it fits the known function better), kept as measured.
+2. ✅ **Close the phase**: this document and the README.
+
 ## 6. Decision log
+
+Phase 15b (the X500 learns from a teacher):
+- **A new drone starts from a classical controller that flies it, not from
+  another drone's policy**: a policy carries its drone's habits (the
+  Iris's lean at the take-off), which millions of steps did not unlearn,
+  while the path follower is tuned to a drone in minutes and its copy
+  flies from the first evaluation.
+- **The teacher is slowed down, not the ranges narrowed**: the ranges are
+  the rules a real flight can be held to (`riendas/FIRST_FLIGHTS.md`); a
+  drone too weak to race the course at 5 m/s flies it at 3 m/s.
+- **The copy keeps the teacher's normaliser while PPO refines it**: PPO's
+  rollouts cover a part of the lap at a time, and statistics moved under a
+  trained network change what it sees.
+- **The starting agent competes for `best.npz`, and the last update is
+  judged in every training**: a good start is not lost to a worse
+  refinement; the extra evaluation at the end is one of 64 drones.
+- **An observation of the drone's thrust (PX4's hover thrust estimate) is
+  left for later** (loose end 70): it would let a policy tell a weak drone
+  from a strong one and lean as far as each can, the way to be faster than
+  the teacher; it changes the observation for every agent.
+- **Another assistant's work is taken as a proposal**: read, run, measured
+  with this project's own scripts, and rewritten as a step of the plan with
+  its tests and this log (December 2026).
 
 Phase 15 (the builder):
 - **A drone file is read in `picadero`, not `jinete`**: it carries the
@@ -3905,6 +4010,11 @@ Phase 6c (Kalman filter):
     `sweep(course, ...)` → `SweepResult(best, lap_time, tried, robust,
     lap_times)` (`profile`, phase 15), `BaselineAgent(env, settings)` (the baseline through an
     environment's interface, `act`).
+  - `imitation.py` — a policy started as a copy of the path follower (phase
+    15b): `TEACHER` (the X500's on the first course, 3 m/s),
+    `fit_actions(observations, actions, rng, epochs, hidden, log_std)`,
+    `imitate_baseline(env, settings, seed, steps, epochs, noise)` (its
+    agent's info: `steps`, `demonstrations`).
   - `gymnasium_adapter.py` — `CourseGymEnv(course, **env)` (`gymnasium.Env`,
     one drone), `CourseVectorEnv(course, n, **env)` (`VectorEnv`, same-step
     autoreset), `to_box`, `EPISODE_KEYS`. Needs Gymnasium; nothing imports it.
@@ -3916,9 +4026,11 @@ Phase 6c (Kalman filter):
     `evaluate_courses(agent, courses, record, **env)` (each evaluation's
     `laps` with `record`), `save_recording(out, agent, courses, laps, shape,
     info)`, `record_agent(agent, course, out, n, seed, **env)`,
-    `run_training(env, steps, out, judge, ..., courses, shape)`, `train(course,
-    steps, out, n, seed, settings, weights, evaluate_every, agent, nearest,
-    margin, report, workers, realism, stop, judged_by, record=True, drone)`,
+    `run_training(env, steps, out, judge, ..., courses, shape, judge_initial)`,
+    `train(course, steps, out, n, seed, settings, weights, evaluate_every,
+    agent, nearest, margin, report, workers, realism, stop, judged_by,
+    record=True, drone, judge_initial)` (the last update judged too; with
+    `judge_initial` the starting agent as iteration 0, phase 15b),
     `random_courses(count, seed)`, `train_random(steps, out, k, n,
     renew_every, nearest, ..., workers, record=True, drone)` (an agent keeps
     its world, `world.world_info`; phase 15); `TRAINING_WEIGHTS`
@@ -3949,7 +4061,8 @@ Phase 6c (Kalman filter):
     `widened`, `save`, `load`).
   - `ppo.py` — `PPOSettings` (rollout_steps 64, epochs 5, minibatch 4096,
     gamma 0.99, gae_lambda 0.95, clip 0.2, learning rate 3e-4 annealed,
-    max_grad_norm 0.5, entropy 0, hidden (64, 64), log_std -0.5), `gae`,
+    max_grad_norm 0.5, entropy 0, hidden (64, 64), log_std -0.5,
+    freeze_normalizer False: phase 15b), `gae`,
     `Rollout`, `Episodes`, `PPO(env, settings, seed, agent, episode_info)`
     (`collect`, `update`, `learn(steps, callback)`, `steps`, `agent`).
 - `tribuna/` — the viewer of recorded flights (phase 13; outside `jineta/`):
@@ -4033,7 +4146,7 @@ Phase 6c (Kalman filter):
   drones, 3.395 s over PX4's loop alone.
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1268 passing in Claude's workspace at the end of phase 15, with
+- Tests (1279 passing in Claude's workspace at the end of phase 15b, with
   Gymnasium, pymavlink and Node.js for the page's playback; without
   pymavlink the MAVLink tests are skipped, without Gymnasium the adapter's,
   without Node.js the playback's; ruff check + ruff format clean):
@@ -4516,6 +4629,11 @@ Phase 6c (Kalman filter):
     file's notes; files of neither kind; templates.
   - the viewer's preview (5): the drone standing; only `standing` added;
     served; the command line; files that cannot be read.
+  - imitation (11, phase 15b): the fit of a known function; its refusals;
+    the teacher against the faster settings on drawn X500s (32 and 7 of
+    32); the copy on drones it never saw (16 of 16, 8.4-8.9 s); the
+    teacher's refusals; the starting agent and the last update judged; the
+    normaliser fixed or not; the command line's refusals and wiring.
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -4557,7 +4675,9 @@ Phase 6c (Kalman filter):
     finish (or `--no-stop`), from scratch or from an agent (`--start`), and
     measures it on drawn drones against the phase 11 policy and the baseline;
     `--px4-loop` over PX4's rate loop and the narrowed ranges, `--warmup`
-    steps over PX4's loop alone first (phase 14b).
+    steps over PX4's loop alone first (phase 14b); `--imitate-baseline`
+    starts from a copy of the path follower (`imitation.TEACHER`) and
+    measures the teacher beside the agent (phase 15b).
   - `sensitivity.py` — which drawn drones a policy (or `--baseline`) fails:
     the share that finishes in each third of every drawn number (phase 14b;
     `--px4-loop`, `--drones`, `--seed`; phase 15: the agent's own lab,
@@ -4904,19 +5024,23 @@ Phase 6c (Kalman filter):
   68. A recording keeps its course and its drone's shape, not the agent's
       world (the agent saved beside it has it). The agents of phases 11 to
       14b keep their label, read as before.
-  69. The X500 is not trained in its randomised lab yet. In Claude's workspace
-      (phase 15, step 9) the Iris's PX4 policy warmed up over the X500's PX4
-      loop (its best agent after 8.6 M of 20 M steps) flies the course in 6.72 s over that loop alone (the
-      Iris's policy over the Iris's: 3.40 s), crashes after three gates in the
-      X500's nominal PX4 lab and finishes 1.6 % of its drawn drones (its
-      narrowed ranges draw a thrust-to-weight from 1.24 to 1.87). On the
-      author's computer: `python -m examples.train_realism --drone
-      drones/x500.yaml --px4-loop --start policies/px4_course.npz --no-stop
-      --warmup 20e6 --refine 20e6 --workers 8 --drones 1024 --out
-      runs/x500_course`, then `python -m examples.sensitivity --agent
-      runs/x500_course/margin/best.npz` and the stand-in with `--agent`. Open:
-      whether the warm-up keeps the Iris's habits (its laps stayed at 6.8-6.9
-      s) and a policy from scratch would do better.
+  69. (Closed in phase 15b: from a copy of the path follower slowed down,
+      256 of 256 drawn drones in 8.65 s; the author's three trainings from
+      the Iris's policy and why they failed are in phase 15b's entry.) The
+      X500 was not trained in its randomised lab.
+  70. The X500's policy is its teacher's copy (8.65 s; 0.25 M steps of PPO
+      after it made it slower, 8.96 s), not faster than a classical
+      controller. Ways to try: a longer refinement; an observation of the
+      drone's thrust, PX4's hover thrust estimate (`hover_thrust_estimate`,
+      in [0.1, 0.9]; whether it reaches a companion computer over MAVLink
+      is not checked, else `riendas` estimates it), so a policy leans as far
+      as its drone can; memory (past observations).
+  71. The teacher cannot stop: the X500's laps end at the last gate
+      (`--no-stop`), and a real flight needs the stop.
+  72. `imitation.TEACHER` is chosen on the first course with the X500;
+      another course or drone may need other settings (the imitation
+      refuses when no demonstration finishes). The fit's falling step is a
+      choice: a constant one flies as well (phase 15b, step 1).
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -4941,11 +5065,18 @@ Phase 6c (Kalman filter):
   Chrome; PX4's and QGroundControl's sources read for the formats and
   defaults; an X500 trained there and flown through the stand-in in its
   world (step 9).
+- Phase 15 applied on the author's computer (December 2026); its X500
+  trainings there are in phase 15b's entry.
+- Phase 15b done in Claude's workspace (December 2026): the other
+  assistant's code applied to phase 15's commit and its full test run
+  passed, its run reproduced (the same numbers), its agents measured with
+  Claude's scripts, then the step written and checked as any other.
 - Next: phase 16 (the final README and a demo). Before it, on the author's
-  computer: the X500's training (loose end 69), and a look at the preview
-  (`python -m tribuna courses/first_course.yaml --drone drones/x500.yaml`).
-  New chat in the Project: "Seguimos con Jineta, fase 16: README final y
-  demo".
+  computer: the X500's imitation (`python -m examples.train_realism --drone
+  drones/x500.yaml --px4-loop --imitate-baseline --no-stop --refine 245760
+  --drones 128 --out runs/x500_imitation`, about a minute) and its laps in
+  the viewer (`python -m tribuna runs/x500_imitation`). New chat in the
+  Project: "Seguimos con Jineta, fase 16: README final y demo".
 
 ## 8. Working with Claude
 
