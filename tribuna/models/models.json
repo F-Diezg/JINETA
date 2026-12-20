@@ -1,0 +1,77 @@
+{
+ "note": "written by `python -m tools.drone_models`; see its docstring",
+ "models": {
+  "x500": {
+   "file": "x500.glb",
+   "drone": "X500",
+   "source": "https://github.com/PX4/PX4-gazebo-models at e5997f4, models/x500_base/model.sdf",
+   "licence": "BSD 3-Clause, Copyright (c) 2022, Rudis Laboratories (models/x500_base/LICENSE)",
+   "rotors": [
+    [
+     0.174,
+     0.174,
+     -0.05813
+    ],
+    [
+     -0.174,
+     -0.174,
+     -0.05813
+    ],
+    [
+     0.174,
+     -0.174,
+     -0.05813
+    ],
+    [
+     -0.174,
+     0.174,
+     -0.05813
+    ]
+   ],
+   "spins": [
+    1,
+    1,
+    -1,
+    -1
+   ],
+   "propeller_radius": 0.1468,
+   "triangles": 20681
+  },
+  "iris": {
+   "file": "iris.glb",
+   "drone": "Iris",
+   "source": "https://github.com/PX4/PX4-SITL_gazebo-classic at 9a5f626, models/iris/iris.sdf.jinja",
+   "licence": "BSD, as the repository's package.xml says; the repository has no licence file (DESIGN.md, loose end 88)",
+   "rotors": [
+    [
+     0.13,
+     0.22,
+     -0.023
+    ],
+    [
+     -0.13,
+     -0.2,
+     -0.023
+    ],
+    [
+     0.13,
+     -0.22,
+     -0.023
+    ],
+    [
+     -0.13,
+     0.2,
+     -0.023
+    ]
+   ],
+   "spins": [
+    1,
+    1,
+    -1,
+    -1
+   ],
+   "propeller_radius": 0.1331,
+   "triangles": 26382
+  }
+ }
+}

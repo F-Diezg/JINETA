@@ -18,7 +18,9 @@ computer only (127.0.0.1) and answers it:
                                that course as surfaces and lines for three.js
                                (`geometry`: the shapes the collision model
                                uses) and the camera that sees the whole room
-    /api/drone?index=i         the drone of recording i, in its body axes
+    /api/drone?index=i         the drone of recording i, in its body axes, and
+                               its 3D model if one fits it (phase 18)
+    /models/<file>             the drones' 3D models (tribuna/models/)
     /api/log                   the training's log on the run's axis
 
 The page asks /api/poll every second: a training that is still running adds
@@ -59,6 +61,7 @@ from tribuna.geometry import (
     overview_camera,
     surface_json,
 )
+from tribuna.models import MODELS, model_for
 from tribuna.run import Run
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -176,14 +179,19 @@ def course_json(course: Course) -> dict[str, Any]:
 
 def drone_json(shape: DroneShape) -> dict[str, Any]:
     """A drone in its body axes (FRD [m]): body and arms, the rotor discs that
-    turn each way, the collision spheres."""
+    turn each way, the collision spheres; the 3D model that draws it, if one
+    fits its shape (`tribuna.models`), else None."""
     meshes = drone_meshes(shape)
+    model = model_for(shape)
     return {
         "id": shape_id(shape),
         "frame": surface_json(meshes.frame),
         "ccw": surface_json(meshes.discs_ccw),
         "cw": surface_json(meshes.discs_cw),
         "hitbox": surface_json(hitbox_mesh(shape)),
+        "model": None
+        if model is None
+        else {"file": f"models/{model.file}", "name": model.name},
     }
 
 
@@ -286,9 +294,13 @@ class Feed:
             return {key: plain(getattr(log, key)) for key in LOG_KEYS}
 
 
-def handler_for(feed: Feed, web: Path = WEB) -> type[BaseHTTPRequestHandler]:
-    """The request handler of a server that serves `feed` and the page."""
+def handler_for(
+    feed: Feed, web: Path = WEB, models: Path = MODELS
+) -> type[BaseHTTPRequestHandler]:
+    """The request handler of a server that serves `feed`, the page in `web`
+    and the drones' models in `models`."""
     web = web.resolve()
+    models = models.resolve()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
@@ -321,17 +333,20 @@ def handler_for(feed: Feed, web: Path = WEB) -> type[BaseHTTPRequestHandler]:
                     self._json(feed.drone(int(query["index"])))
                 elif url.path == "/api/log":
                     self._json(feed.log())
+                elif url.path.startswith("/models/"):
+                    self._file(url.path.removeprefix("/models/"), models)
                 else:
-                    self._file(url.path)
+                    self._file(url.path, web)
             except (KeyError, IndexError, ValueError) as error:
                 self._send(400, f"bad request: {error!r}".encode(), "text/plain")
 
-        def _file(self, path: str) -> None:
-            """A file of the page; nothing outside its folder."""
+        def _file(self, path: str, folder: Path) -> None:
+            """A file of the page (or of the models); nothing outside its
+            folder."""
             name = "index.html" if path in ("", "/") else path.lstrip("/")
-            target = (web / name).resolve()
+            target = (folder / name).resolve()
             if (
-                web not in target.parents
+                folder not in target.parents
                 or not target.is_file()
                 or target.suffix not in CONTENT_TYPES
             ):

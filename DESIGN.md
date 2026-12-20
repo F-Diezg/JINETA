@@ -156,7 +156,10 @@ code should be clear and every concept explained before it is used.
   newer) and, once per computer and whenever `package-lock.json` changes,
   `npm install` in `tribuna/app` (it brings `node_modules/`, ignored by
   Git); after a change, `npm run build` there, or pytest fails
-  (`tests/test_tribuna_app.py`).
+  (`tests/test_tribuna_app.py`). The drones' 3D models (`tribuna/models/`)
+  are made by `python -m tools.drone_models`, which needs `pip install
+  trimesh pycollada fast-simplification` and clones of PX4's model
+  repositories (its docstring); only to make them again.
   After pulling on the other computer, run `pip install -r requirements.txt`
   when `requirements.txt` changed: `git pull` brings the list, not the packages.
   The learning algorithm is the project's own (`jineta/doma`, NumPy): no PyTorch.
@@ -2805,14 +2808,48 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    overview survived: the same by construction (the canvas starts there).
    Two older tests' stand-ins for `start` take the page's folder too.
    1368 tests in Claude's workspace.
-2. **3D models**: a script in `tools/` (trimesh, pycollada and
-   fast-simplification, only to regenerate them; not in
-   `requirements.txt`) converts and simplifies the X500 and the Iris to one
-   `.glb` each, the propellers as parts of their own to spin; each model
-   with its source and licence; a drone with no model keeps its file's
-   shape. Tests: each rotor's place and the propeller's radius in the
-   `.glb` against the drone file (the X500's visual propeller is 0.146 m,
-   its file's 0.1396 m: the collision box's), and the axes FRD to NED.
+2. ✅ **3D models**: `python -m tools.drone_models --x500
+   <PX4-gazebo-models> --iris <PX4-SITL_gazebo-classic>` (trimesh,
+   pycollada and fast-simplification, only to make them again: not in
+   `requirements.txt`) writes `tribuna/models/`: `x500.glb` (20 681
+   triangles, 0.56 MB), `iris.glb` (26 382, 0.39 MB), `models.json` (each
+   model's source at its commit, licence, rotors, spins, propeller radius,
+   triangles) and the X500's licence; the same bytes when run twice. Every
+   SDF visual placed by its link's and its own pose and scale, turned to
+   Jineta's body axes (FRD from the drone file's centre of mass: a half
+   turn about x, no mirror); a node `frame` and a node `rotor_<k>` per
+   rotor at its hub (PX4's motor order), holding its propeller and motor
+   bell in its own axes, so turning it about z spins it. The .glb is in
+   FRD metres, not glTF's usual y-up (it goes under the drone's body).
+   Simplified by quadric decimation, then by vertex clustering (cells up to
+   4 mm) where that stalls (it keeps open edges: the X500's propellers
+   stopped at 7 172 of 10 454 triangles whatever the setting; pyfqmr got
+   there by flattening them to half their thickness); the Iris's body at
+   24 000 (at 10 000 its arms were faceted). Plain colours: the Collada
+   materials' (the carbon fibre, a texture there, dark grey), Gazebo's
+   DarkGrey and Blue for the Iris (blue propellers in front, as Gazebo
+   draws it), near black for the X500's propellers (STL, no colour). The
+   script refuses a model whose rotors or spins are not the drone file's.
+   Looked at in headless Chrome from four sides (front, top, side, below).
+   Measured: the X500's drawn propellers reach 0.147 m (its file 0.140 m,
+   the collision box's), the Iris's 0.1295 m and 0.1331 m (its file 0.128
+   m); the X500's foam pads 2 mm below its file's contact points, the
+   Iris's legs 11 mm below the bottom of its Gazebo collision box (loose
+   end 89). `tribuna.models`: the catalogue, `model_for(shape)` (a model is
+   chosen by the drone's shape, rotors within 1 mm and the same spins,
+   since a recording keeps the shape, not the name: recordings made before
+   find their model; any other drone is drawn from its shape), and a
+   reader of .glb files with NumPy (nodes placed by translation only; one
+   turned or scaled is refused). The server's `/api/drone` names the model
+   (`model: {file, name}` or null) and `/models/<file>` sends it, from
+   either page, nothing outside the folder. Tests (12: the catalogue's
+   sources and licences; rotors and spins against the drone files;
+   propellers centred on their hubs, flat, their radius; the landing gear;
+   triangles and size; the choice by shape; the reader's refusals; the
+   server). 15 mistakes, 14 caught (two of them by the script's own check
+   as well); the children's offsets not added survived: the same by
+   construction (every mesh sits at its parent node's origin). 1380 tests
+   in Claude's workspace.
 3. **The whole viewer**: 64 drones, paths and trails coloured by how a lap
    ended, crash marks, spheres, the teacher's path, cameras and keys;
    Mantine panels: a summary on top and a list that scrolls (loose end
@@ -2849,6 +2886,15 @@ its start, who took Claude's recommendation on every choice):
   file (loose end 88).
 - **`taller train`'s defaults wait for phase 19**, when the app starts
   trainings (loose ends 81, 85, 87).
+- **A model is chosen by the drone's shape** (rotors within 1 mm, the same
+  spins), not by a new field in the drone file: a recording keeps the
+  shape, so recordings made before phase 18 find their model, and the
+  simulator's files do not change for a drawing.
+- **The .glb files are in the body axes (FRD from the centre of mass)**,
+  not glTF's y-up: the viewer puts them under the drone's body as they
+  are, and the tests read rotors and gear straight from them.
+- **Plain colours, no textures, ~20-26 thousand triangles per drone**: 64
+  drones are drawn at once and the page works offline.
 
 Phase 17 (the final README and the demo; agreed with the author at its
 start, who asked for Claude's recommendation on each choice, aiming at the
@@ -5833,6 +5879,11 @@ Phase 6c (Kalman filter):
   88. The Iris's 3D model (PX4-SITL_gazebo-classic, `models/iris`) comes
       from a repository with no licence file; its `package.xml` says BSD.
       Used with that noted; to replace if its licence is ever questioned.
+  89. The Iris's 3D model's legs reach 11 mm below the bottom of its
+      Gazebo collision box, which is its landing gear in Jineta (the X500's
+      pads, 2 mm below): standing on the floor it is drawn 1 cm into it.
+      Gazebo's own model has the same difference; the model is not moved,
+      as it must sit on the physics' centre of mass.
   82. The demo's chase shot looks down on the drones from 4.5 m above:
       lower, the camera passed behind the pillar (seen). A camera that
       avoids the course's solids is not written; the film's camera knows
