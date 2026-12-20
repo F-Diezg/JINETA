@@ -21,35 +21,59 @@ the stop after the finish included unless `--no-stop`:
 Every row goes to `--out` (CSV); a summary at the end says on how many
 courses the teacher and its copy finish 95 % or more of the drawn drones,
 and how much PPO took off the lap.
+
+Phase 17: the courses are flown `--workers` at a time (each in its own
+process; PPO, after them, one course at a time over the workers), and each
+course keeps its laps for the viewer in `--out/<drone>_<course>/`: the
+teacher's and its copy's on the first `--laps` drawn drones (`1_teacher`,
+`2_copy`), PPO's evaluations (`3_ppo`, with its log and agents), and the
+copy itself (`copy.npz`, in its world: `record_agent` and `riendas` fly
+it). `python -m tribuna <out>/X500_random3` plays them in that order. The
+CSV also says how many drawn drones crossed the finish and then crashed
+stopping.
 """
 
 import argparse
 import csv
 import dataclasses
+import multiprocessing as mp
+import os
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from examples.iris_course import COURSE_FILE
 from examples.train_realism import MEASURE_SEED, STOP, TEACHER_EXPLORATION, TEACHER_PPO
-from jineta.campo.course import load_course
+from jineta.campo.course import Course, load_course
+from jineta.doma.policy import Agent
 from jineta.escuadron.referee import FINISHED
 from jineta.picadero.courses import random_course
-from jineta.picadero.drone import load_drone
+from jineta.picadero.drone import Drone, load_drone
 from jineta.picadero.env import CourseEnv
+from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.plan import PlanError
-from jineta.picadero.realism import RANDOMISED_PX4_LAB
+from jineta.picadero.realism import RANDOMISED_PX4_LAB, Realism
+from jineta.picadero.recording import (
+    Recording,
+    drone_shape,
+    laps_from_flight,
+    write_recording,
+)
 from jineta.picadero.teacher import AutoTeacher, teach
 from jineta.picadero.training import (
+    LAPS_FOLDER,
+    RECORDED_LAPS,
     TRAINING_MARGIN,
     TRAINING_WEIGHTS,
     endings,
     evaluate_drawn,
     fly,
+    save_recording,
     train,
 )
-from jineta.picadero.world import realism_for
+from jineta.picadero.world import World, realism_for, realism_label, world_info
 
 DRONES = ("drones/iris.yaml", "drones/x500.yaml")
 GOOD = 0.95  # the share of drawn drones a course is judged by
@@ -60,6 +84,9 @@ COLUMNS = (
 )  # fmt: skip
 # *_crashed_after (phase 17): the share of the drawn drones that crossed the
 # finish and then touched something while stopping.
+# A course's folder (phase 17): its stages in the order the viewer plays them.
+TEACHER, COPY, PPO_STAGE = "1_teacher", "2_copy", "3_ppo"
+COPY_AGENT = "copy.npz"
 
 
 def finished(share: float, times: np.ndarray) -> tuple[float, float]:
@@ -72,40 +99,76 @@ def crashed_after(counts: dict[str, int], n: int) -> float:
     return counts["crashed_after_finish"] / n
 
 
-def survey_one(drone_file, name, course, args, out_dir, refine: int) -> dict:
-    """One drone on one course (see the module); PPO for `refine` steps."""
+@dataclass(frozen=True)
+class Job:
+    """One drone on one course (what a worker is given; it can be pickled):
+    `folder` gets its laps and its copy."""
+
+    drone_file: str
+    name: str
+    course: Course
+    folder: Path
+    drones: int
+    seed: int
+    stop: bool
+    laps: int
+
+
+def world_of(job: Job) -> tuple[Drone, Realism, StopAfterFinish | None]:
+    drone = load_drone(job.drone_file)
+    return drone, realism_for(drone, RANDOMISED_PX4_LAB), STOP if job.stop else None
+
+
+def recorded(result: dict, count: int, label: str) -> tuple:
+    keep = range(min(count, len(result["status"])))
+    return tuple(laps_from_flight(result, keep, [f"{label} {i + 1}" for i in keep]))
+
+
+def teach_one(job: Job) -> dict:
+    """The plan or its refusal, the teacher and its copy on `job.drones` drawn
+    drones (see the module); the first `job.laps` drones' laps of each are
+    recorded in `job.folder` (TEACHER and COPY), the copy kept as COPY_AGENT.
+    Returns the course's row (without PPO's numbers)."""
     begin = time.perf_counter()
-    drone = load_drone(drone_file)
-    realism = realism_for(drone, RANDOMISED_PX4_LAB)
-    stop = None if args.no_stop else STOP
+    drone, realism, stop = world_of(job)
     row = {key: "" for key in COLUMNS}
-    row.update(drone=drone.name, course=name, gates=len(course.gates))
-
-    def env(n):
-        return CourseEnv(course, n=n, realism=realism, profile=drone.profile, stop=stop)
-
-    measured = env(args.drones)
+    row.update(drone=drone.name, course=job.name, gates=len(job.course.gates))
+    effects = {"realism": realism, "profile": drone.profile, "stop": stop}
+    measured = CourseEnv(job.course, n=job.drones, **effects)
     try:
         teacher = AutoTeacher(measured)
     except PlanError as error:
         row.update(refused=str(error), seconds=round(time.perf_counter() - begin))
         return row
-    lap = fly(teacher, measured, seed=MEASURE_SEED)
+    record = job.laps > 0
+    lap = fly(teacher, measured, seed=MEASURE_SEED, record=record)
     times = np.where(lap["status"] == FINISHED, lap["lap_time"], np.nan)
     share, mean = finished(float(np.mean(lap["status"] == FINISHED)), times)
     row.update(
         scheduled_s=teacher.schedule.finish_time, teacher_share=share, teacher_s=mean
     )
     after = endings(lap["status"], lap["crossed"])
-    row["teacher_crashed_after"] = crashed_after(after, args.drones)
-    demo = env(96)
+    row["teacher_crashed_after"] = crashed_after(after, job.drones)
+    shape = drone_shape(drone.profile)
+    label = realism_label(realism, stop)
+    if record:
+        info = {"teacher": True, "drone": drone.name, "flown_in": label}
+        teacher_laps = Recording(
+            0, (job.course,), shape, recorded(lap, job.laps, "drawn drone"), info
+        )
+        write_recording(job.folder / TEACHER / LAPS_FOLDER, f"{0:012d}", teacher_laps)
     try:
-        agent = teach(demo, seed=args.seed + 17)
+        agent = teach(CourseEnv(job.course, n=96, **effects), seed=job.seed + 17)
     except ValueError as error:  # no demonstration finished
         row.update(refused=str(error), seconds=round(time.perf_counter() - begin))
         return row
-    kwargs = {"realism": realism, "profile": drone.profile, "stop": stop}
-    copy = evaluate_drawn(agent, course, args.drones, MEASURE_SEED, **kwargs)
+    agent.info.update(world_info(World(job.course, drone, realism, stop)))
+    agent.info.update(course=job.course.name, drone=drone.name, stop=job.stop)
+    job.folder.mkdir(parents=True, exist_ok=True)
+    agent.save(job.folder / COPY_AGENT)
+    copy = evaluate_drawn(
+        agent, job.course, job.drones, MEASURE_SEED, record=record, **effects
+    )
     row.update(
         zip(
             ("copy_share", "copy_s"),
@@ -113,27 +176,45 @@ def survey_one(drone_file, name, course, args, out_dir, refine: int) -> dict:
             strict=True,
         )
     )
-    row["copy_crashed_after"] = crashed_after(copy.endings(), args.drones)
-    if refine > 0:
-        agent.policy.log_std[:] = np.log(TEACHER_EXPLORATION)
-        best, _ = train(
-            course, refine, out_dir / f"{drone.name}_{name}",
-            seed=args.seed, settings=TEACHER_PPO, margin=TRAINING_MARGIN,
-            judge_initial=True, evaluate_every=4, agent=agent, n=96,
-            realism=realism, stop=stop, workers=args.workers, record=False,
-            weights=dataclasses.replace(TRAINING_WEIGHTS, time=1.5, crash=12.0),
-            drone=drone,
+    row["copy_crashed_after"] = crashed_after(copy.endings(), job.drones)
+    if record:
+        save_recording(
+            job.folder / COPY, agent, (job.course,), copy.laps[: job.laps], shape,
+            {"copy": True, "flown_in": label},
         )  # fmt: skip
-        ppo = evaluate_drawn(best, course, args.drones, MEASURE_SEED, **kwargs)
-        row.update(
-            zip(
-                ("ppo_share", "ppo_s"),
-                finished(ppo.success_rate, ppo.lap_times),
-                strict=True,
-            )
-        )
-        row["ppo_crashed_after"] = crashed_after(ppo.endings(), args.drones)
     row["seconds"] = round(time.perf_counter() - begin)
+    return row
+
+
+def refine_one(job: Job, row: dict, refine: int, workers: int) -> dict:
+    """PPO on the copy kept by `teach_one` for `refine` steps (as
+    `train_realism --teacher`), in `job.folder / PPO_STAGE` (its log, its
+    agents and, with laps, its evaluations' laps), and the best agent on the
+    same drawn drones."""
+    begin = time.perf_counter()
+    drone, realism, stop = world_of(job)
+    agent = Agent.load(job.folder / COPY_AGENT)
+    agent.policy.log_std[:] = np.log(TEACHER_EXPLORATION)
+    best, _ = train(
+        job.course, refine, job.folder / PPO_STAGE,
+        seed=job.seed, settings=TEACHER_PPO, margin=TRAINING_MARGIN,
+        judge_initial=True, evaluate_every=4, agent=agent, n=96,
+        realism=realism, stop=stop, workers=workers, record=job.laps > 0,
+        weights=dataclasses.replace(TRAINING_WEIGHTS, time=1.5, crash=12.0),
+        drone=drone,
+    )  # fmt: skip
+    effects = {"realism": realism, "profile": drone.profile, "stop": stop}
+    ppo = evaluate_drawn(best, job.course, job.drones, MEASURE_SEED, **effects)
+    row = dict(row)
+    row.update(
+        zip(
+            ("ppo_share", "ppo_s"),
+            finished(ppo.success_rate, ppo.lap_times),
+            strict=True,
+        )
+    )
+    row["ppo_crashed_after"] = crashed_after(ppo.endings(), job.drones)
+    row["seconds"] = row["seconds"] + round(time.perf_counter() - begin)
     return row
 
 
@@ -172,32 +253,68 @@ def main() -> None:
     parser.add_argument("--train", type=int, default=0, help="courses PPO refines")
     parser.add_argument("--refine", type=float, default=737280, help="PPO steps")
     parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument(
+        "--laps", type=int, default=RECORDED_LAPS, help="recorded per course (0: none)"
+    )
     parser.add_argument("--no-stop", action="store_true", help="laps end at the gate")
     parser.add_argument("--out", default="runs/teacher_survey")
     args = parser.parse_args()
-    if args.courses < 0 or args.drones < 1 or args.train < 0:
-        parser.error("--courses and --train must be >= 0, --drones >= 1")
+    if args.courses < 0 or args.drones < 1 or args.train < 0 or args.laps < 0:
+        parser.error("--courses, --train and --laps must be >= 0, --drones >= 1")
+    if args.workers < 1:
+        parser.error("--workers must be >= 1")
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(args.seed)
     courses = [("first", load_course(COURSE_FILE))]
     courses += [(f"random{i}", random_course(rng)) for i in range(args.courses)]
-    rows = []
-    with open(out_dir / "survey.csv", "w", newline="", encoding="ascii") as file:
-        writer = csv.DictWriter(file, fieldnames=COLUMNS)
-        writer.writeheader()
-        for drone_file in args.drone or DRONES:
-            for k, (name, course) in enumerate(courses):
-                refine = int(args.refine) if k < args.train else 0
-                row = survey_one(drone_file, name, course, args, out_dir, refine)
-                rows.append(row)
-                writer.writerow(row)
-                file.flush()
-                print(
-                    ", ".join(f"{key} {row[key]}" for key in COLUMNS if row[key] != ""),
-                    flush=True,
-                )
-    print("\n".join(summary(rows)))
+    jobs = [
+        Job(
+            str(drone_file), name, course, out_dir / f"{drone}_{name}",
+            args.drones, args.seed, not args.no_stop, args.laps,
+        )
+        for drone_file in args.drone or DRONES
+        for drone in [load_drone(drone_file).name]
+        for name, course in courses
+    ]  # fmt: skip
+    print(f"{len(jobs)} courses to fly, {args.workers} at a time", flush=True)
+    names = [name for name, _ in courses]
+    rows: dict[int, dict] = {}
+
+    def keep(i: int, row: dict) -> None:
+        """Note a row (printed; the CSV rewritten in the jobs' order)."""
+        rows[i] = row
+        print(
+            ", ".join(f"{key} {row[key]}" for key in COLUMNS if row[key] != ""),
+            flush=True,
+        )
+        with open(out_dir / "survey.csv", "w", newline="", encoding="ascii") as file:
+            writer = csv.DictWriter(file, fieldnames=COLUMNS)
+            writer.writeheader()
+            writer.writerows(rows[k] for k in sorted(rows))
+
+    # The teacher and its copy on every course, `--workers` at a time; then
+    # PPO on the first `--train` courses, one after the other, each over the
+    # workers.
+    for i, row in enumerate(teach_rows(jobs, args.workers)):
+        keep(i, row)
+    for i, job in enumerate(jobs):
+        if names.index(job.name) < args.train and rows[i]["refused"] == "":
+            keep(i, refine_one(job, rows[i], int(args.refine), args.workers))
+    print("\n".join(summary([rows[k] for k in sorted(rows)])))
+    print(f"Laps for the viewer: python -m tribuna {out_dir}/<drone>_<course>")
+
+
+def teach_rows(jobs: list[Job], workers: int):
+    """`teach_one` for every job, `workers` at a time (each in its own process,
+    as `ParallelEnv`'s, started with "spawn"), in the jobs' order."""
+    if workers == 1:
+        yield from map(teach_one, jobs)
+        return
+    # One thread of linear algebra per process: the workers share the cores.
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    with mp.get_context("spawn").Pool(workers) as pool:
+        yield from pool.imap(teach_one, jobs)
 
 
 if __name__ == "__main__":
