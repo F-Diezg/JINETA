@@ -2565,8 +2565,23 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    | X500, seed 7 | 11 of 11 | 8 | 96 % (81 %) | 3 | 82 % (62 %) |
    | Iris, seed 2026 (designed on) | 11 of 11 | 7 | 94 % (69 %) | 6 | 90 % (64 %) |
    | X500, seed 2026 (designed on) | 11 of 11 | 11 | 99 % (97 %) | 4 | 88 % (41 %) |
-   The teacher flies within 0.06 s of its schedule on average. The long
-   runs with PPO on many courses are the author's (`--train`).
+   The teacher flies within 0.06 s of its schedule on average.
+   Measured on the author's computer (December 2026, 8 workers; `--courses
+   20 --train 6`, seed 7, 256 drawn drones, the stop included; about 2 h):
+   all 42 planned;
+   | | teacher >= 95 % | teacher mean (median, min) | copy >= 95 % | copy mean (min) |
+   |---|---|---|---|---|
+   | Iris, 21 courses | 8 | 89 % (93 %, 59 %) | 4 | 84 % (53 %) |
+   | X500, 21 courses | 16 | 94 % (98 %, 55 %) | 6 | 81 % (48 %) |
+   PPO (0.74 M steps) on the first 6 courses of each: the X500 from 78 %
+   on average (the copy) to 95 % (95 % or more on 5 of 6), the Iris from 80
+   % to 93 % (on 3 of 6); the lap within 0.1 s of the copy's either way.
+   The hardest courses for both: random19 (Iris 59 %, X500 72 %) and
+   random15 (X500 55 %, Iris 82 %). And `train_realism --teacher` with the
+   X500 on the first course for 2.95 M steps (16.9 min, 4 workers): 98.8 %
+   of the 256 drawn drones finish and stop, in 6.83 s, closest 13.7 cm
+   (its teacher 97.3 %, 6.84 s); its mean training lap stayed 6.7-6.8 s
+   from the first update to the last (loose end 76).
 7. ✅ **Close the phase**: this document and the README.
 
 ## 6. Decision log
@@ -5410,10 +5425,17 @@ Phase 6c (Kalman filter):
       the X500 on 8; its errors are 0.2-0.5 m where the path turns fast,
       the crashes on frames near the path. The copy with the stop is
       weaker than its teacher (it brakes worse after the finish).
-  76. PPO refined the X500's copy little in 0.74 M steps (6.80 to 6.76 s
-      at its evaluations; the other assistant's hand-timed teacher went
-      5.91 to 5.79 s). Longer runs, and PPO on the random courses
-      (`teacher_survey --train`), are the author's to measure.
+  76. PPO makes the teacher's copy safer, not faster: on the first
+      course 92.2 % to 98.8 % that finish and stop in 0.74 M to 2.95 M
+      steps, the lap 6.8 s throughout; on 12 random courses 79 % to 94 %
+      on average, the lap within 0.1 s (the other assistant's hand-timed
+      teacher went 5.91 to 5.79 s). With a time weight of 1.5 against a
+      crash of 12 and a spread of 0.035, it does not trade safety for
+      time; a faster schedule to copy, or PPO's weights, are what to try.
+  78. The survey flies the teacher and the copy in one process (its
+      `--workers` only for PPO) and records no laps: 2 h on the author's
+      computer, nothing for the viewer (its agents can be recorded with
+      `examples.record_agent`).
   77. The schedule asks for the weakest drone's thrust and the most drag:
       a strong drone is held to it (it flies within 0.06 s of the schedule
       on average). A policy cannot tell which drone it flies (loose end 70:
@@ -5457,7 +5479,8 @@ Phase 6c (Kalman filter):
   every choice); every step's commit with the full test run; the teacher
   flown on drawn drones for every choice, the training run (X500, first
   course, with and without the stop) and the survey (seeds 7 and 2026)
-  measured there.
+  measured there; applied on the author's computer with the full test
+  run (1328), its long runs measured there (section 5, phase 16, step 6).
 - Next: phase 17, the final README and the demo (what phase 16 makes
   true: a drone and a course in, a policy that flies them out). New chat
   in the Project: "Seguimos con Jineta, fase 17: README final y demo".
