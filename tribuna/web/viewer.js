@@ -892,10 +892,19 @@ resize();
 // ---- every frame -------------------------------------------------------------------------
 
 let last = performance.now();
+let lastReady = false; // whether the last frame drew the recording's drones
+let filmView = null; // the film's camera for the next frame (phase 17)
 
 function update(now) {
   const dt = Math.min((now - last) / 1000, 0.2); // a stall is not a jump
   last = now;
+  tick(dt);
+  requestAnimationFrame(update);
+}
+
+/** One frame: the player moved on by dt [s] of wall time (once the recording
+ * is drawn), the scene placed, the panels written, the picture drawn. */
+function tick(dt) {
   const player = state.player;
   $("waiting").classList.toggle("hidden", player.entries.length > 0);
   if (player.entries.length) {
@@ -921,18 +930,49 @@ function update(now) {
       else ready = false;
     }
     for (const drone of drones) drone.body.visible = ready;
+    lastReady = ready;
     writeHud(frame);
     writeControls();
     drawCharts();
   }
   chaseCamera();
+  if (filmView) {
+    camera.position.fromArray(filmView.position);
+    controls.target.fromArray(filmView.target);
+  }
   controls.update();
   renderer.render(scene, camera);
-  requestAnimationFrame(update);
 }
 
 // For the tests (tests/test_tribuna_web.py and the checks in a browser).
-window.tribuna = { state, camera, controls, renderer, scene, plan: () => plan };
+window.tribuna = {
+  state,
+  camera,
+  controls,
+  renderer,
+  scene,
+  plan: () => plan,
+  showPlan: (on) => {
+    if (showPlan !== on) togglePlan();
+  },
+  showHitbox: (on) => {
+    showHitbox = on;
+  },
+};
 
+// The film (phase 17, `tribuna.film`): the page at `/?film` draws nothing by
+// itself; the film steps its clock one picture at a time, with its camera
+// (`view`: position and target, NED [m]), and is told whether the
+// recording's drones were drawn. No panels: the scene fills the picture.
+if (new URLSearchParams(window.location.search).has("film")) {
+  document.body.classList.add("film");
+  togglePanels();
+  window.tribuna.film = (dt, view = null) => {
+    filmView = view;
+    tick(dt);
+    return lastReady;
+  };
+} else {
+  requestAnimationFrame(update);
+}
 poll();
-requestAnimationFrame(update);

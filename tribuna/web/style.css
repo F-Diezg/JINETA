@@ -309,3 +309,12 @@ kbd {
 .hidden {
   display: none !important;
 }
+
+/* The film (phase 17): only the scene. */
+body.film #top,
+body.film #hud,
+body.film #charts,
+body.film #help,
+body.film #waiting {
+  display: none !important;
+}
