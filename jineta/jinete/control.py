@@ -135,6 +135,26 @@ class AttitudeController:
 
 
 @dataclass(frozen=True)
+class PositionGains:
+    """Gain of the position loop, per axis [north, east, down]: the velocity
+    command [m/s] per metre of position error, kp [1/s] (PX4's MPC_XY_P and
+    MPC_Z_P, in the same units). Used by the automatic teacher of phase 16,
+    which adds the velocity of its path to it, as PX4's position controller
+    adds its feed-forward."""
+
+    kp: np.ndarray
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "kp", _axis_gains(self.kp, "kp"))
+
+
+# PX4's defaults (PX4-Autopilot main at 5e6c9a6, December 2026:
+# src/modules/mc_pos_control/multicopter_position_control_gain_params.yaml,
+# MPC_XY_P 0.95, MPC_Z_P 1.0): a drone file without its own takes these.
+PX4_POSITION_GAINS = PositionGains(kp=[0.95, 0.95, 1.0])
+
+
+@dataclass(frozen=True)
 class VelocityGains:
     """Gains and limits of the velocity loop. Per-axis values are [north, east, down].
 
@@ -280,12 +300,15 @@ class LandDetection:
 
 @dataclass(frozen=True)
 class MultirotorGains:
-    """All the gains of the cascade for one vehicle profile, and its land detection."""
+    """All the gains of the cascade for one vehicle profile, and its land
+    detection. The position loop's (phase 16) are PX4's defaults unless
+    given."""
 
     rate: RateGains
     attitude: AttitudeGains
     velocity: VelocityGains
     land: LandDetection = LandDetection()
+    position: PositionGains = PX4_POSITION_GAINS
 
 
 @dataclass

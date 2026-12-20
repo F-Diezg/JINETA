@@ -141,6 +141,12 @@ class BatchVelocityController:
     gains: VelocityGains
     dt: float  # control period [s]
     n: int  # number of drones
+    # PX4's anti-windup (phase 16, the automatic teacher; off: as before): the
+    # integral is updated after the command, not with the vertical error
+    # while the thrust is at its limit that way, and horizontally with the
+    # error less 2 / kp times the acceleration the limits took off (PX4's
+    # mc_pos_control: tracking anti-reset windup, Rundqwist 1990).
+    anti_windup: bool = False
     integral: np.ndarray = field(init=False)  # (n, 3) [m/s^2]
 
     def __post_init__(self) -> None:
@@ -165,19 +171,40 @@ class BatchVelocityController:
         velocity_command: np.ndarray,
         yaw_command: np.ndarray,
         states: np.ndarray,
+        feedforward: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Attitude commands (n, 4) (BODY -> NED) and total thrusts (n,) [N] for the
         commanded NED velocities (n, 3) [m/s] and headings (n,) [rad], given the
-        states (n, 13)."""
+        states (n, 13). A `feedforward` acceleration (n, 3) NED [m/s^2] is added
+        to the loop's own, as PX4 adds its acceleration setpoint (phase 16)."""
         error = velocity_command - states[:, 3:6]
         limit = self.gains.integral_limit
-        self.integral = np.clip(
-            self.integral + self.gains.ki * error * self.dt, -limit, limit
-        )
+        if not self.anti_windup:
+            self.integral = np.clip(
+                self.integral + self.gains.ki * error * self.dt, -limit, limit
+            )
         acceleration = self.gains.kp * error + self.integral
+        if feedforward is not None:
+            acceleration = acceleration + feedforward
 
-        thrust_ned = self.params.mass * (acceleration - np.array([0.0, 0.0, GRAVITY]))
-        thrust_ned = self._limit(thrust_ned)
+        wanted = self.params.mass * (acceleration - np.array([0.0, 0.0, GRAVITY]))
+        thrust_ned = self._limit(wanted)
+        if self.anti_windup:
+            total = len(self.params.rotors) * self.params.max_rotor_thrust
+            low, high = self.gains.thrust_range
+            up = -wanted[:, 2]
+            error = error.copy()
+            held = ((up <= low * total) & (error[:, 2] >= 0.0)) | (
+                (up >= high * total) & (error[:, 2] <= 0.0)
+            )
+            error[held, 2] = 0.0
+            asked = acceleration[:, 0:2]
+            produced = thrust_ned[:, 0:2] / self.params.mass
+            cut = np.sum(asked * asked, axis=1) > np.sum(produced * produced, axis=1)
+            error[cut, 0:2] -= (2.0 / self.gains.kp[0:2]) * (asked - produced)[cut]
+            self.integral = np.clip(
+                self.integral + self.gains.ki * error * self.dt, -limit, limit
+            )
 
         size = _norm(thrust_ned)
         body_z = -thrust_ned / size[:, None]

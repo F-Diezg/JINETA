@@ -68,7 +68,8 @@ gains:
     0.2 / 0.15, MC_YAWRATE_I / _P = 0.1 / 0.2); attitude kp = rate kp / 4,
     rate limits 3.5 and 1.5 rad/s; velocity loop: PX4's MPC_XY_VEL_P_ACC 1.8,
     MPC_XY_VEL_I_ACC 0.4, MPC_Z_VEL_P_ACC 4.0, MPC_Z_VEL_I_ACC 2.0,
-    MPC_TILTMAX_AIR 45 deg
+    MPC_TILTMAX_AIR 45 deg; position loop (the automatic teacher's, phase 16):
+    PX4's MPC_XY_P 0.95 and MPC_Z_P 1.0 (PX4-Autopilot main at 5e6c9a6)
   rate:
     kp: [20.0, 20.0, 5.0]                    # angular acceleration per rate error
     ki: [26.666666666666668, 26.666666666666668, 2.5]   # 20 x 0.2 / 0.15, 5 x 0.5
@@ -82,6 +83,8 @@ gains:
     integral_limit: [5.0, 5.0, 5.0]          # m/s^2
     max_tilt_deg: 45
     thrust_range: [0.1, 0.9]
+  position:                                  # optional: left out, PX4's defaults
+    kp: [0.95, 0.95, 1.0]                    # velocity per position error [1/s]
 
 px4:
   source: PX4's defaults (PX4-Autopilot main at b5f21ea), which SITL flies the Iris with

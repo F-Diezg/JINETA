@@ -13,6 +13,7 @@ import numpy.typing as npt
 
 from jineta.jinete.contact import LandingGear, box_bottom_corners
 from jineta.jinete.control import (
+    PX4_POSITION_GAINS,
     AttitudeGains,
     MultirotorGains,
     RateGains,
@@ -168,6 +169,7 @@ IRIS_GAINS = MultirotorGains(
     rate=IRIS_RATE_GAINS,
     attitude=IRIS_ATTITUDE_GAINS,
     velocity=IRIS_VELOCITY_GAINS,
+    position=PX4_POSITION_GAINS,  # PX4's MPC_XY_P, MPC_Z_P (control.py)
 )
 
 

@@ -2,12 +2,15 @@
 state, take-off, land detection): every drone against the reference
 (`jinete.control`), and the first course flown by drones of a batch."""
 
+import dataclasses
+
 import numpy as np
 import pytest
 
 import examples.iris_course as iris_course
 from jineta.campo.course import load_course
 from jineta.core import quaternion
+from jineta.core.environment import GRAVITY
 from jineta.core.integrators import rk4_step
 from jineta.core.rigid_body import normalize_attitude
 from jineta.core.simulation import run
@@ -150,6 +153,59 @@ def test_velocity_loop_matches_reference_step_by_step():
             assert thrusts[i] == pytest.approx(thrust, rel=1e-13, abs=1e-12)
             assert np.allclose(batch.integral[i], reference.integral, atol=1e-13)
     assert np.any(np.isclose(np.abs(batch.integral), 5.0))  # anti-windup reached
+
+
+def test_a_feedforward_acceleration_is_added_to_the_loops_own():
+    """Below the limits, an acceleration fed forward changes the thrust vector
+    by m a: the same as a velocity error of a / kp on every axis (a P loop,
+    so that the error does not feed the integral too)."""
+    rng = np.random.default_rng(5)
+    states = flying_states(rng, 6)
+    feedforward = rng.normal(size=(6, 3)) * 0.5
+    gains = dataclasses.replace(IRIS_VELOCITY_GAINS, ki=np.zeros(3))
+    plain = BatchVelocityController(IRIS, gains, DT, 6)
+    fed = BatchVelocityController(IRIS, gains, DT, 6)
+    velocities = states[:, 3:6] + rng.normal(size=(6, 3)) * 0.2
+    shifted = velocities + feedforward / IRIS_VELOCITY_GAINS.kp
+    attitudes, thrusts = fed.update(velocities, np.zeros(6), states, feedforward)
+    expected, expected_thrusts = plain.update(shifted, np.zeros(6), states)
+    np.testing.assert_allclose(attitudes, expected, atol=1e-12)
+    np.testing.assert_allclose(thrusts, expected_thrusts, rtol=1e-12)
+
+
+def test_px4s_anti_windup():
+    """With PX4's anti-windup (the automatic teacher's), the integral grows
+    after the command, not with a vertical error that asks for more thrust
+    than the limit, and horizontally less by 2 / kp times the acceleration
+    the tilt limit took off; below the limits as without it."""
+    level = np.zeros((1, 13))
+    level[0, 6] = 1.0
+    loop = BatchVelocityController(IRIS, IRIS_VELOCITY_GAINS, DT, 1, anti_windup=True)
+    # Asking to climb at 10 m/s: the thrust is at its top, the integral waits.
+    loop.update(np.array([[0.0, 0.0, -10.0]]), np.zeros(1), level)
+    assert loop.integral[0, 2] == 0.0
+    # Asking to sink at 10 m/s: the thrust at its bottom, the same.
+    loop.update(np.array([[0.0, 0.0, 10.0]]), np.zeros(1), level)
+    assert loop.integral[0, 2] == 0.0
+    # Sideways far beyond the 45 degrees of tilt (hovering, at most g
+    # sideways): the error less 2 / kp times what the limit took off, here
+    # below zero, unwinding the command (as PX4's).
+    loop.update(np.array([[20.0, 0.0, 0.0]]), np.zeros(1), level)
+    kp, ki = IRIS_VELOCITY_GAINS.kp[0], IRIS_VELOCITY_GAINS.ki[0]
+    asked = kp * 20.0
+    produced = np.tan(IRIS_VELOCITY_GAINS.max_tilt) * GRAVITY
+    assert loop.integral[0, 0] == pytest.approx(
+        ki * (20.0 - 2.0 / kp * (asked - produced)) * DT
+    )
+    assert loop.integral[0, 0] < 0.0
+    # Gentle commands: the same integral as without, one step later.
+    gentle = BatchVelocityController(IRIS, IRIS_VELOCITY_GAINS, DT, 1, anti_windup=True)
+    plain = BatchVelocityController(IRIS, IRIS_VELOCITY_GAINS, DT, 1)
+    command = np.array([[0.3, -0.2, 0.1]])
+    first, _ = gentle.update(command, np.zeros(1), level)
+    second, _ = plain.update(command, np.zeros(1), level)
+    np.testing.assert_allclose(gentle.integral, plain.integral)
+    assert not np.allclose(first, second)  # the plain loop used its new integral
 
 
 # ---- the autopilot in flight -------------------------------------------------------

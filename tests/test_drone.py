@@ -223,6 +223,30 @@ def test_left_out_the_gains_px4_and_ranges_are_the_defaults_and_say_so():
         assert drone.sources[key] == DEFAULT_SOURCES[key]
 
 
+def test_the_position_loops_gain_is_read_written_and_px4s_when_left_out():
+    """`gains.position` (phase 16): optional, PX4's MPC_XY_P and MPC_Z_P left
+    out; read strictly; written back."""
+    data = iris_data()
+    assert drone_from_dict(data).profile.gains.position.kp.tolist() == [0.95, 0.95, 1.0]
+    del data["gains"]["position"]
+    left_out = drone_from_dict(data).profile.gains.position
+    assert left_out.kp.tolist() == [0.95, 0.95, 1.0]
+    data["gains"]["position"] = {"kp": [1.2, 1.2, 1.5]}
+    drone = drone_from_dict(data)
+    assert drone.profile.gains.position.kp.tolist() == [1.2, 1.2, 1.5]
+    assert drone_to_dict(drone)["gains"]["position"] == {"kp": [1.2, 1.2, 1.5]}
+    assert drone_from_dict(drone_to_dict(drone)).same_as(drone)
+    assert not drone.same_as(drone_from_dict(iris_data()))
+    for wrong, message in (
+        ({"kp": [1.0, 1.0]}, r"gains\.position\.kp"),
+        ({"kp": [1.0, 1.0, 1.0], "ki": 1}, r"gains\.position"),
+        ({"kp": [1.0, -1.0, 1.0]}, r"gains\.position"),
+    ):
+        data["gains"]["position"] = wrong
+        with pytest.raises(DroneError, match=message):
+            drone_from_dict(data)
+
+
 def test_a_px4_section_keeps_the_defaults_it_does_not_name():
     data = iris_data()
     data["px4"] = {"source": "tuned", "MC_ROLLRATE_K": 1.2, "MC_YR_INT_LIM": 0.2}

@@ -56,6 +56,8 @@ keys are marked):
       attitude: {kp: [...], rate_limit: [...]}              # depend on the
       velocity: {kp: [...], ki: [...], integral_limit: [...],  # vehicle
                  max_tilt_deg: 45, thrust_range: [0.1, 0.9]}
+      position: {kp: [0.95, 0.95, 1.0]}   # optional (phase 16): left out,
+                                          #   PX4's MPC_XY_P and MPC_Z_P
     px4:                        # optional: PX4's rate loop by PX4's names
       source: ...               #   (MC_ROLLRATE_P ...); a name left out keeps
       file: my_drone.params     #   the file's (optional: the drone's own PX4
@@ -95,8 +97,10 @@ from jineta.core.inertia import inertia_tensor
 from jineta.core.strict import FileError
 from jineta.jinete.contact import LandingGear, box_bottom_corners
 from jineta.jinete.control import (
+    PX4_POSITION_GAINS,
     AttitudeGains,
     MultirotorGains,
+    PositionGains,
     RateGains,
     VelocityGains,
 )
@@ -239,7 +243,7 @@ def _drone(data: Any, folder: Path | None) -> Drone:
     hitbox = _hitbox(
         section("hitbox", [], ["rotors", "boxes", "spheres"]), params, position
     )
-    gains_data = section("gains", ["rate", "attitude", "velocity"], [])
+    gains_data = section("gains", ["rate", "attitude", "velocity"], ["position"])
     gains = IRIS_GAINS if gains_data is None else _gains(gains_data)
     px4_data = section("px4", [], ["file", *px4_parameter_names()])
     px4 = PX4RateParams() if px4_data is None else _px4(px4_data, folder, params)
@@ -453,6 +457,13 @@ def _gains(g: Any) -> MultirotorGains:
         ["kp", "ki", "integral_limit", "max_tilt_deg"],
         ["thrust_range"],
     )
+    position = PX4_POSITION_GAINS
+    if "position" in g:
+        pos = strict.keys(g["position"], f"{w}.position", ["kp"])
+        position = strict.build(
+            lambda: PositionGains(strict.vector(pos["kp"], 3, f"{w}.position.kp")),
+            f"{w}.position",
+        )
 
     def axes(data: dict, key: str, where: str) -> np.ndarray:
         return strict.vector(data[key], 3, f"{where}.{key}")
@@ -487,6 +498,7 @@ def _gains(g: Any) -> MultirotorGains:
             ),
             f"{w}.velocity",
         ),
+        position=position,
     )
 
 
@@ -605,6 +617,7 @@ def drone_to_dict(drone: Drone) -> dict[str, Any]:
             "max_tilt_deg": float(np.degrees(velocity.max_tilt)),
             "thrust_range": _floats(velocity.thrust_range),
         },
+        "position": {"kp": _floats(gains.position.kp)},
     }
     ranges = {"source": sources["ranges"]}
     for name in RANGE_NAMES:
