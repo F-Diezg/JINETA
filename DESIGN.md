@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 16):** the physics engine is built and validated
+**Where it stands (end of phase 17):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -108,7 +108,20 @@ courses it was not designed on, with the stop, the teacher finishes 95 % of
 the drawn drones or more on 8 of 11 courses with the X500 and 5 of 11 with
 the Iris (93-96 % on average), its copy on 3 of 11 each (82-90 %); the
 hand-timed X500 teacher of the other assistant (5.8 s) remains faster.
-Next: phase 17, the final README and the demo.
+Measured on the author's computer: 21 courses, the teacher 95 % or more on
+16 with the X500 and 8 with the Iris; trained for 2.95 M steps, the X500's
+policy on the first course flies 98.8 % of 256 drawn drones it never saw,
+finishing and stopping, in 6.83 s. **The product (phase 17):** `python -m
+taller train <course> <drone>` goes from the two files to a policy in one
+command (checked, planned, taught, refined, measured on 256 drawn drones,
+64 of them recorded), the viewer draws the teacher's path and tells a lap
+that crossed the finish and crashed stopping from any other crash, the
+survey flies its courses in parallel and keeps their laps, and the viewer
+films (`tribuna.film`): a 68 s demo (`docs/demo/`) of the X500 and the Iris
+with the policies of the author's runs, kept in `policies/`. PPO still
+makes the teacher's copy safer, not faster (loose end 76: a policy cannot
+tell which drone it flies). Next: the drone's thrust as an observation
+(faster policies), and a real drone.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -165,14 +178,19 @@ code should be clear and every concept explained before it is used.
   newline and fixes blank lines that are easy to lose when pasting code. In VS
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
-- The full test run takes ~4 min with two processes (`-n 2`; 1328 tests, in
-  Claude's workspace at the end of phase 16, with Gymnasium, pymavlink and
-  Node.js installed there; without pymavlink the MAVLink tests are skipped,
+- The full test run takes ~5 min with two processes (`-n 2`; 1361 tests, in
+  Claude's workspace at the end of phase 17, with Gymnasium, pymavlink,
+  Node.js and Playwright with Chrome installed there (without Playwright the
+  film's one browser test is skipped); without pymavlink the MAVLink tests are skipped,
   without Gymnasium the adapter's; its speed changes from session to
   session; in one process it took ~6.5 min at the end of phase 14);
   the slowest are PPO's regulator test (~14 s), the training tests (~5-15 s) and
   the batch tests that fly the first course against the reference (~5-11 s).
   `pytest -n auto` divides that by the number of cores.
+- Filming the viewer (phase 17, `tribuna.film`, `python -m examples.demo`)
+  needs Playwright (`pip install playwright`, not in `requirements.txt`),
+  Chrome or Edge (its "chrome" channel by default, `--browser` an executable)
+  and ffmpeg on the PATH; nothing else does.
 - `scipy` is used for the trim (`scipy.optimize.root`) and in the Kalman tests
   (`scipy.stats.chi2`).
 - Regenerate dependencies with `pip freeze | Set-Content -Encoding ascii
@@ -327,6 +345,27 @@ code should be clear and every concept explained before it is used.
   demonstrations, the straightenings tried) are named constants with
   their reasons. A drone file's `gains.position` (optional) is PX4's
   MPC_XY_P and MPC_Z_P unless given.
+- **The teacher's recipe (phase 17, `picadero.teacher.learn`):** one place
+  for how a policy learns from the automatic teacher (the lab over PX4's
+  rate loop with the drone file's ranges, 96 demonstrators, PPO's
+  `TEACHER_PPO`, `TEACHER_EXPLORATION`, `TEACHER_WEIGHTS` with 1 per metre
+  after the finish, an evaluation every 4 updates, the copy judged first,
+  the planned path kept in the recordings); `train_realism --teacher`, the
+  survey and `taller train` all call it. `MEASURE_SEED` (12345) is where
+  the 256 measuring drones are drawn.
+- **How a lap ended after the finish (phase 17):** a lap that crossed the
+  last gate and then touched something while stopping, or did not stop in
+  time, is a crash or a time-out as before, and also `crossed` (the
+  environment's info; `fly`'s result, where it counts every gate); a
+  recorded one has every gate crossed (`recording.crossed_finish`);
+  `training.endings` counts them, the log's `crashed_after_finish` and
+  `timeout_after_finish` are among its crashes and time-outs.
+- **A run's stages for the viewer (phase 17):** a folder whose stages are
+  meant to play in an order is numbered (`1_teacher`, `2_copy`,
+  `2_training`, `3_ppo`, `3_policy`): the viewer orders stages by their
+  first recording's steps, then by name. A recording may keep the planned
+  path of each course (`paths`, optional in the file; older readers skip
+  it).
 - **A lap** is judged by a `Referee` (the `stop` of the run): it starts at t = 0
   and ends "finished" (last gate crossed; lap time = that moment), "crashed" or
   "timeout". Gates count only in order and forward. It takes
@@ -561,7 +600,8 @@ jineta/
 │                   #   meshes), server (what the page asks for), __main__
 │                   #   (python -m tribuna: the server and the window), web/
 │                   #   (the page: viewer.js, playback.js, three.js in vendor/),
-│                   #   preview (a course and a drone before they fly)
+│                   #   preview (a course and a drone before they fly, with
+│                   #   the teacher's path), film (the viewer filmed, phase 17)
 ├── riendas/        # from a policy to PX4 (phase 14): observation (what
 │                   #   the policy sees, for one drone), pilot (a policy flying
 │                   #   from state samples: lap, safety, commands, recording),
@@ -573,7 +613,9 @@ jineta/
 │                   #   (python -m riendas), SITL.md (PX4 in WSL2),
 │                   #   FIRST_FLIGHTS.md (a protocol for a real drone)
 ├── taller/         # the builder (phase 15): check (course and drone files
-│                   #   checked and described), __main__ (python -m taller)
+│                   #   checked and described), train (from the two files
+│                   #   to a policy, phase 17), __main__ (python -m taller)
+├── docs/demo/      # the demo video and its loop (phase 17)
 ├── tests/          # and tests/data (PX4's logged rate loop), tests/web
 ├── courses/        # course files (YAML)
 ├── drones/         # drone files (YAML): iris.yaml (the template), x500.yaml
@@ -591,8 +633,10 @@ are never imported by the engine: `escuadron` imports `core`, `campo` and
 works on stacks); `doma` imports only NumPy; `picadero` imports all of them and
 nothing in `jineta` imports `picadero`. `tribuna` sits outside `jineta/`: it
 imports `jineta` (to read recordings and courses, and for quaternions), never
-runs the physics, and nothing imports it; only its `__main__.py` imports
-pywebview (and only to open the window). `riendas` (phase 14) also sits
+runs the physics, and nothing imports it but `examples.demo`; only its
+`__main__.py` imports pywebview (and only to open the window), only its
+`film.py` Playwright (and only to film); its preview plans the teacher's
+path (`picadero.plan` and `schedule`: geometry, no flight). `riendas` (phase 14) also sits
 outside: it imports `jineta`, and nothing in `jineta` or `tribuna` imports it;
 only its `mavlink.py` imports pymavlink. `taller` (phase 15) sits outside
 too: it imports `jineta`, and nothing imports it.
@@ -621,7 +665,7 @@ too: it imports `jineta`, and nothing imports it.
 | 15 | Builder: any user defines the environment and the drone profile | ✅ Done |
 | 15b | The X500 learns its randomised lab from a copy of the classical controller | ✅ Done |
 | 16 | The automatic teacher: any drone, any course, no hand tuning | ✅ Done |
-| 17 | Final README, demo video | ⏳ Next |
+| 17 | Final README, demo video, `taller train` | ✅ Done |
 
 Each phase's step plan is drawn up with the author at its start and written here.
 What each phase is meant to deliver:
@@ -2584,7 +2628,7 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    from the first update to the last (loose end 76).
 7. ✅ **Close the phase**: this document and the README.
 
-**Phase 17 — the final README and the demo.** Agreed with the author
+**Phase 17 — done: the final README and the demo.** Agreed with the author
 (December 2026; he asked for Claude's recommendation on each choice, aiming
 at the best final product, and for the whole phase at once, every step
 committed by one block of commands). What phase 16 makes true is to be seen
@@ -2603,25 +2647,107 @@ hover thrust estimate as an observation, and a teacher timed for each drawn
 drone), a phase of its own, not part of the demo.
 
 Plan of steps (each: tests green, ruff clean, commit + push):
-1. **How a lap ended after the finish**: the environment says which laps
-   crossed the last gate and when (`crossed`, `crossing_time`); `fly` counts
-   every gate of a lap that crossed it; `training.endings` counts the laps
-   that crossed the finish and then crashed or did not stop; the training's
-   log (`crashed_after_finish`, `timeout_after_finish`), a drawn evaluation,
-   `train_realism`'s measures and the survey's CSV say them; the viewer
-   colours them apart (its summaries' `after_finish`, `playback.ending`)
-   and charts the crashes after the finish.
-2. **The survey in parallel, with laps** (loose end 78).
-3. **The planned path in the viewer**: kept in the recordings of a training
-   from the teacher, drawn by the viewer; the preview shows it, or why the
-   course is refused.
-4. **`python -m taller train <course> <drone>`**: one command from two
-   files to a policy, measured and recorded.
-5. **The demo**: the viewer's film mode and a script that films it; a short
-   GIF and a longer video from the author's own runs.
-6. **Close the phase**: the final README, this document.
+1. ✅ **How a lap ended after the finish**: the environment says which laps
+   crossed the last gate and when (`crossed`, `crossing_time` in its info);
+   `fly` counts every gate of a lap that crossed it and takes the last
+   gate's time from the environment when the lap ended in the step that
+   crossed it; `training.endings` counts the laps that crossed the finish
+   and then crashed (`crashed_after_finish`) or did not stop in time
+   (`timeout_after_finish`); the training's log has both columns (within
+   its crashes and time-outs), a drawn evaluation keeps each drone's ending
+   (`DrawnEvaluation.endings()`), `train_realism`'s measures and the
+   survey's CSV say them (`*_crashed_after`); the viewer colours them apart
+   (pink: crashed after the finish; lilac: did not stop; its summaries'
+   `after_finish`, `playback.ending`) and charts the crashes after the
+   finish. Recordings written before read the same way (a crash with every
+   gate crossed). Seen at once: the copy of `taller train`'s first update
+   (X500, first course) crashed 17 % of its drones after the finish; the
+   Iris's survey policy leaves 6 of 256 that do not stop in time. Tests
+   (9 Python, 1 node). Checked by breaking the code (18 mistakes): 17 made
+   a test fail; the crossing time taken from the referee's lap time
+   survived: the same by construction (before the stop rule replaces it,
+   the lap time is the crossing's). Two mistakes first survived (the gates
+   and the last gate's time of a lap that crosses and ends in one step):
+   a test of their own (5 ms to stop, four physics steps per command).
+2. ✅ **The survey in parallel, with laps** (loose end 78):
+   `examples.teacher_survey` flies the teacher and the copy of every course
+   `--workers` at a time (a pool of processes started with "spawn", one
+   thread of linear algebra each), then PPO on the first `--train` courses
+   one at a time over the workers; the CSV in the courses' order; every
+   course keeps its laps (`--laps`, 8): `1_teacher`, `2_copy` (and
+   `copy.npz`, in its world), `3_ppo` (PPO's evaluations). Measured here:
+   two courses on two workers in the time of one (~30 s). Tests: a run on
+   two workers equal to one course flown alone (1e-12); the stages, the
+   laps, the copy's world; PPO's stage; refusals. 8 mistakes, 8 caught.
+3. ✅ **The planned path in the viewer**: `CoursePath.polyline` (points
+   every 5 cm of arc length, both ends); recordings keep a path per course
+   (`paths`, optional in the file, older readers skip it); `train(...,
+   path=...)` keeps it in every evaluation's recording
+   (`train_realism --teacher`, the survey, `taller train`); the viewer draws
+   it dashed (t to hide it); the preview draws it and says its length and
+   the schedule's lap time for the weakest drawn drone (X500 18.7 m, 6.55
+   s; Iris 18.8 m, 5.73 s on the first course: phase 16's numbers), or the
+   planner's refusal; looked at in headless Chrome.
+   `schedule.teacher_schedule` (the teacher's, moved out of `AutoTeacher`)
+   and `schedule.plan_words`. Tests (5 Python, 1 node). 11 mistakes, 11
+   caught.
+4. ✅ **`python -m taller train <course> <drone>`**: the files checked (or
+   not trained, said), the path planned (or refused, said), the teacher on
+   256 drawn drones (64 recorded, `1_teacher`), the copy and PPO
+   (`picadero.teacher.learn`, 737 280 steps by default, as many workers as
+   share the 96 drones and fit the cores; `2_training`), the best agent on
+   the same 256 drones (64 recorded together, `3_policy`; `policy.npz` in
+   its world), the commands to watch it and fly it through PX4; never over
+   an earlier run. The teacher's recipe moved to `teacher.learn` (its
+   constants with it, `MEASURE_SEED` too), and `train_realism --teacher`
+   and the survey call it (the survey's PPO now has the overrun penalty
+   `train_realism` had: loose end 79). Measured here: one update, 0.6 min
+   with two workers (the teacher 97.3 % in 6.84 s, as in phase 16). Tests
+   (9). 10 mistakes, 10 caught.
+5. ✅ **The demo**: `tribuna.film` (the viewer at `/?film` draws nothing by
+   itself; `window.tribuna.film(dt, view)` steps its clock with the film's
+   camera; Playwright with the computer's Chrome or Edge photographs it;
+   ffmpeg joins the pictures) and `examples.demo`: two cards, the preview
+   with the teacher's path, the teacher on 64 of the 256 drawn X500s, the
+   policy on the same drones (from the room, then from above the first),
+   the X500 on a random course, the Iris on the first course, a last card;
+   every number measured as it is filmed. The policies are the author's
+   (`policies/teacher_*.npz`, read from his computer); measured again here,
+   the same numbers to the last digit (98.8 %, 6.83 s, 13.7 cm; 97.7 %,
+   7.63 s; 96.9 %, 5.92 s). 2041 pictures in 5.5 min here; 68 s of video
+   (9 MB) and a loop of the policy's shot (7 MB). Tests (7, one in a real
+   browser, skipped without Playwright). 6 mistakes, 6 caught.
+6. ✅ **Close the phase**: the README rewritten as the project's page (the
+   loop, try it, your own files, how it works, results with where each was
+   measured, limits, layout, every example), this document.
+Tests: 1361 in Claude's workspace, ruff clean (1328 at its start).
 
 ## 6. Decision log
+
+Phase 17 (the final README and the demo; agreed with the author at its
+start, who asked for Claude's recommendation on each choice, aiming at the
+best final product):
+- **Loose end 76 waits for its own phase**: two quick tries (a heavier time
+  weight, a teacher timed for the nominal drone) gave no faster lap; the way
+  to a faster policy is a new observation (the drone's thrust), which
+  changes every agent and `riendas`: not a polish before a demo.
+- **One command is the front door** (`taller train`), with the defaults of
+  the recipe measured in phase 16; the many examples stay for whoever wants
+  every knob.
+- **The teacher's recipe lives in one place** (`teacher.learn`): three
+  callers had their own copies, and one had drifted (loose end 79).
+- **The demo is filmed, not screen-recorded**: the viewer stepped one
+  picture at a time and photographed by a browser, so the film is
+  reproducible (`python -m examples.demo`), sharp, and its numbers are
+  measured as it is made.
+- **The demo shows the author's policies**, kept in `policies/`: the
+  reference numbers are the author's computer's; they are measured again
+  as the film is made (the same numbers here).
+- **The README says its limits** (no real drone yet, numbers from a
+  simulator model, PPO not faster than its teacher, one policy per course)
+  and where every number was measured.
+- **A crash after the finish is still a crash** (the referee's and the
+  log's columns unchanged); it is counted apart, beside them.
 
 Phase 16 (the automatic teacher; agreed with the author at its start, who
 asked for Claude's recommendation on each choice, aiming at the best final
@@ -4384,35 +4510,46 @@ Phase 6c (Kalman filter):
     waypoints, start_tangent, end_tangent)` (`s`, `points`, `tangents`,
     `curvatures`, `length`, `at(s)`, `waypoint_s()`), `plan_path(course,
     profile, margin)` → `CoursePath(path, gate_s, entries, pushed,
-    clearance)` (`finish_s`), `Gap`, `stop_run`, `PlanError`; `UP`, `STEP`
+    clearance)` (`finish_s`; `polyline(spacing)`, points to draw, phase 17), `Gap`, `stop_run`, `PlanError`; `UP`, `STEP`
     (1 cm), `ENTRY_STEPS`, `MAX_REPAIRS` (30).
   - `schedule.py` — its timing (phase 16): `Budget(thrust_high,
     thrust_low, max_tilt, rotor_drag, body_drag, jerk)` (`of(drone)`,
     `drawn(profile, ranges)`, `drag(v)`, `thrust_to_weight`),
     `interval(c, t, budget)`, `Schedule(plan, budget, rest)` (`speed`,
     `along`, `time`, `limit`, `acceleration`; `time_at`, `speed_at`,
-    `gate_times`, `finish_time`, `end_time`); `SPEED_CAP`, `BISECTIONS`.
+    `gate_times`, `finish_time`, `end_time`); `SPEED_CAP`, `BISECTIONS`;
+    phase 17: `teacher_schedule(plan, budget)` (the teacher's: at rest half
+    way down the stop run), `plan_words(course, drone)` (the path to draw
+    and a line about it, or the refusal).
   - `teacher.py` — the automatic teacher (phase 16): `AutoTeacher(env,
     schedule, ranges)` (`commands(states)`, `act`, `progress`, `lead`,
     `kick`), `teach(env, seed, noise)` (its copy; info
     `teacher_lap_time`, `teacher_thrust_to_weight`), `thrust_per_mass`,
-    `headings`; `WINDOW` (1 m), `STEEP`, `DEMONSTRATED_LAPS` (1.5).
+    `headings`; `WINDOW` (1 m), `STEEP`, `DEMONSTRATED_LAPS` (1.5); phase
+    17: `learn(course, drone, steps, out, agent, n, workers, stop, seed,
+    record, report, realism)` (the whole recipe, section 3),
+    `teacher_lab(drone)`, `TEACHER_PPO`, `TEACHER_EXPLORATION`,
+    `TEACHER_WEIGHTS`, `DEMONSTRATORS` (96), `TEACHER_SEED` (17),
+    `MEASURE_SEED` (12345).
   - `gymnasium_adapter.py` — `CourseGymEnv(course, **env)` (`gymnasium.Env`,
     one drone), `CourseVectorEnv(course, n, **env)` (`VectorEnv`, same-step
     autoreset), `to_box`, `EPISODE_KEYS`. Needs Gymnasium; nothing imports it.
   - `training.py` — `fly(agent, env, rng=None, record=False, seed=0)` (with
     `record`: every drone's lap, gate passes, where it touched something),
     `Evaluation`, `evaluate(agent, course, n, seed, record, **env)`,
-    `DrawnEvaluation`, `evaluate_drawn(agent, course, n, seed, record, **env)`,
-    `CourseSetEvaluation`,
+    `DrawnEvaluation` (phase 17: `statuses`, `crossed`, `endings()`),
+    `evaluate_drawn(agent, course, n, seed, record, keep, **env)` (`keep`:
+    laps recorded, phase 17), `CourseSetEvaluation`,
     `evaluate_courses(agent, courses, record, **env)` (each evaluation's
     `laps` with `record`), `save_recording(out, agent, courses, laps, shape,
-    info)`, `record_agent(agent, course, out, n, seed, **env)`,
-    `run_training(env, steps, out, judge, ..., courses, shape, judge_initial)`,
-    `train(course, steps, out, n, seed, settings, weights, evaluate_every,
-    agent, nearest, margin, report, workers, realism, stop, judged_by,
-    record=True, drone, judge_initial)` (the last update judged too; with
-    `judge_initial` the starting agent as iteration 0, phase 15b),
+    info, paths)`, `record_agent(agent, course, out, n, seed, **env)`,
+    `run_training(env, steps, out, judge, ..., courses, shape, judge_initial,
+    paths)`, `train(course, steps, out, n, seed, settings, weights,
+    evaluate_every, agent, nearest, margin, report, workers, realism, stop,
+    judged_by, record=True, drone, judge_initial, path)` (the last update
+    judged too; with `judge_initial` the starting agent as iteration 0,
+    phase 15b; `path`: the planned path in its recordings, phase 17),
+    `endings(status, crossed)`, `after_finish(counts, n)` (phase 17),
     `random_courses(count, seed)`, `train_random(steps, out, k, n,
     renew_every, nearest, ..., workers, record=True, drone)` (an agent keeps
     its world, `world.world_info`; phase 15); `TRAINING_WEIGHTS`
@@ -4428,7 +4565,9 @@ Phase 6c (Kalman filter):
     `standing` is a preview's, phase 15), `Recording`,
     `laps_from_flight(result, drones, labels, course)`, `recording_to_dict`,
     `recording_from_dict`, `write_recording(folder, name, recording)` (whole
-    or not at all), `read_recording(path)`, `recording_files(folder)`.
+    or not at all), `read_recording(path)`, `recording_files(folder)`;
+    phase 17: `Recording.paths` (the planned path of each course, or None),
+    `crossed_finish(lap, gates)`.
 - `jineta/doma/` — learning (conventions in section 3):
   - `network.py` — `MLP(weights, biases)` (`create(sizes, rng, output_gain)`,
     `sizes`, `parameters`, `forward` → (outputs, cache), `backward(cache,
@@ -4458,7 +4597,15 @@ Phase 6c (Kalman filter):
     `sphere`, `hitbox_mesh`, `overview_camera`; for the page `triangles`,
     `segments`, `surface_json`, `lines_json`.
   - `preview.py` — `preview(course, drone)`: a recording of the drone
-    standing on the course's start (phase 15).
+    standing on the course's start (phase 15), with the teacher's path and
+    a line about it in its info (`plan`, phase 17).
+  - `film.py` — the viewer filmed (phase 17): `Key(time, position,
+    target)`, `ease`, `view_at(keys, t)`, `orbit(target, radius, height,
+    start_deg, end_deg, seconds, steps)`, `Shot(seconds, recording, keys,
+    caption, card, start, speed, plan, hitbox)`, `frame_count`,
+    `card_html`, `film(shots, folder, fps, size, browser)` (Playwright),
+    `encode(folder, out, fps)`, `gif(video, out, start, seconds, width)`
+    (ffmpeg); the page's `/?film` (`window.tribuna.film(dt, view)`).
   - `server.py` — `Feed(path or recording)` (`poll(known)`, `recording(i)`, `course(i, c)`,
     `drone(i)`, `log()`), `summary`, `course_json`, `drone_json`, `course_id`,
     `shape_id`, `plain`, `handler_for(feed, web)`, `start(path, port)`;
@@ -4518,7 +4665,11 @@ Phase 6c (Kalman filter):
   (`check(paths)`, `read`, `kind_of`, `describe_drone`, `describe_course`,
   `describe_fit`, `thrust_to_weight`, `drawn_thrust_to_weight`,
   `template`), `__main__.py` (`python -m taller check <files> | new
-  course|drone <file>`).
+  course|drone <file> | train <course> <drone>`), `train.py` (phase 17:
+  `run(course_file, drone_file, out, steps, workers, swarm, seed, say,
+  measured)`, `default_workers`, `default_out`, `measured_words`; `STEPS`
+  (737 280), `MEASURED` (256), `SWARM` (64), the stages `1_teacher`,
+  `2_training`, `3_policy` and `policy.npz`).
 - `drones/iris.yaml` — the Iris as a drone file (the template; equal to the
   code's); `drones/x500.yaml` — the Holybro X500 (phase 15).
 - `policies/first_course.npz` — the policy of phase 11 on the first course
@@ -4526,12 +4677,23 @@ Phase 6c (Kalman filter):
 - `policies/px4_course.npz` — the first policy over PX4's rate loop (phase
   14b; trained in Claude's workspace): 31 % of the narrowed randomised lab's
   drones, 3.395 s over PX4's loop alone.
+- `policies/teacher_x500_first.npz`, `teacher_x500_random.npz`,
+  `teacher_iris_first.npz` (phase 17): the automatic teacher's recipe on the
+  author's computer (phase 16): the X500 on the first course after 2.95 M
+  steps (98.8 % of the 256 measuring drones, 6.83 s, closest 13.7 cm); the
+  survey's X500 on its random0 (97.7 %, 7.63 s) and Iris on the first
+  course (96.9 %, 5.92 s), 0.74 M steps each. Each keeps its world;
+  measured again in Claude's workspace with the same numbers.
+- `docs/demo/jineta_demo.mp4` (68 s, 1280 x 720, 9 MB) and
+  `jineta_demo.gif` (its policy shot, 800 px, 7 MB): `python -m
+  examples.demo` (phase 17).
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1328 passing in Claude's workspace at the end of phase 16, with
-  Gymnasium, pymavlink and Node.js for the page's playback; without
-  pymavlink the MAVLink tests are skipped, without Gymnasium the adapter's,
-  without Node.js the playback's; ruff check + ruff format clean):
+- Tests (1361 passing in Claude's workspace at the end of phase 17, with
+  Gymnasium, pymavlink, Node.js for the page's playback and Playwright with
+  Chrome for the film; without pymavlink the MAVLink tests are skipped,
+  without Gymnasium the adapter's, without Node.js the playback's, without
+  Playwright the film's in a browser; ruff check + ruff format clean):
   - integrators (2): RK4 exact on free fall; Euler's error shrinks with dt.
   - rotation (5): 90° about z maps North to East; proper orthogonal matrix; steady
     spin about a principal axis; constant torque spins up linearly; torque-free
@@ -4917,14 +5079,16 @@ Phase 6c (Kalman filter):
     a drone for the page; bad requests; one file and a folder not there yet;
     the browser or the window, and the server stopped; a window that cannot
     open; the playback in JavaScript (with node, skipped without it).
-  - the page's playback (18, `tests/web/playback.test.mjs`, node): slerp; a
+  - the page's playback (20, `tests/web/playback.test.mjs`, node): slerp; a
     pose between samples; the samples behind the drone; three.js places the
     body in NED as the simulator does; order and the pause; the pause in wall
     time; nothing moves before the samples arrive; new recordings; the run's
     order changing; the keys; one course at a time; where every drone is;
     trails fading; trails of the earlier first laps; trails of the same course
     only; what the recordings say about learning; the page reads every summary
-    again when the order changed; a preview (phase 15).
+    again when the order changed; a preview (phase 15); phase 17 (20): the
+    endings after the finish in the laps, the words and the trails; the
+    preview's line about the teacher's path.
   - PX4's thrust (19, `test_px4_thrust.py`): PX4's unit tests'
     effectiveness (quadrotor X,
     hexarotor X); the Iris's against its allocation; the square X's mix by
@@ -5011,8 +5175,9 @@ Phase 6c (Kalman filter):
   - the builder (11): the Iris and the X500 described by hand; a course
     alone; mistakes; a drone that does not fit; a margin's warning; a PX4
     file's notes; files of neither kind; templates.
-  - the viewer's preview (5): the drone standing; only `standing` added;
-    served; the command line; files that cannot be read.
+  - the viewer's preview (5): the drone standing (phase 17: with the
+    teacher's path's line); only `standing` added; served; the command
+    line; files that cannot be read.
   - imitation (13, phase 15b and 16): the fit of a known function; its
     refusals; `imitate` with the slow path follower (16 of 16 it never
     saw, 8.4-8.9 s); the automatic teacher's copy with and without the
@@ -5026,7 +5191,27 @@ Phase 6c (Kalman filter):
     refusals by name; 12 random courses with each drone.
   - its schedule (12, phase 16): see phase 16, step 2.
   - the teacher (11, phase 16): see phase 16, step 3.
-  - its survey (5, phase 16): two courses' rows, the summary, refusals.
+  - its survey (8, phase 16 and 17): two courses flown by two workers, their
+    rows the same as one flown alone, their laps (teacher and copy, with the
+    planned path) and the copy in its world; PPO's stage after them; the
+    summary; refusals (5).
+  - how a lap ended after the finish (9, phase 17): the environment's
+    `crossed` and `crossing_time` for a finish, a crash and a time-out after
+    it, and a stop; a lap held on the floor; `fly`'s gates and last gate's
+    time, also when the lap ends in the step that crossed it; `endings` and
+    its words by hand; a drawn evaluation; the training's log and the
+    viewer's share; a log from before; recordings and the viewer's
+    summaries.
+  - the planned path (5, phase 17): drawn evenly along the whole path; the
+    teacher's schedule is the preview's; a recording keeps its paths (and a
+    file without them reads as before; refusals); a training keeps the
+    path in every recording; a preview's path and time, or the refusal.
+  - `taller train` (9, phase 17): the workers; the default folder; a run
+    from two files (its stages, paths, the policy's world and numbers); what
+    is not trained is said; the command line's refusals (4) and wiring.
+  - the film (7, phase 17): the ease; the camera between keys; an orbit;
+    shots and their pictures; cards; the demo's cameras; a short film of a
+    preview in a real browser (skipped without Playwright).
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -5074,7 +5259,13 @@ Phase 6c (Kalman filter):
     `--imitate-baseline` removed).
   - `teacher_survey.py` — the automatic teacher on the first course and
     random ones, the Iris and the X500: the teacher, its copy, PPO
-    (`--train`), a CSV and a summary (phase 16).
+    (`--train`), a CSV and a summary (phase 16); phase 17: `--workers`
+    courses at a time, their laps (`--laps`, 8) in `<drone>_<course>/`
+    (`1_teacher`, `2_copy`, `3_ppo`, `copy.npz`), the crashes after the
+    finish in the CSV, PPO through `teacher.learn`.
+  - `demo.py` — the demo video (phase 17): the X500's and the Iris's
+    policies of `policies/` measured and filmed (`tribuna.film`), with
+    cards; `--quick`, `--browser`, `--out` (`docs/demo`).
   - `sensitivity.py` — which drawn drones a policy (or `--baseline`) fails:
     the share that finishes in each third of every drawn number (phase 14b;
     `--px4-loop`, `--drones`, `--seed`; phase 15: the agent's own lab,
@@ -5468,15 +5659,47 @@ Phase 6c (Kalman filter):
       on average, the lap within 0.1 s (the other assistant's hand-timed
       teacher went 5.91 to 5.79 s). With a time weight of 1.5 against a
       crash of 12 and a spread of 0.035, it does not trade safety for
-      time; a faster schedule to copy, or PPO's weights, are what to try.
-  78. The survey flies the teacher and the copy in one process (its
-      `--workers` only for PPO) and records no laps: 2 h on the author's
-      computer, nothing for the viewer (its agents can be recorded with
-      `examples.record_agent`).
+      time. Tried in phase 17 (Claude's workspace, one run each, 0.74 M
+      steps): a time weight of 6, 85.5 % in 6.84 s (less safe, not
+      faster); the teacher timed for the nominal X500 (4.60 s), 1 of its 96
+      demonstrations finished. Not a matter of weights: a lap every drawn
+      drone survives is the weakest's while the policy cannot tell which
+      drone it flies (loose ends 70, 77); the next step is the drone's
+      thrust as an observation and a teacher timed for each drawn drone.
   77. The schedule asks for the weakest drone's thrust and the most drag:
       a strong drone is held to it (it flies within 0.06 s of the schedule
       on average). A policy cannot tell which drone it flies (loose end 70:
       an observation of the drone's thrust).
+  78. (Closed in phase 17, step 2: the survey flies its courses
+      `--workers` at a time and keeps their laps for the viewer.) The
+      survey flies the teacher and the copy in one process (its
+      `--workers` only for PPO) and records no laps: 2 h on the author's
+      computer, nothing for the viewer (its agents can be recorded with
+      `examples.record_agent`).
+  79. Phase 16's survey refined its copies with no overrun penalty (0 per
+      metre after the finish) where `train_realism --teacher` had 1: its
+      PPO numbers (78 % to 95 % for the X500 on 6 courses, 80 % to 93 % for
+      the Iris) are with 0. Found in phase 17, when both came to call
+      `teacher.learn` (now 1 for both); not measured again.
+  80. The survey's speed with its courses in parallel is not measured on
+      the author's computer (in Claude's workspace two courses on two
+      workers took the time of one); PPO's courses still go one at a time.
+  81. `taller train`'s default (737 280 steps of PPO over every core) is
+      phase 16's recipe; its time on the author's computer is not measured
+      (0.6 min for one update with two workers in Claude's workspace; 2-3
+      min for the whole default there in phase 16).
+  82. The demo's chase shot looks down on the drones from 4.5 m above:
+      lower, the camera passed behind the pillar (seen). A camera that
+      avoids the course's solids is not written; the film's camera knows
+      nothing of them.
+  83. The demo shows the policies of the author's runs measured again in
+      Claude's workspace (the same numbers); a demo of `taller train`'s
+      own output (its folder) is not scripted: `examples.demo` takes the
+      three policies of `policies/`.
+  84. The video (9 MB) and its loop (7 MB) live in the repository
+      (`docs/demo/`); GitHub plays a GIF in the README but not an MP4 from
+      the repository (a video uploaded to an issue or release would play
+      inline).
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -5518,9 +5741,18 @@ Phase 6c (Kalman filter):
   course, with and without the stop) and the survey (seeds 7 and 2026)
   measured there; applied on the author's computer with the full test
   run (1328), its long runs measured there (section 5, phase 16, step 6).
-- Next: phase 17, the final README and the demo (what phase 16 makes
-  true: a drone and a course in, a policy that flies them out). New chat
-  in the Project: "Seguimos con Jineta, fase 17: README final y demo".
+- Phase 17 done in Claude's workspace (December 2026): its plan agreed
+  with the author (section 5; he asked for Claude's recommendation on every
+  choice and for the whole phase at once); every step's commit with the full
+  test run and its mistakes made on purpose; the author's runs read from his
+  computer (read-only) for the demo and the policies; the demo filmed there
+  with Chrome (Playwright) and ffmpeg.
+- Next: the drone's thrust as an observation, so a policy can be faster than
+  the weakest drone's lap (loose ends 70, 76, 77: PX4's hover thrust
+  estimate, whether it reaches a companion computer over MAVLink, and a
+  teacher timed for each drawn drone); then a real drone
+  (`riendas/FIRST_FLIGHTS.md`). New chat in the Project: "Seguimos con
+  Jineta, fase 18: <tema>".
 
 ## 8. Working with Claude
 
