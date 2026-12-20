@@ -43,6 +43,8 @@ const COLORS = {
   finished: 0x3ddc84,
   crashed: 0xff5c5c,
   timeout: 0x9aa4b2,
+  overran: 0xff9ed2, // crossed the finish, crashed stopping (phase 17)
+  unstopped: 0xc6b8ff, // crossed the finish, did not stop in time
   standing: 0xe8edf5, // a preview's drone, never flown (phase 15)
 };
 const CSS = (hex) => `#${hex.toString(16).padStart(6, "0")}`;
@@ -706,7 +708,14 @@ function drawCharts() {
   const key = `${state.version}|${player.index}|${player.course}|${size}`;
   if (key === charted) return;
   charted = key;
-  const log = state.log ?? { steps: [], finished: [], crashed: [], timeout: [], mean_lap_time: [] };
+  const log = state.log ?? {
+    steps: [],
+    finished: [],
+    crashed: [],
+    timeout: [],
+    crashed_after_finish: [],
+    mean_lap_time: [],
+  };
   const points = progress(player.entries, state.positions, player.course);
   const now = player.entries.length ? (state.positions[player.index] ?? player.current.steps) : null;
   const right =
@@ -719,6 +728,7 @@ function drawCharts() {
     lines: [
       { color: CSS(COLORS.timeout), points: pairs("timeout") },
       { color: CSS(COLORS.crashed), points: pairs("crashed") },
+      { color: CSS(COLORS.overran), points: pairs("crashed_after_finish") },
       { color: CSS(COLORS.finished), points: pairs("finished") },
     ],
     dots: points.map((p) => ({ x: p.steps, y: p.finished, color: "#ffffff", size: 2.5 })),

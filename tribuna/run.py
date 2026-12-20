@@ -69,7 +69,8 @@ class LogSeries:
     """A training's log as arrays, one entry per update, on the run's axis of
     steps (see the module): the share of the episodes that ended in that update
     which finished, crashed or ran out of time, their mean lap time [s] (nan
-    when none finished) and mean return."""
+    when none finished) and mean return; of the crashes, the share that
+    crossed the finish first (phase 17; nan in logs written before)."""
 
     steps: np.ndarray
     finished: np.ndarray
@@ -77,12 +78,19 @@ class LogSeries:
     timeout: np.ndarray
     mean_lap_time: np.ndarray
     mean_return: np.ndarray
+    crashed_after_finish: np.ndarray | None = None
+
+    def __post_init__(self) -> None:
+        if self.crashed_after_finish is None:
+            self.crashed_after_finish = np.full(len(self.steps), np.nan)
 
     def __len__(self) -> int:
         return len(self.steps)
 
 
 _COLUMNS = ("iteration", "steps", "episodes", "finished", "crashed", "timeout")
+# Read when there (nan otherwise): crashed_after_finish from phase 17 on.
+_OPTIONAL = ("mean_lap_time", "mean_return", "crashed_after_finish")
 
 
 def read_log(path: str | Path) -> list[dict[str, float]]:
@@ -99,7 +107,7 @@ def read_log(path: str | Path) -> list[dict[str, float]]:
             try:
                 numbers = {
                     key: float(row[key]) if row.get(key) not in (None, "") else np.nan
-                    for key in (*_COLUMNS, "mean_lap_time", "mean_return")
+                    for key in (*_COLUMNS, *_OPTIONAL)
                 }
             except ValueError:
                 continue
@@ -219,4 +227,5 @@ class Run:
             timeout=column("timeout") / episodes,
             mean_lap_time=column("mean_lap_time"),
             mean_return=column("mean_return"),
+            crashed_after_finish=column("crashed_after_finish") / episodes,
         )

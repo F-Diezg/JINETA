@@ -11,6 +11,8 @@
   --finished: #3ddc84;
   --crashed: #ff5c5c;
   --timeout: #9aa4b2;
+  --overran: #ff9ed2;
+  --unstopped: #c6b8ff;
   --flying: #4fb3ff;
   --standing: #e8edf5;
   --mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
@@ -189,6 +191,14 @@ input[type="range"] {
 
 .timeout {
   background: var(--timeout) !important;
+}
+
+.overran {
+  background: var(--overran) !important;
+}
+
+.unstopped {
+  background: var(--unstopped) !important;
 }
 
 .flying {

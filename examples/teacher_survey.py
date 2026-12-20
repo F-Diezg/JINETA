@@ -44,6 +44,7 @@ from jineta.picadero.teacher import AutoTeacher, teach
 from jineta.picadero.training import (
     TRAINING_MARGIN,
     TRAINING_WEIGHTS,
+    endings,
     evaluate_drawn,
     fly,
     train,
@@ -55,12 +56,20 @@ GOOD = 0.95  # the share of drawn drones a course is judged by
 COLUMNS = (
     "drone", "course", "gates", "refused", "scheduled_s", "teacher_share",
     "teacher_s", "copy_share", "copy_s", "ppo_share", "ppo_s", "seconds",
+    "teacher_crashed_after", "copy_crashed_after", "ppo_crashed_after",
 )  # fmt: skip
+# *_crashed_after (phase 17): the share of the drawn drones that crossed the
+# finish and then touched something while stopping.
 
 
 def finished(share: float, times: np.ndarray) -> tuple[float, float]:
     done = np.isfinite(times)
     return share, float(np.mean(times[done])) if np.any(done) else float("nan")
+
+
+def crashed_after(counts: dict[str, int], n: int) -> float:
+    """The share of n laps that crossed the finish and crashed stopping."""
+    return counts["crashed_after_finish"] / n
 
 
 def survey_one(drone_file, name, course, args, out_dir, refine: int) -> dict:
@@ -87,6 +96,8 @@ def survey_one(drone_file, name, course, args, out_dir, refine: int) -> dict:
     row.update(
         scheduled_s=teacher.schedule.finish_time, teacher_share=share, teacher_s=mean
     )
+    after = endings(lap["status"], lap["crossed"])
+    row["teacher_crashed_after"] = crashed_after(after, args.drones)
     demo = env(96)
     try:
         agent = teach(demo, seed=args.seed + 17)
@@ -102,6 +113,7 @@ def survey_one(drone_file, name, course, args, out_dir, refine: int) -> dict:
             strict=True,
         )
     )
+    row["copy_crashed_after"] = crashed_after(copy.endings(), args.drones)
     if refine > 0:
         agent.policy.log_std[:] = np.log(TEACHER_EXPLORATION)
         best, _ = train(
@@ -120,6 +132,7 @@ def survey_one(drone_file, name, course, args, out_dir, refine: int) -> dict:
                 strict=True,
             )
         )
+        row["ppo_crashed_after"] = crashed_after(ppo.endings(), args.drones)
     row["seconds"] = round(time.perf_counter() - begin)
     return row
 

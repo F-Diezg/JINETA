@@ -118,7 +118,10 @@ class Lap:
     status: "finished", "crashed" or "timeout"; "standing" for a drone that
         never flew, shown on its start (a preview, `tribuna.preview`).
     lap_time: [s], nan unless finished.
-    gates: gates crossed; pass_times (gates,) [s], nan where not crossed.
+    gates: gates crossed; pass_times (gates,) [s], nan where not crossed. A
+        lap "crashed" or "timeout" with every gate crossed crossed the finish
+        and then touched something or did not stop (a stop rule; phase 17:
+        `crossed_finish`).
     clearance: the closest approach to anything [m] (nan if not known).
     crash_time, crash_point, crash_kind: where it touched something (nan and ""
         if it did not).
@@ -164,6 +167,12 @@ class Lap:
     def duration(self) -> float:
         """The lap clock at its last sample [s]."""
         return float(self.times[-1])
+
+
+def crossed_finish(lap: Lap, gates: int) -> bool:
+    """Whether a lap that did not finish crossed the last of the `gates` of its
+    course first (it crashed while stopping, or did not stop in time)."""
+    return lap.status in ("crashed", "timeout") and lap.gates == gates
 
 
 @dataclass(frozen=True)

@@ -46,6 +46,7 @@ from jineta.campo.course import Course, course_to_dict
 from jineta.picadero.recording import (
     DroneShape,
     Recording,
+    crossed_finish,
     read_recording,
     recording_to_dict,
 )
@@ -133,6 +134,9 @@ def summary(recording: Recording) -> dict[str, Any]:
                 "course": lap.course,
                 "label": lap.label,
                 "status": lap.status,
+                "after_finish": crossed_finish(
+                    lap, len(recording.courses[lap.course].gates)
+                ),
                 "lap_time": plain(lap.lap_time),
                 "duration": lap.duration,
                 "crash_time": plain(lap.crash_time),
@@ -177,7 +181,14 @@ def drone_json(shape: DroneShape) -> dict[str, Any]:
     }
 
 
-LOG_KEYS = ("steps", "finished", "crashed", "timeout", "mean_lap_time")
+LOG_KEYS = (
+    "steps",
+    "finished",
+    "crashed",
+    "timeout",
+    "crashed_after_finish",
+    "mean_lap_time",
+)
 
 
 class Feed:

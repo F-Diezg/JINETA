@@ -2584,6 +2584,43 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    from the first update to the last (loose end 76).
 7. ✅ **Close the phase**: this document and the README.
 
+**Phase 17 — the final README and the demo.** Agreed with the author
+(December 2026; he asked for Claude's recommendation on each choice, aiming
+at the best final product, and for the whole phase at once, every step
+committed by one block of commands). What phase 16 makes true is to be seen
+and tried: a drone file and a course file in, a policy that flies them out.
+
+Loose end 76 (PPO makes the copy safer, not faster) was looked at first, in
+Claude's workspace (the X500 on the first course, 0.74 M steps, one run of
+each; phase 16's settings otherwise): a time weight of 6 instead of 1.5 gave
+85.5 % of the 256 drawn drones that finish and stop, in 6.84 s (92.2 % in
+6.74 s with 1.5): not faster, less safe; the teacher timed for the nominal
+X500 instead of the weakest drawn one asked for 4.60 s, and finished 1 of
+its 96 demonstration drones (its copy 0 of 64). A policy cannot tell which
+drone it flies, so a lap every drawn drone survives is the weakest drone's;
+going faster needs the policy to know its drone (loose ends 70 and 77: PX4's
+hover thrust estimate as an observation, and a teacher timed for each drawn
+drone), a phase of its own, not part of the demo.
+
+Plan of steps (each: tests green, ruff clean, commit + push):
+1. **How a lap ended after the finish**: the environment says which laps
+   crossed the last gate and when (`crossed`, `crossing_time`); `fly` counts
+   every gate of a lap that crossed it; `training.endings` counts the laps
+   that crossed the finish and then crashed or did not stop; the training's
+   log (`crashed_after_finish`, `timeout_after_finish`), a drawn evaluation,
+   `train_realism`'s measures and the survey's CSV say them; the viewer
+   colours them apart (its summaries' `after_finish`, `playback.ending`)
+   and charts the crashes after the finish.
+2. **The survey in parallel, with laps** (loose end 78).
+3. **The planned path in the viewer**: kept in the recordings of a training
+   from the teacher, drawn by the viewer; the preview shows it, or why the
+   course is refused.
+4. **`python -m taller train <course> <drone>`**: one command from two
+   files to a policy, measured and recorded.
+5. **The demo**: the viewer's film mode and a script that films it; a short
+   GIF and a longer video from the author's own runs.
+6. **Close the phase**: the final README, this document.
+
 ## 6. Decision log
 
 Phase 16 (the automatic teacher; agreed with the author at its start, who

@@ -246,7 +246,20 @@ def test_a_run_is_sent_as_it_grows(serve, tmp_path):
     assert len(files) == 4
     # The log, on the run's axis.
     log = get("api/log")
-    assert list(log) == ["steps", "finished", "crashed", "timeout", "mean_lap_time"]
+    assert list(log) == [
+        "steps",
+        "finished",
+        "crashed",
+        "timeout",
+        "crashed_after_finish",
+        "mean_lap_time",
+    ]
+    assert all(
+        0.0 <= v <= c
+        for v, c in zip(
+            *(log[k] for k in ("crashed_after_finish", "crashed")), strict=True
+        )
+    )
     assert log["steps"] == [256.0, 512.0, 768.0]
     np.testing.assert_allclose(
         np.add(log["finished"], log["crashed"]) + np.array(log["timeout"]), 1.0

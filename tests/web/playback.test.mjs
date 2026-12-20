@@ -15,6 +15,7 @@ import {
   SPEEDS,
   countUpTo,
   describe,
+  ending,
   poseAt,
   progress,
   result,
@@ -520,4 +521,31 @@ test("a preview shows a drone standing on its start", () => {
   player.advance(PAUSE + 0.1);
   assert.equal(player.index, 0);
   assert.equal(player.t, 0);
+});
+
+// ---- after the finish (phase 17) ----
+
+test("a lap that crossed the finish and then crashed or did not stop reads so", () => {
+  assert.equal(ending({ status: "crashed", after_finish: true }), "overran");
+  assert.equal(ending({ status: "timeout", after_finish: true }), "unstopped");
+  assert.equal(ending({ status: "crashed", after_finish: false }), "crashed");
+  assert.equal(ending({ status: "crashed" }), "crashed"); // a summary from before
+  assert.equal(ending({ status: "finished", after_finish: false }), "finished");
+  const after = flown(0.4, { status: "crashed", after_finish: true, label: "drawn drone 1" });
+  const before = flown(0.2, { status: "crashed", label: "drawn drone 2" });
+  const late = flown(0.3, { status: "timeout", after_finish: true, label: "drawn drone 3" });
+  const both = recording(100, [after, before, late]);
+  const player = new Player([both.entry]);
+  player.seek(0.4);
+  const drones = player.frame(both.whole).drones;
+  assert.deepEqual(
+    drones.map((d) => d.status),
+    ["overran", "crashed", "unstopped"],
+  );
+  assert.deepEqual(drones.map(result), ["crashed after the finish", "crashed", "did not stop"]);
+  // An earlier recording's trail is coloured the same way.
+  const next = recording(200, [flown(0.1, { status: "finished" })]);
+  const two = new Player([both.entry, next.entry]);
+  two.goTo(1);
+  assert.equal(two.trails()[0].status, "overran");
 });

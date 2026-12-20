@@ -75,6 +75,7 @@ from examples.iris_course import COURSE_FILE
 from jineta.campo.course import Course, load_course
 from jineta.doma.policy import Agent
 from jineta.doma.ppo import PPOSettings
+from jineta.escuadron.referee import FINISHED
 from jineta.picadero.baseline import BaselineAgent, BaselineSettings
 from jineta.picadero.drone import IRIS_DRONE, Drone, load_drone
 from jineta.picadero.env import CourseEnv
@@ -84,6 +85,8 @@ from jineta.picadero.teacher import AutoTeacher, teach
 from jineta.picadero.training import (
     TRAINING_MARGIN,
     TRAINING_WEIGHTS,
+    after_finish,
+    endings,
     evaluate_drawn,
     fly,
     train,
@@ -125,6 +128,7 @@ def measure(
     )  # fmt: skip
     done = np.isfinite(result.lap_times)
     closest = np.min(result.clearances[done]) if np.any(done) else float("nan")
+    extra = after_finish(result.endings(), n)
     print(
         f"  {label}: {100 * result.success_rate:.1f} % of {n} drawn drones finish"
         + (" and stop" if stop else "")
@@ -134,6 +138,7 @@ def measure(
             if np.any(done)
             else ""
         )
+        + (f" ({extra})" if extra else "")
     )
 
 
@@ -287,11 +292,13 @@ def measure_teacher(
     """Print how many of the 256 measuring drones the automatic teacher flies."""
     env = CourseEnv(course, n=256, realism=realism, profile=drone.profile, stop=stop)
     lap = fly(AutoTeacher(env), env, seed=MEASURE_SEED)
-    done = lap["status"] == 1
+    done = lap["status"] == FINISHED
+    extra = after_finish(endings(lap["status"], lap["crossed"]), env.n)
     print(
         f"  its teacher: {100 * np.mean(done):.1f} % finish"
         + (" and stop" if stop else "")
         + (f", in {np.mean(lap['lap_time'][done]):.2f} s" if np.any(done) else "")
+        + (f" ({extra})" if extra else "")
     )
 
 

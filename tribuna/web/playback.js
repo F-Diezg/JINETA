@@ -31,6 +31,31 @@ export const TRAILS = 10; // earlier recordings drawn as trails
 export const NEWEST_OPACITY = 0.8; // the trail of the recording just before
 export const OLDEST_OPACITY = 0.1; // the trail TRAILS recordings back
 
+// ---- how a lap ended ----------------------------------------------------------
+//
+// The referee's three endings, and two more with a stop rule (phase 17): a lap
+// that crossed the finish and then touched something while stopping
+// ("crashed after the finish") or did not stop in time ("not stopped"). The
+// server marks them (`after_finish`: every gate crossed, and not finished).
+
+export const ENDING_WORDS = {
+  finished: "finished",
+  crashed: "crashed",
+  timeout: "out of time",
+  overran: "crashed after the finish",
+  unstopped: "did not stop",
+  standing: "standing",
+};
+
+/** How a lap (a summary's) ended: "finished", "crashed", "timeout",
+ * "overran" (crashed after the finish), "unstopped" (crossed it, did not stop
+ * in time) or "standing" (a preview's). */
+export function ending(lap) {
+  if (lap.after_finish && lap.status === "crashed") return "overran";
+  if (lap.after_finish && lap.status === "timeout") return "unstopped";
+  return lap.status;
+}
+
 // ---- between the samples ----------------------------------------------------
 //
 // A lap keeps a sample every environment step (0.02 s); the page draws many
@@ -288,7 +313,7 @@ export class Player {
       trails.push({
         age,
         steps: earlier.steps,
-        status: lap.status,
+        status: ending(lap),
         points: earlier.trails[c],
         crashPoint: crashed ? lap.crash_point : null,
         opacity: trailOpacity(age, keep),
@@ -315,7 +340,7 @@ export class Player {
         drones.push({
           lap: k,
           label: lap.label,
-          status: lap.status,
+          status: entry.laps[k] ? ending(entry.laps[k]) : lap.status,
           lapTime: lap.lap_time,
           position: pose.position,
           attitude: pose.attitude,
@@ -348,7 +373,7 @@ function thousands(n) {
 export function result(drone) {
   if (!drone.ended) return "...";
   if (Number.isFinite(drone.lapTime)) return `${drone.lapTime.toFixed(2)} s`;
-  return drone.status;
+  return ENDING_WORDS[drone.status] ?? drone.status;
 }
 
 /** The lines in the corner of the window: which recording, the course, the

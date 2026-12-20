@@ -50,6 +50,12 @@ truncated`):
                                   where it did not
     status (n,)                   how it ended (codes of escuadron.referee)
     lap_time (n,)                 [s], nan unless it finished
+    crossed (n,)                  whether it crossed the last gate (phase 17:
+                                  with a stop rule, also a lap that then
+                                  crashed or did not stop; without one, the
+                                  laps that finished)
+    crossing_time (n,)            [s] when it crossed the last gate, nan where
+                                  it did not
     episode_return (n,)           the sum of its rewards
     episode_steps (n,)            its number of environment steps
 """
@@ -278,6 +284,8 @@ class CourseEnv:
 
         status = referee.status.copy()
         lap_time = referee.lap_time
+        crossed = status == FINISHED  # the referee's finish: the last gate
+        crossing_time = np.where(crossed, referee.end_time, np.nan)
         if self.stop is not None:  # a finish counts once the drone has stopped
             status = np.where(status == FINISHED, self.outcome, status)
             lap_time = np.where(status == FINISHED, referee.end_time, np.nan)
@@ -293,6 +301,8 @@ class CourseEnv:
             "crash_check": monitor.check.copy(),
             "status": status,
             "lap_time": lap_time,
+            "crossed": crossed,
+            "crossing_time": crossing_time,
             "episode_return": self.episode_return.copy(),
             "episode_steps": self.episode_steps.copy(),
         }

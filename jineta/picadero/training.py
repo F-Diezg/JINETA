@@ -90,7 +90,39 @@ LOG_COLUMNS = (
     "eval_status",
     "eval_lap_time",
     "eval_gates",
+    "crashed_after_finish",
+    "timeout_after_finish",
 )
+
+
+def endings(status: np.ndarray, crossed: np.ndarray) -> dict[str, int]:
+    """How laps ended (phase 17), from their statuses (codes of
+    `escuadron.referee`) and whether they crossed the last gate: finished,
+    crashed, timeout, and of those, the laps that crossed the finish first and
+    then touched something while stopping (`crashed_after_finish`) or did not
+    stop in time (`timeout_after_finish`; both only with a stop rule)."""
+    status = np.asarray(status)
+    crossed = np.asarray(crossed, dtype=bool)
+    return {
+        "finished": int(np.sum(status == FINISHED)),
+        "crashed": int(np.sum(status == CRASHED)),
+        "timeout": int(np.sum(status == TIMEOUT)),
+        "crashed_after_finish": int(np.sum((status == CRASHED) & crossed)),
+        "timeout_after_finish": int(np.sum((status == TIMEOUT) & crossed)),
+    }
+
+
+def after_finish(counts: dict[str, int], n: int) -> str:
+    """The laps that crossed the finish and did not stop (`endings`), as
+    words: "" when there are none."""
+    parts = []
+    if counts["crashed_after_finish"]:
+        share = 100 * counts["crashed_after_finish"] / n
+        parts.append(f"{share:.1f} % crossed the finish and crashed stopping")
+    if counts["timeout_after_finish"]:
+        share = 100 * counts["timeout_after_finish"] / n
+        parts.append(f"{share:.1f} % crossed it and did not stop in time")
+    return "; ".join(parts)
 
 
 @dataclass
@@ -131,9 +163,11 @@ def fly(
     """One lap per drone of `env` with the agent (the mean action without `rng`,
     drawn from the policy with it), the environment reset with `seed` (its own
     random draws: sensors' noise, randomised drones). Returns statuses (n,), lap
-    times (n,; nan unless finished), gates passed (n,), clearances (n,: the
-    closest approach to a wall, the ceiling, an obstacle or a frame before the
-    lap's last step) and, if `record`:
+    times (n,; nan unless finished), gates passed (n,; all of them for a lap
+    that crossed the last gate), whether each crossed the last gate (n,:
+    `crossed`, also a lap that then crashed or did not stop with a stop rule),
+    clearances (n,: the closest approach to a wall, the ceiling, an obstacle
+    or a frame before the lap's last step) and, if `record`:
 
         states        drone 0's states after every environment step until its
                       lap ended (steps + 1, state size)
@@ -154,6 +188,8 @@ def fly(
     status = np.full(n, -1)
     lap_time = np.full(n, np.nan)
     gates = np.zeros(n, dtype=int)
+    crossed = np.zeros(n, dtype=bool)
+    crossing_time = np.full(n, np.nan)
     clearance = np.full(n, np.inf)
     referee = env.flight.referee
     states = [env.flight.states[0].copy()] if record else []
@@ -176,6 +212,8 @@ def fly(
         gates = np.where(going_on, referee.passed, gates)
         status[done] = info["status"][done]
         lap_time[done] = info["lap_time"][done]
+        crossed[done] = info["crossed"][done]
+        crossing_time[done] = info["crossing_time"][done]
         if record:
             if flying[0]:
                 states.append(info["final_state"][0].copy())
@@ -188,11 +226,12 @@ def fly(
             crash_check = np.where(done, info["crash_check"], crash_check)
         if np.all(status >= 0):
             break
-    gates = np.where(status == FINISHED, len(env.course.gates), gates)
+    gates = np.where(crossed, len(env.course.gates), gates)
     result = {
         "status": status,
         "lap_time": lap_time,
         "gates": gates,
+        "crossed": crossed,
         "clearance": clearance,
     }
     if record:
@@ -202,11 +241,11 @@ def fly(
             {"times": clocks_array[:k, i], "states": tracks_array[:k, i]}
             for i, k in enumerate(samples)
         ]
-        # The last gate of a finished lap is crossed at its lap time (without a
-        # stop rule, in the step that ended the lap).
-        finished = status == FINISHED
+        # The last gate of a lap that crossed it may be crossed in the step that
+        # ended the lap (without a stop rule, always): its time is the
+        # environment's.
         last = pass_times[:, -1]
-        pass_times[:, -1] = np.where(finished & np.isnan(last), lap_time, last)
+        pass_times[:, -1] = np.where(crossed & np.isnan(last), crossing_time, last)
         result["pass_times"] = pass_times
         result["crash_time"] = crash_time
         result["crash_point"] = crash_point
@@ -265,6 +304,9 @@ class DrawnEvaluation:
     mean_lap_time: over those (nan if none).
     lap_times, clearances, gates: per drone.
     laps: with `record`, the laps of the first drones.
+    statuses, crossed: per drone, how its lap ended (codes of
+        `escuadron.referee`) and whether it crossed the last gate (`endings`
+        counts them).
     """
 
     success_rate: float
@@ -273,6 +315,12 @@ class DrawnEvaluation:
     clearances: np.ndarray = field(repr=False)
     gates: np.ndarray = field(repr=False)
     laps: tuple[Lap, ...] = field(default=(), repr=False)
+    statuses: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
+    crossed: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
+
+    def endings(self) -> dict[str, int]:
+        """How the n laps ended (`endings`)."""
+        return endings(self.statuses, self.crossed)
 
 
 def evaluate_drawn(
@@ -302,6 +350,8 @@ def evaluate_drawn(
         clearances=lap["clearance"],
         gates=lap["gates"],
         laps=laps,
+        statuses=lap["status"],
+        crossed=lap["crossed"],
     )
 
 
@@ -470,7 +520,9 @@ def run_training(
     incoming policy before any updates (iteration zero in the log and recordings)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    ppo = PPO(env, settings, seed, agent, episode_info=("status", "lap_time"))
+    ppo = PPO(
+        env, settings, seed, agent, episode_info=("status", "lap_time", "crossed")
+    )
     info = {**(info or {}), "seed": seed}
     if ppo.settings.freeze_normalizer:
         info["freeze_normalizer"] = True
@@ -505,14 +557,13 @@ def run_training(
         def callback(stats: dict[str, Any]) -> None:
             episodes = stats["episodes"]
             statuses = np.array([e["status"] for e in episodes.infos], dtype=int)
+            crossed = np.array([e["crossed"] for e in episodes.infos], dtype=bool)
             laps = [e["lap_time"] for e in episodes.infos if e["status"] == FINISHED]
             lap_times.extend(laps)
             count = len(statuses)
             row: dict[str, Any] = {
                 "episodes": count,
-                "finished": int(np.sum(statuses == FINISHED)),
-                "crashed": int(np.sum(statuses == CRASHED)),
-                "timeout": int(np.sum(statuses == TIMEOUT)),
+                **endings(statuses, crossed),
                 "mean_return": np.mean(episodes.returns) if count else np.nan,
                 "mean_length": np.mean(episodes.lengths) if count else np.nan,
                 "mean_lap_time": np.mean(laps) if laps else np.nan,
@@ -544,6 +595,8 @@ def run_training(
                         "finished": 0,
                         "crashed": 0,
                         "timeout": 0,
+                        "crashed_after_finish": 0,
+                        "timeout_after_finish": 0,
                         **assess(0),
                     }
                 )
