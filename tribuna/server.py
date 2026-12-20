@@ -5,7 +5,8 @@ desktop window (pywebview) or a browser. A page cannot read files from the disk
 by itself, so a small HTTP server from Python's standard library runs on this
 computer only (127.0.0.1) and answers it:
 
-    /                          the page and its files (tribuna/web/)
+    /                          the page and its files (tribuna/web/, or the
+                               new page of phase 18, tribuna/web_next/)
     /api/poll?known=k          the summaries (see `summary`) of the recordings
                                after the first k in the run's order, and for
                                every recording its key (stage and steps; the
@@ -61,6 +62,9 @@ from tribuna.geometry import (
 from tribuna.run import Run
 
 WEB = Path(__file__).resolve().parent / "web"
+# The new page (phase 18, compiled by Vite from tribuna/app; `--next`), served
+# beside the old one until it does all the old one does.
+WEB_NEXT = Path(__file__).resolve().parent / "web_next"
 
 # What each file is, said explicitly: on Windows Python's guess comes from the
 # registry, which can say text/plain for .js, and a browser refuses to run a
@@ -73,6 +77,8 @@ CONTENT_TYPES = {
     ".txt": "text/plain; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".glb": "model/gltf-binary",
+    ".woff2": "font/woff2",
 }
 
 TRAIL_DECIMALS = 3  # [m] to the millimetre: plenty for a line on the screen
@@ -337,12 +343,13 @@ def handler_for(feed: Feed, web: Path = WEB) -> type[BaseHTTPRequestHandler]:
 
 
 def start(
-    path: str | Path | Recording, port: int = 0
+    path: str | Path | Recording, port: int = 0, web: Path = WEB
 ) -> tuple[ThreadingHTTPServer, str]:
     """Serve a run folder (or a recording file, or a recording made here: a
-    preview) on 127.0.0.1 from a background thread; port 0 takes a free one.
-    Returns the server (`shutdown()` stops it) and the page's address."""
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler_for(Feed(path)))
+    preview) on 127.0.0.1 from a background thread, with the page in `web`;
+    port 0 takes a free one. Returns the server (`shutdown()` stops it) and
+    the page's address."""
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler_for(Feed(path), web))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     host, chosen = server.server_address[:2]

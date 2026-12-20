@@ -220,3 +220,7 @@ __marimo__/
 # Training outputs (logs and agents of examples.train_course and train_random);
 # the policies kept in the repository live in policies/
 runs/
+
+# The page's packages (phase 18): `npm install` in tribuna/app brings them back
+node_modules/
+.vite/

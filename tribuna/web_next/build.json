@@ -1,0 +1,16 @@
+{
+  "note": "written by `npm run build`; see vite.config.js",
+  "files": {
+    "index.html": "e5db179f00197f4d34d1392f4ee6ce0d1300661dc728ccc2db03c4ea16306750",
+    "package-lock.json": "c314af09167c5a3e0b09f12d8d17da319462adbe30c4ffb82c85362ffd668939",
+    "package.json": "20a5b9ce56cfd6f43e5d79c61d363a4af008f40405193d0e87185d16af049f22",
+    "src/App.jsx": "7cf0d2b183c8e1f7facd39c47c32e1c11f876d3160ebd8dc43e2bd3c0d9775d4",
+    "src/api.js": "501b44b3624d9a8b102c63a27668fc3fed1fdf87fac34add5c58be2846385b98",
+    "src/main.jsx": "114c57060dbfaec89556386c828c154f5443fe2156a7f4c1f8531284bb1bf2fc",
+    "src/scene/Course.jsx": "9e3518bd8595f148bcf2fbda7c43484c3f7dba153913793dcbafae661767c3fd",
+    "src/scene/Scene.jsx": "36c303fa977251c2471c2df62d2269655db052194db0b3925ad4b172bef2526c",
+    "src/style.css": "d7ecf5e00790e028cd693c76d800e8357cd4682079c8db4b3d9cb98db71c1e9b",
+    "src/theme.js": "6241f442940af54157da83c7e4d02e5855ae2f3a9708843ff77e676fff417f0b",
+    "vite.config.js": "4829022934f5ca276f2c5d2e081da3283d39b2ad80fadc68b219f9c5bfebc758"
+  }
+}

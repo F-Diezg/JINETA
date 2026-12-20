@@ -389,8 +389,8 @@ def test_the_viewer_opens_in_the_browser_and_stops(tmp_path, monkeypatch, capsys
     stopped = []
     real_start = viewer.start
 
-    def spy_start(path, port):
-        server, url = real_start(path, port)
+    def spy_start(path, port, web):
+        server, url = real_start(path, port, web)
         original = server.shutdown
         server.shutdown = lambda: (stopped.append(True), original())
         return server, url

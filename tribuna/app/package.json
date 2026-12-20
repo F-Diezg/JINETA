@@ -1,0 +1,27 @@
+{
+  "name": "jineta-tribuna",
+  "private": true,
+  "version": "0.18.1",
+  "description": "Jineta's viewer page: React, react-three-fiber and Mantine, compiled by Vite",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@mantine/core": "9.9.1",
+    "@mantine/hooks": "9.9.1",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.4"
+  }
+}

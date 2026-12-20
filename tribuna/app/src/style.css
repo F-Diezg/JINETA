@@ -1,0 +1,14 @@
+/* The page fills the window; the 3D scene sits under the panels. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #0b0f15;
+}
+
+.scene {
+  position: fixed;
+  inset: 0;
+}

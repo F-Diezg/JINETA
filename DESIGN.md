@@ -120,8 +120,9 @@ survey flies its courses in parallel and keeps their laps, and the viewer
 films (`tribuna.film`): a 68 s demo (`docs/demo/`) of the X500 and the Iris
 with the policies of the author's runs, kept in `policies/`. PPO still
 makes the teacher's copy safer, not faster (loose end 76: a policy cannot
-tell which drone it flies). Next: the drone's thrust as an observation
-(faster policies), and a real drone.
+tell which drone it flies). Next: a new interface with real 3D models
+(phase 18), Jineta as a Windows program with a menu (19), the drone's
+thrust as an observation for faster policies (20), and a real drone (21).
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -132,7 +133,9 @@ code should be clear and every concept explained before it is used.
 
 - OS: Windows (two machines: laptop + desktop, synced via GitHub)
 - Python **3.13** in a `.venv` virtual environment
-- The author's computer has 8 cores. A training spreads its environment over
+- The author's computer has 8 physical cores, 16 logical ones (two threads
+  per core): `os.cpu_count()` counts the logical ones, so `taller train`
+  starts 16 workers there (loose end 81). A training spreads its environment over
   several with `--workers` (phase 12, `picadero.parallel`); start it after
   `$env:OPENBLAS_NUM_THREADS = 1` (otherwise NumPy's threads compete for the
   cores). Several trainings can also run at once, one per PowerShell window.
@@ -148,6 +151,12 @@ code should be clear and every concept explained before it is used.
   internet. Optional: Node.js (nodejs.org), only to run the page's
   playback tests (`tests/web/`, run by `tests/test_tribuna_web.py`, skipped
   without it).
+  Phase 18's new page (`tribuna/app/`, compiled to `tribuna/web_next/`):
+  running it needs nothing new; changing it needs Node.js LTS (22.12 or
+  newer) and, once per computer and whenever `package-lock.json` changes,
+  `npm install` in `tribuna/app` (it brings `node_modules/`, ignored by
+  Git); after a change, `npm run build` there, or pytest fails
+  (`tests/test_tribuna_app.py`).
   After pulling on the other computer, run `pip install -r requirements.txt`
   when `requirements.txt` changed: `git pull` brings the list, not the packages.
   The learning algorithm is the project's own (`jineta/doma`, NumPy): no PyTorch.
@@ -666,6 +675,10 @@ too: it imports `jineta`, and nothing imports it.
 | 15b | The X500 learns its randomised lab from a copy of the classical controller | ✅ Done |
 | 16 | The automatic teacher: any drone, any course, no hand tuning | ✅ Done |
 | 17 | Final README, demo video, `taller train` | ✅ Done |
+| 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ⏳ Planning |
+| 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | Planned |
+| 20 | The drone's thrust as an observation (loose ends 70, 76, 77) | Planned |
+| 21 | The first real drone | Planned |
 
 Each phase's step plan is drawn up with the author at its start and written here.
 What each phase is meant to deliver:
@@ -734,6 +747,25 @@ What each phase is meant to deliver:
   its start; see phase 15b's entry for its starting point.
 - **17 — Final README, demo video.** The demo shows what phase 16 makes
   true: a drone and a course in, a policy that flies them out.
+- **18 — New interface and real 3D models.** Agreed with the author at the
+  end of phase 17: the viewer's page and its drones are rebuilt on public,
+  widely used libraries, so it no longer looks hand-made: React with
+  react-three-fiber and drei over three.js for the 3D scene, Mantine for
+  the interface, real glTF models (the X500 from PX4-gazebo-models, the
+  same model its physics numbers come from), compiled with Vite and the
+  compiled page kept in the repository (running Jineta needs no Node.js;
+  changing the page does). Its screens are designed already for the app
+  with a menu of phase 19. The drone list fits any number of drones (a
+  summary on top, a list that scrolls: with 64 it ran off the screen).
+- **19 — Jineta as a program with a menu.** A Windows `.exe`
+  (PyInstaller) with pywebview's native menu, trainings started from the
+  app (`taller train` with continuous progress and `--overwrite`: loose
+  ends 85, 87), the viewer, the preview and the builder in one window.
+- **20 — The drone's thrust as an observation** (loose ends 70, 76, 77):
+  PX4's hover thrust estimate (whether it reaches a companion computer over
+  MAVLink, else `riendas` estimates it) and a teacher timed for each drawn
+  drone, so a policy can be faster than the weakest drone's lap.
+- **21 — The first real drone** (`riendas/FIRST_FLIGHTS.md`).
 
 **Phase 7 — done.** The project's goal was set (indoor training simulator, MVP
 above); the repository was reduced to the physics engine (core, environment,
@@ -2722,7 +2754,101 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    measured, limits, layout, every example), this document.
 Tests: 1361 in Claude's workspace, ruff clean (1328 at its start).
 
+**Phase 18 — in progress: a new interface and real 3D models.** Agreed with
+the author (December 2026; he took Claude's recommendation on every
+choice). The viewer's page is rebuilt on public, widely used libraries:
+React 19 with react-three-fiber and drei over three.js, Mantine for the
+interface, compiled with Vite; the compiled page lives in the repository
+(Jineta runs without Node.js; changing the page needs it, LTS on both
+computers). Written in JavaScript, not TypeScript (one new language at a
+time; the logic is tested). Python's side (`tribuna/server.py`'s API)
+does not change. Drones are drawn from real glTF models: the X500 from
+PX4-gazebo-models (main at e5997f4, the commit its physics numbers come
+from; BSD-3, Rudis Laboratories), Collada and STL there, converted and
+simplified (its frame alone is 179 000 triangles; 64 drones must stay
+light); the Iris from PX4-SITL_gazebo-classic (main at 9a5f626), whose
+repository has no licence file and whose `package.xml` says BSD (noted:
+loose end 88); a drone with no model is drawn from its file's shape, as
+before. The demo is filmed again with the new interface at the end.
+`taller train`'s default steps, continuous progress, `--overwrite` and 8
+against 16 workers go to phase 19 (loose ends 81, 85, 87), with Claude's
+recommendation: ~3 M steps by default and a warning when the policy
+finishes fewer drawn drones than its teacher.
+
+Plan of steps (each: tests green, ruff clean, commit + push):
+1. ✅ **Foundations**: `tribuna/app/` (Vite 8.4.4, React 19.3.1,
+   react-three-fiber 9.8.2, drei 10.7.9, Mantine 9.9.1, three.js 0.187.0
+   as before; exact versions in `package.json`, every package locked in
+   `package-lock.json`; `node_modules/` ignored, ~250 MB), compiled to
+   `tribuna/web_next/` (index.html, `assets/page.js` 1.2 MB, 0.34 MB
+   compressed, `assets/index.css`; fixed names, so a rebuild changes the
+   same files; the build is the same byte for byte when run twice; Git
+   shows it as generated, with no diff: `.gitattributes`), served by
+   `python -m tribuna <path> --next` (`server.WEB_NEXT`, `start(...,
+   web=...)`) while the old page stays the default. The page: a Mantine bar
+   with the course's name (or "Waiting for the first recording…") over the
+   first recording's course in NED (camera up -z, the server's overview
+   camera), from the same API. The build writes `build.json`, the SHA-256
+   of every source (Windows line ends read as "\n"), and a test computes
+   them again: a source changed, added or removed without `npm run build`
+   fails pytest by name. `npm run dev` serves the page with instant
+   reloads, its `/api` asked of a viewer on port 8765. The gate numbers
+   are sprites drawn in the scene, as before: drei's `Html` lost the first
+   label (its element is mounted before the canvas has its place in the
+   page, and moving it clears it), and a sprite is in a film's pictures.
+   `playback.js` joins the new page in step 3, where it is used. Looked at
+   in headless Chrome. Tests (7: the build matches its sources; packages
+   pinned and locked; the compiled page whole; the server sends it and
+   the same API, the old page still the default; `--next`; in a real
+   browser, the course drawn in NED with the server's camera and no error
+   on the page). 13 mistakes, 12 caught; the camera not placed by the
+   overview survived: the same by construction (the canvas starts there).
+   Two older tests' stand-ins for `start` take the page's folder too.
+   1368 tests in Claude's workspace.
+2. **3D models**: a script in `tools/` (trimesh, pycollada and
+   fast-simplification, only to regenerate them; not in
+   `requirements.txt`) converts and simplifies the X500 and the Iris to one
+   `.glb` each, the propellers as parts of their own to spin; each model
+   with its source and licence; a drone with no model keeps its file's
+   shape. Tests: each rotor's place and the propeller's radius in the
+   `.glb` against the drone file (the X500's visual propeller is 0.146 m,
+   its file's 0.1396 m: the collision box's), and the axes FRD to NED.
+3. **The whole viewer**: 64 drones, paths and trails coloured by how a lap
+   ended, crash marks, spheres, the teacher's path, cameras and keys;
+   Mantine panels: a summary on top and a list that scrolls (loose end
+   86); charts, a click jumps to that recording. A real-browser test
+   (Playwright) with 64 drones: the list fits the screen.
+4. **Preview and film**: the preview in the new page; `window.tribuna.film`
+   kept, so `tribuna.film` and `examples.demo` work as before; the new page
+   becomes `tribuna/web/`; the old page and the copy of three.js removed.
+5. **Ready for the app, and close the phase**: Mantine's `AppShell`, every
+   screen at an address of its own (`#/run`, `#/preview`), so phase 19's
+   native menu only navigates; the demo filmed again; README and this
+   document.
+
 ## 6. Decision log
+
+Phase 18 (a new interface and real 3D models; agreed with the author at
+its start, who took Claude's recommendation on every choice):
+- **Public, widely used libraries for the page**, so it does not look
+  hand-made: React, react-three-fiber and drei over three.js, Mantine,
+  compiled by Vite. **JavaScript, not TypeScript**: one new language at a
+  time for the author; the logic is tested.
+- **The compiled page lives in the repository** (`tribuna/web_next/`, then
+  `tribuna/web/`): Jineta runs, and phase 19's `.exe` is built, without
+  Node.js. The price is a generated file in Git; `build.json` and its test
+  make sure it is the page its sources make, and fixed file names keep a
+  rebuild to the same files.
+- **The new page beside the old one** (`--next`) until it does all the old
+  one does (step 4): the viewer works at every commit.
+- **Labels are sprites in the scene, not DOM over it** (drei's `Html` lost
+  its first element; a sprite is drawn with the scene, so it is filmed).
+- **Real models where a source is open, the file's shape otherwise**: the
+  X500 from the same Gazebo model its physics numbers come from; the Iris
+  from PX4-SITL_gazebo-classic despite its repository having no licence
+  file (loose end 88).
+- **`taller train`'s defaults wait for phase 19**, when the app starts
+  trainings (loose ends 81, 85, 87).
 
 Phase 17 (the final README and the demo; agreed with the author at its
 start, who asked for Claude's recommendation on each choice, aiming at the
@@ -5685,9 +5811,28 @@ Phase 6c (Kalman filter):
       the author's computer (in Claude's workspace two courses on two
       workers took the time of one); PPO's courses still go one at a time.
   81. `taller train`'s default (737 280 steps of PPO over every core) is
-      phase 16's recipe; its time on the author's computer is not measured
-      (0.6 min for one update with two workers in Claude's workspace; 2-3
-      min for the whole default there in phase 16).
+      phase 16's recipe. Measured on the author's computer (December 2026,
+      after phase 17; X500, first course, the defaults): 5 min 28 s with
+      16 workers (`os.cpu_count()` counts logical cores: 8 physical, two
+      threads each); whether 8 workers would be as fast is not measured.
+      The teacher 97.3 % of 256 drawn drones in 6.84 s, the policy 90.2 %
+      in 6.79 s (3.5 % crashed after the finish, 0.4 % did not stop),
+      closest approach 2.1 cm: worse than its teacher (loose end 85).
+  85. `taller train`'s default makes a policy worse than its teacher on
+      the first course with the X500 (90.2 % against 97.3 %, loose end
+      81); phase 16's 2.95 M steps gave 98.8 %. To decide (phase 19): a
+      default of ~3 M steps (four times as long, ~22 min there if time
+      grows with the steps: not measured), or a warning when the policy
+      finishes fewer drones than its teacher, or both.
+  86. The viewer's list of drones runs off the screen with 64 drones
+      (`taller train`'s recordings): to fix in phase 18 with a summary on
+      top and a list that scrolls.
+  87. `taller train` says its progress once per stage, not continuously,
+      and refuses an existing run folder with no way to write over it
+      (`--overwrite`): both for phase 19, when the app starts trainings.
+  88. The Iris's 3D model (PX4-SITL_gazebo-classic, `models/iris`) comes
+      from a repository with no licence file; its `package.xml` says BSD.
+      Used with that noted; to replace if its licence is ever questioned.
   82. The demo's chase shot looks down on the drones from 4.5 m above:
       lower, the camera passed behind the pillar (seen). A camera that
       avoids the course's solids is not written; the film's camera knows
@@ -5747,12 +5892,12 @@ Phase 6c (Kalman filter):
   test run and its mistakes made on purpose; the author's runs read from his
   computer (read-only) for the demo and the policies; the demo filmed there
   with Chrome (Playwright) and ffmpeg.
-- Next: the drone's thrust as an observation, so a policy can be faster than
-  the weakest drone's lap (loose ends 70, 76, 77: PX4's hover thrust
-  estimate, whether it reaches a companion computer over MAVLink, and a
-  teacher timed for each drawn drone); then a real drone
-  (`riendas/FIRST_FLIGHTS.md`). New chat in the Project: "Seguimos con
-  Jineta, fase 18: <tema>".
+- Phase 17 applied on the author's computer (December 2026); `taller
+  train` run there with its defaults (loose end 81).
+- Next (agreed at the end of phase 17, section 5): phase 18, the new
+  interface and real 3D models; 19, Jineta as a program with a menu; 20,
+  the drone's thrust as an observation (loose ends 70, 76, 77); 21, the
+  first real drone (`riendas/FIRST_FLIGHTS.md`).
 
 ## 8. Working with Claude
 
