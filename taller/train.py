@@ -1,0 +1,213 @@
+"""From a course file and a drone file to a policy that flies them (phase 17).
+
+    python -m taller train courses/first_course.yaml drones/x500.yaml
+    python -m taller train courses/mine.yaml drones/my_quad.yaml --steps 3e6
+
+What phase 16 makes true, in one command, with nothing tuned by hand:
+  1. the files are read and checked as a training reads them (`taller check`);
+  2. the automatic teacher plans its path through the gates, clear of
+     everything by the drone's reach, and times it for the weakest drone the
+     drone file's ranges draw (or the course is refused, and says why);
+  3. the teacher flies 256 drawn drones it never planned for (its laps of the
+     first `--swarm` recorded: `1_teacher`);
+  4. a policy copies it from 96 other drawn drones, and PPO refines the copy
+     for `--steps` steps in the drone's randomised lab over PX4's rate loop,
+     the stop after the finish included (`picadero.teacher.learn`; its
+     evaluations recorded: `2_training`);
+  5. the best agent flies the same 256 drawn drones (its first `--swarm`
+     recorded together: `3_policy`), and is kept as `policy.npz`, with its
+     world (course, drone, realism): what `riendas` flies through PX4.
+
+Everything goes to `--out` (by default `runs/<drone>_<course file>`), which
+must not hold an earlier run (the viewer would play both). Then:
+
+    python -m tribuna <out>                       # the teacher, the training, the swarm
+    python -m riendas.standin --agent <out>/policy.npz   # PX4 played by Jineta ...
+    python -m riendas --agent <out>/policy.npz           # ... and the policy through it
+
+The default `--steps` (737 280: 24 updates of PPO) is the recipe measured in
+phase 16, a few minutes with 8 workers; 3 M steps flew the X500 on the first
+course better (98.8 % of the drawn drones against 92.2 %, phase 16).
+"""
+
+import os
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from jineta.campo.course import Course
+from jineta.escuadron.referee import FINISHED
+from jineta.picadero.drone import Drone
+from jineta.picadero.env import CourseEnv
+from jineta.picadero.finish import StopAfterFinish
+from jineta.picadero.plan import PlanError
+from jineta.picadero.recording import (
+    Recording,
+    drone_shape,
+    laps_from_flight,
+    write_recording,
+)
+from jineta.picadero.schedule import plan_words
+from jineta.picadero.teacher import (
+    DEMONSTRATORS,
+    MEASURE_SEED,
+    AutoTeacher,
+    learn,
+    teacher_lab,
+)
+from jineta.picadero.training import (
+    LAPS_FOLDER,
+    after_finish,
+    endings,
+    evaluate_drawn,
+    fly,
+    save_recording,
+)
+from jineta.picadero.world import realism_label
+from taller.check import check, read
+
+STEPS = 737_280  # phase 16's recipe: 24 updates of 96 drones x 320 commands
+MEASURED = 256  # drawn drones the teacher and the policy are measured on
+SWARM = 64  # of them, recorded to be watched
+TEACHER, TRAINING, POLICY = "1_teacher", "2_training", "3_policy"
+POLICY_FILE = "policy.npz"
+
+
+def default_workers(drones: int = DEMONSTRATORS, cores: int | None = None) -> int:
+    """The most processes that share `drones` evenly and fit the cores (a
+    training splits its drones evenly over its workers)."""
+    if cores is None:
+        cores = os.cpu_count() or 1
+    return max(w for w in range(1, max(cores, 1) + 1) if drones % w == 0)
+
+
+def default_out(course_file: Path, drone: Drone) -> Path:
+    return Path("runs") / f"{drone.name}_{Path(course_file).stem}"
+
+
+def measured_words(label: str, status, times, crossed, n: int) -> str:
+    """One line of a measure: the share that finishes and stops, the lap time,
+    and the laps that crossed the finish and did not stop."""
+    done = np.asarray(status) == FINISHED
+    line = f"{label}: {100 * np.mean(done):.1f} % of {n} drawn drones finish and stop"
+    if np.any(done):
+        line += f", in {np.mean(np.asarray(times)[done]):.2f} s on average"
+    extra = after_finish(endings(status, crossed), n)
+    return line + (f" ({extra})" if extra else "")
+
+
+def run(
+    course_file: Path,
+    drone_file: Path,
+    out: Path | None = None,
+    steps: int = STEPS,
+    workers: int | None = None,
+    swarm: int = SWARM,
+    seed: int = 0,
+    say: Callable[[str], Any] = print,
+    measured: int = MEASURED,
+) -> int:
+    """Everything above; returns 0, or 1 when a file is wrong, the course is
+    refused or `out` holds an earlier run (each said, nothing trained).
+    `measured`: the drawn drones the teacher and the policy are measured on
+    (256; fewer in the tests)."""
+    begin = time.perf_counter()
+    lines, ok = check([Path(course_file), Path(drone_file)])
+    say("\n".join(lines))
+    if not ok:
+        say("Not trained: see the errors above.")
+        return 1
+    kinds = [read(Path(f)) for f in (course_file, drone_file)]
+    if [k[0] for k in kinds] != ["course", "drone"]:
+        say("Not trained: give a course file, then a drone file.")
+        return 1
+    course: Course = kinds[0][1]
+    drone: Drone = kinds[1][1]
+    out = default_out(course_file, drone) if out is None else Path(out)
+    if out.exists() and any(out.iterdir()):
+        say(f"Not trained: {out} holds an earlier run (another --out, or delete it).")
+        return 1
+    path, words = plan_words(course, drone)
+    say(words)
+    if path is None:
+        say("Not trained: the automatic teacher cannot fly this course.")
+        return 1
+    workers = default_workers() if workers is None else workers
+    stop = StopAfterFinish()
+    realism = teacher_lab(drone)
+    shape = drone_shape(drone.profile)
+    label = realism_label(realism, stop)
+    effects = {"realism": realism, "profile": drone.profile, "stop": stop}
+
+    # The teacher on the drones the policy will be measured on.
+    env = CourseEnv(course, n=measured, **effects)
+    try:
+        teacher = AutoTeacher(env)
+    except PlanError as error:  # planned above: only if the planner changed
+        say(f"Not trained: {error}")
+        return 1
+    flown = env.n
+    lap = fly(teacher, env, seed=MEASURE_SEED, record=True)
+    say(
+        measured_words(
+            "The teacher", lap["status"], lap["lap_time"], lap["crossed"], flown
+        )
+    )
+    keep = range(min(swarm, flown))
+    laps = laps_from_flight(lap, keep, [f"drawn drone {i + 1}" for i in keep])
+    info = {"teacher": True, "drone": drone.name, "flown_in": label}
+    recording = Recording(0, (course,), shape, tuple(laps), info, (path,))
+    write_recording(out / TEACHER / LAPS_FOLDER, f"{0:012d}", recording)
+
+    # The copy, then PPO.
+    say(
+        f"Learning from it: {steps:,} steps of PPO over {workers} worker(s) "
+        f"(watch: python -m tribuna {out})"
+    )
+
+    def report(row: dict[str, Any]) -> None:
+        if row.get("eval_status") is None:
+            return
+        lap_time = row.get("eval_lap_time")
+        timed = f" in {lap_time:.2f} s" if lap_time and np.isfinite(lap_time) else ""
+        say(
+            f"  {row['steps'] / 1e6:5.2f} M steps, {row['seconds']:5.0f} s: "
+            f"{row['eval_status']} drawn drones{timed}"
+        )
+
+    best, _ = learn(
+        course, drone, steps, out / TRAINING, workers=workers, stop=stop,
+        seed=seed, report=report,
+    )  # fmt: skip
+    best.save(out / POLICY_FILE)
+
+    # The best agent on the same drawn drones, the first `swarm` recorded.
+    result = evaluate_drawn(
+        best, course, measured, MEASURE_SEED, record=swarm > 0, keep=swarm, **effects
+    )
+    words = measured_words(
+        "The policy", result.statuses, result.lap_times, result.crossed, measured
+    )
+    say(words)
+    done = np.isfinite(result.lap_times)
+    if np.any(done):
+        closest = 100 * float(np.min(result.clearances[done]))
+        say(f"  closest to anything, of those: {closest:.1f} cm")
+    if swarm > 0:
+        save_recording(
+            out / POLICY, best, (course,), result.laps, shape,
+            {"swarm": True, "flown_in": label}, (path,),
+        )  # fmt: skip
+    minutes = (time.perf_counter() - begin) / 60.0
+    say(
+        f"Done in {minutes:.1f} min. The policy, with its world: "
+        f"{out / POLICY_FILE}\n"
+        f"  watch it:            python -m tribuna {out}\n"
+        f"  fly it through PX4:  python -m riendas.standin --agent "
+        f"{out / POLICY_FILE}  (and in another window: python -m riendas "
+        f"--agent {out / POLICY_FILE})"
+    )
+    return 0

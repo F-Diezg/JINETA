@@ -53,10 +53,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from jineta.campo.course import Course
 from jineta.core.environment import GRAVITY
 from jineta.jinete.profiles import MultirotorProfile
 from jineta.picadero.drone import Drone
-from jineta.picadero.plan import CoursePath
+from jineta.picadero.plan import CoursePath, PlanError, plan_path
 from jineta.picadero.randomization import Randomization
 
 SPEED_CAP = 40.0  # m/s: the bisection's upper end, far above any indoor speed
@@ -358,3 +359,27 @@ class Schedule:
 
     def speed_at(self, s: np.ndarray) -> np.ndarray:
         return np.interp(s, self.plan.path.s, self.speed)
+
+
+def teacher_schedule(plan: CoursePath, budget: Budget) -> Schedule:
+    """The automatic teacher's schedule along a planned path: the fastest for
+    the budget, coming to rest half way down the stop run (phase 16, step 5:
+    the other half kept for the drones that brake worse)."""
+    run = plan.path.length - plan.finish_s
+    return Schedule(plan, budget, rest=plan.finish_s + run / 2)
+
+
+def plan_words(course: Course, drone: Drone) -> tuple[np.ndarray | None, str]:
+    """(Phase 17: what a preview and `taller train` say before flying.) The
+    teacher's path through the course for the drone (points to draw)
+    and a line about it: its length and its schedule's lap time, or why the
+    course is refused (no path)."""
+    try:
+        plan = plan_path(course, drone.profile)
+    except PlanError as error:
+        return None, f"refused: {error}"
+    schedule = teacher_schedule(plan, Budget.of(drone))
+    return plan.polyline(), (
+        f"the teacher's path {plan.finish_s:.1f} m to the finish, "
+        f"{schedule.finish_time:.2f} s for the weakest drawn {drone.name}"
+    )

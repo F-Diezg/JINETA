@@ -1,18 +1,24 @@
-"""python -m taller: make and check course and drone files (phase 15).
+"""python -m taller: make and check course and drone files (phase 15), and
+train a policy from them (phase 17).
 
     python -m taller check courses/first_course.yaml drones/x500.yaml
     python -m taller new course courses/warehouse.yaml
     python -m taller new drone drones/my_quad.yaml
+    python -m taller train courses/first_course.yaml drones/x500.yaml
 
 `check` exits with 1 when something is wrong (so a script can stop on it);
-`new` never writes over a file.
+`new` never writes over a file; `train` (`taller.train`) checks the files,
+plans, learns from the automatic teacher and measures, or says why not.
 """
 
 import argparse
 import sys
 from pathlib import Path
 
+from jineta.picadero.teacher import DEMONSTRATORS
+from taller import train
 from taller.check import check, template
+from taller.train import STEPS, SWARM
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -27,8 +33,37 @@ def main(argv: list[str] | None = None) -> int:
     making = commands.add_parser("new", help="write a template to change")
     making.add_argument("kind", choices=("course", "drone"))
     making.add_argument("file", type=Path)
+    training = commands.add_parser(
+        "train", help="from a course and a drone file to a policy that flies them"
+    )
+    training.add_argument("course", type=Path, help="a course file")
+    training.add_argument("drone", type=Path, help="a drone file")
+    training.add_argument(
+        "--steps", type=float, default=STEPS, help="of PPO after the copy"
+    )
+    training.add_argument(
+        "--workers", type=int, help="processes (default: as many as the cores)"
+    )
+    training.add_argument(
+        "--swarm", type=int, default=SWARM, help="drawn drones recorded to watch"
+    )
+    training.add_argument("--seed", type=int, default=0)
+    training.add_argument("--out", type=Path, help="default runs/<drone>_<course>")
     args = parser.parse_args(argv)
 
+    if args.command == "train":
+        if args.steps < 1 or args.swarm < 0:
+            parser.error("--steps must be >= 1 and --swarm >= 0")
+        if args.workers is not None and (
+            args.workers < 1 or DEMONSTRATORS % args.workers
+        ):
+            parser.error(
+                f"--workers must divide {DEMONSTRATORS}: 1, 2, 3, 4, 6, 8, ..."
+            )
+        return train.run(
+            args.course, args.drone, args.out, int(args.steps), args.workers,
+            args.swarm, args.seed,
+        )  # fmt: skip
     if args.command == "check":
         lines, ok = check(args.files)
         print("\n".join(lines))

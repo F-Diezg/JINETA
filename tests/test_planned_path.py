@@ -18,11 +18,11 @@ from jineta.picadero.recording import (
     recording_to_dict,
     write_recording,
 )
-from jineta.picadero.schedule import Budget
-from jineta.picadero.teacher import AutoTeacher, teacher_schedule
+from jineta.picadero.schedule import Budget, plan_words, teacher_schedule
+from jineta.picadero.teacher import AutoTeacher
 from tests.test_plan import circle, course
 from tests.test_recording import COURSE, POLICY
-from tribuna.preview import plan_words, preview
+from tribuna.preview import preview
 
 FIRST = load_course("courses/first_course.yaml")
 X500 = load_drone("drones/x500.yaml")

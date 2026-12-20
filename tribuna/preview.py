@@ -21,25 +21,8 @@ import numpy as np
 from jineta.campo.course import Course
 from jineta.jinete.contact import resting_height
 from jineta.picadero.drone import Drone
-from jineta.picadero.plan import PlanError, plan_path
 from jineta.picadero.recording import Lap, Recording, drone_shape
-from jineta.picadero.schedule import Budget
-from jineta.picadero.teacher import teacher_schedule
-
-
-def plan_words(course: Course, drone: Drone) -> tuple[np.ndarray | None, str]:
-    """The teacher's path through the course for the drone (points to draw)
-    and a line about it: its length and its schedule's lap time, or why the
-    course is refused (no path)."""
-    try:
-        plan = plan_path(course, drone.profile)
-    except PlanError as error:
-        return None, f"refused: {error}"
-    schedule = teacher_schedule(plan, Budget.of(drone))
-    return plan.polyline(), (
-        f"the teacher's path {plan.finish_s:.1f} m to the finish, "
-        f"{schedule.finish_time:.2f} s for the weakest drawn {drone.name}"
-    )
+from jineta.picadero.schedule import plan_words
 
 
 def preview(course: Course, drone: Drone) -> Recording:

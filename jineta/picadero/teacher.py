@@ -52,30 +52,32 @@ realism's ranges.
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
+from jineta.campo.course import Course
 from jineta.core.environment import GRAVITY
 from jineta.doma.policy import Agent
+from jineta.doma.ppo import PPOSettings
 from jineta.escuadron import quaternion
 from jineta.escuadron.control import BatchAttitudeController, BatchVelocityController
+from jineta.picadero.drone import Drone
 from jineta.picadero.env import CourseEnv
+from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.imitation import imitate
-from jineta.picadero.plan import CoursePath, plan_path
+from jineta.picadero.plan import plan_path
 from jineta.picadero.randomization import NONE, Randomization
-from jineta.picadero.schedule import Budget, Schedule
+from jineta.picadero.realism import RANDOMISED_PX4_LAB, Realism
+from jineta.picadero.schedule import Budget, Schedule, teacher_schedule
+from jineta.picadero.training import TRAINING_MARGIN, TRAINING_WEIGHTS, train
+from jineta.picadero.world import realism_for
 
 WINDOW = 1.0  # m of path searched ahead for a drone's progress
 STEEP = 0.5  # a tangent with less horizontal part than this sets no heading
-
-
-def teacher_schedule(plan: CoursePath, budget: Budget) -> Schedule:
-    """The teacher's schedule along a planned path: the fastest for the
-    budget, coming to rest half way down the stop run (phase 16, step 5: the
-    other half kept for the drones that brake worse)."""
-    run = plan.path.length - plan.finish_s
-    return Schedule(plan, budget, rest=plan.finish_s + run / 2)
 
 
 def _mean(ranges: Randomization, name: str) -> float:
@@ -235,3 +237,79 @@ def teach(env: CourseEnv, seed: int = 0, noise: float = 0.06) -> Agent:
         teacher_thrust_to_weight=schedule.budget.thrust_to_weight,
     )
     return agent
+
+
+# ---- the whole recipe (phase 17) ---------------------------------------------------
+#
+# From a course and a drone to a policy, as `train_realism --teacher`,
+# `teacher_survey` and `taller train` run it: the drone's randomised lab over
+# PX4's rate loop (`RANDOMISED_PX4_LAB` with the drone file's ranges and PX4
+# parameters), the copy of the teacher flying 96 drones of it, then PPO with
+# the other assistant's settings (phase 15b), the same for every drone and
+# course: rollouts of 320 commands (6.4 s), the normaliser fixed, the policy's
+# spread 0.035, a time weight of 1.5 against a crash of 12 and 1 per metre
+# flown after the finish, an evaluation every 4 updates on 64 drawn drones,
+# the copy itself competing for `best.npz`.
+
+TEACHER_PPO = PPOSettings(
+    learning_rate=1.5e-4,
+    rollout_steps=320,
+    minibatch_size=2048,
+    gamma=0.997,
+    gae_lambda=0.99,
+    freeze_normalizer=True,
+)
+TEACHER_EXPLORATION = 0.035  # the policy's spread when PPO starts
+TEACHER_WEIGHTS = replace(TRAINING_WEIGHTS, time=1.5, crash=12.0, overrun=1.0)
+DEMONSTRATORS = 96  # drones the teacher flies for its copy
+# The drawn drones a policy is measured on, never flown in training (which
+# judges with seed 0): `train_realism`'s 256 since phase 12.
+MEASURE_SEED = 12345
+TEACHER_SEED = 17  # the demonstrations' draws: the training's seed plus this
+
+
+def teacher_lab(drone: Drone) -> Realism:
+    """The world a drone learns in: its randomised lab over PX4's rate loop."""
+    return realism_for(drone, RANDOMISED_PX4_LAB)
+
+
+def learn(
+    course: Course,
+    drone: Drone,
+    steps: int,
+    out: str | Path,
+    agent: Agent | None = None,
+    n: int = DEMONSTRATORS,
+    workers: int = 1,
+    stop: StopAfterFinish | None = None,
+    seed: int = 0,
+    record: bool = True,
+    report: Callable[[dict[str, Any]], None] | None = None,
+    realism: Realism | None = None,
+) -> tuple[Agent, Any]:
+    """A policy for a drone on a course, from the two alone (see above): the
+    teacher's copy (or `agent`, one already made), then `steps` of PPO with
+    n drones over `workers` processes in `out` (`training.train`, the
+    planned path kept in its recordings). Returns the best agent (it keeps
+    its world) and its evaluation. A PlanError says why the course is
+    refused; a ValueError, that no demonstration finished. `realism`: the
+    teacher's lab unless given (`train_realism --teacher` without
+    `--px4-loop` gives the lab over Jineta's rate loop)."""
+    realism = teacher_lab(drone) if realism is None else realism
+    path = plan_path(course, drone.profile).polyline()
+    if agent is None:
+        demo = CourseEnv(
+            course, n=DEMONSTRATORS, realism=realism, profile=drone.profile, stop=stop
+        )
+        try:
+            agent = teach(demo, seed=seed + TEACHER_SEED)
+        finally:
+            demo.close()
+    agent.policy.log_std[:] = np.log(TEACHER_EXPLORATION)
+    return train(
+        course, steps, out, n=n, seed=seed, settings=TEACHER_PPO,
+        weights=TEACHER_WEIGHTS, evaluate_every=4, agent=agent,
+        margin=TRAINING_MARGIN, report=report, workers=workers,
+        realism=realism, stop=stop, record=record, drone=drone,
+        judge_initial=True, path=path,
+    )  # fmt: skip

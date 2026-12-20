@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 
 from examples import train_realism
+from examples.iris_course import COURSE_FILE
+from jineta.campo.course import load_course
 from jineta.doma.policy import Agent
 from jineta.doma.ppo import PPOSettings
 from jineta.picadero.baseline import BaselineAgent, BaselineSettings
@@ -15,6 +17,7 @@ from jineta.picadero.drone import load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.imitation import fit_actions, imitate
+from jineta.picadero.plan import plan_path
 from jineta.picadero.realism import RANDOMISED_PX4_LAB
 from jineta.picadero.teacher import AutoTeacher, teach
 from jineta.picadero.training import evaluate_drawn, fly, run_training
@@ -213,7 +216,8 @@ def test_the_command_line_imitates_the_teacher_then_refines(
         return kwargs["agent"], None
 
     monkeypatch.setattr(train_realism, "teach", imitate)
-    monkeypatch.setattr(train_realism, "train", train)
+    # PPO is the teacher's recipe (phase 17: `picadero.teacher.learn`).
+    monkeypatch.setattr("jineta.picadero.teacher.train", train)
     monkeypatch.setattr(train_realism, "measure", lambda *a, **k: None)
     monkeypatch.setattr(
         train_realism,
@@ -239,7 +243,11 @@ def test_the_command_line_imitates_the_teacher_then_refines(
     assert kwargs["settings"].freeze_normalizer and kwargs["judge_initial"]
     assert kwargs["settings"].rollout_steps == 320 and kwargs["evaluate_every"] == 4
     assert kwargs["weights"].time == 1.5 and kwargs["weights"].crash == 12.0
+    assert kwargs["weights"].overrun == 1.0
     np.testing.assert_allclose(np.exp(small.policy.log_std), 0.035)
+    # The planned path, for the viewer (phase 17).
+    planned = plan_path(load_course(COURSE_FILE), X500.profile).polyline()
+    np.testing.assert_array_equal(kwargs["path"], planned)
     assert kwargs["realism"] == X500_LAB and kwargs["drone"].same_as(X500)
     assert kwargs["margin"] == 0.05
     assert calls["measured"] == [stop]

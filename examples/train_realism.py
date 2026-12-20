@@ -76,13 +76,13 @@ from jineta.campo.course import Course, load_course
 from jineta.doma.policy import Agent
 from jineta.doma.ppo import PPOSettings
 from jineta.escuadron.referee import FINISHED
+from jineta.picadero import teacher
 from jineta.picadero.baseline import BaselineAgent, BaselineSettings
 from jineta.picadero.drone import IRIS_DRONE, Drone, load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
-from jineta.picadero.plan import plan_path
 from jineta.picadero.realism import IDEAL, RANDOMISED_LAB, RANDOMISED_PX4_LAB, Realism
-from jineta.picadero.teacher import AutoTeacher, teach
+from jineta.picadero.teacher import AutoTeacher, learn, teach
 from jineta.picadero.training import (
     TRAINING_MARGIN,
     TRAINING_WEIGHTS,
@@ -97,19 +97,12 @@ from jineta.picadero.world import realism_for
 STOP = StopAfterFinish()
 # The baseline's best settings on the first course (examples.baseline_course).
 BASELINE = BaselineSettings(5.0, 8.0, 5.0, 3.0, approach=2.0)
-MEASURE_SEED = 12345  # drones never flown in training (which judges with seed 0)
-# PPO after the automatic teacher's imitation (phase 16): the settings the other
-# assistant's timed teacher was refined with (phase 15b), the learner's, the
-# same for every drone and course.
-TEACHER_PPO = PPOSettings(
-    learning_rate=1.5e-4,
-    rollout_steps=320,
-    minibatch_size=2048,
-    gamma=0.997,
-    gae_lambda=0.99,
-    freeze_normalizer=True,
-)
-TEACHER_EXPLORATION = 0.035  # the policy's spread when PPO starts
+MEASURE_SEED = teacher.MEASURE_SEED  # drones never flown in training
+# PPO after the automatic teacher's imitation: its settings live with the
+# teacher (`picadero.teacher.learn`, phase 17), the same for every drone and
+# course; their names stay here for older scripts.
+TEACHER_PPO = teacher.TEACHER_PPO
+TEACHER_EXPLORATION = teacher.TEACHER_EXPLORATION
 
 
 def measure(
@@ -221,11 +214,12 @@ def main() -> None:
     if args.teacher:
         print("Learning from the automatic teacher in the target lab", flush=True)
         demo = CourseEnv(
-            course, n=96, realism=realism, profile=drone.profile, stop=stop
-        )
+            course, n=teacher.DEMONSTRATORS, realism=realism,
+            profile=drone.profile, stop=stop,
+        )  # fmt: skip
         try:
             # Its own draws, apart from PPO's (seed) and the validation's.
-            agent = teach(demo, seed=args.seed + 17)
+            agent = teach(demo, seed=args.seed + teacher.TEACHER_SEED)
         finally:
             demo.close()
         print(
@@ -233,13 +227,10 @@ def main() -> None:
             f"{agent.info['teacher_lap_time']:.2f} s for the weakest drone)",
             flush=True,
         )
-        agent.policy.log_std[:] = np.log(TEACHER_EXPLORATION)
-        teacher_weights = dataclasses.replace(weights, time=1.5, crash=12.0)
-        agent, _ = train(
-            course, int(args.refine), f"{args.out}/margin", seed=args.seed,
-            settings=TEACHER_PPO, margin=TRAINING_MARGIN, judge_initial=True,
-            evaluate_every=4, agent=agent, **{**common, "weights": teacher_weights},
-            path=plan_path(course, drone.profile).polyline(),
+        agent, _ = learn(
+            course, drone, int(args.refine), f"{args.out}/margin", agent=agent,
+            n=args.drones, workers=args.workers, stop=stop, seed=args.seed,
+            record=not args.no_record, report=report, realism=realism,
         )  # fmt: skip
     elif args.start:
         agent = Agent.load(args.start)

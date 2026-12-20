@@ -35,7 +35,6 @@ stopping.
 
 import argparse
 import csv
-import dataclasses
 import multiprocessing as mp
 import os
 import time
@@ -45,7 +44,7 @@ from pathlib import Path
 import numpy as np
 
 from examples.iris_course import COURSE_FILE
-from examples.train_realism import MEASURE_SEED, STOP, TEACHER_EXPLORATION, TEACHER_PPO
+from examples.train_realism import MEASURE_SEED, STOP
 from jineta.campo.course import Course, load_course
 from jineta.doma.policy import Agent
 from jineta.escuadron.referee import FINISHED
@@ -53,7 +52,7 @@ from jineta.picadero.courses import random_course
 from jineta.picadero.drone import Drone, load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
-from jineta.picadero.plan import PlanError, plan_path
+from jineta.picadero.plan import PlanError
 from jineta.picadero.realism import RANDOMISED_PX4_LAB, Realism
 from jineta.picadero.recording import (
     Recording,
@@ -61,17 +60,20 @@ from jineta.picadero.recording import (
     laps_from_flight,
     write_recording,
 )
-from jineta.picadero.teacher import AutoTeacher, teach
+from jineta.picadero.teacher import (
+    DEMONSTRATORS,
+    TEACHER_SEED,
+    AutoTeacher,
+    learn,
+    teach,
+)
 from jineta.picadero.training import (
     LAPS_FOLDER,
     RECORDED_LAPS,
-    TRAINING_MARGIN,
-    TRAINING_WEIGHTS,
     endings,
     evaluate_drawn,
     fly,
     save_recording,
-    train,
 )
 from jineta.picadero.world import World, realism_for, realism_label, world_info
 
@@ -158,7 +160,8 @@ def teach_one(job: Job) -> dict:
         teacher_laps = Recording(0, (job.course,), shape, laps, info, paths)
         write_recording(job.folder / TEACHER / LAPS_FOLDER, f"{0:012d}", teacher_laps)
     try:
-        agent = teach(CourseEnv(job.course, n=96, **effects), seed=job.seed + 17)
+        demo = CourseEnv(job.course, n=DEMONSTRATORS, **effects)
+        agent = teach(demo, seed=job.seed + TEACHER_SEED)
     except ValueError as error:  # no demonstration finished
         row.update(refused=str(error), seconds=round(time.perf_counter() - begin))
         return row
@@ -187,21 +190,18 @@ def teach_one(job: Job) -> dict:
 
 
 def refine_one(job: Job, row: dict, refine: int, workers: int) -> dict:
-    """PPO on the copy kept by `teach_one` for `refine` steps (as
-    `train_realism --teacher`), in `job.folder / PPO_STAGE` (its log, its
+    """PPO on the copy kept by `teach_one` for `refine` steps
+    (`picadero.teacher.learn`, as `train_realism --teacher`; phase 17: with
+    its overrun penalty of 1 per metre after the finish, which phase 16's
+    survey left at 0), in `job.folder / PPO_STAGE` (its log, its
     agents and, with laps, its evaluations' laps), and the best agent on the
     same drawn drones."""
     begin = time.perf_counter()
     drone, realism, stop = world_of(job)
-    agent = Agent.load(job.folder / COPY_AGENT)
-    agent.policy.log_std[:] = np.log(TEACHER_EXPLORATION)
-    best, _ = train(
-        job.course, refine, job.folder / PPO_STAGE,
-        seed=job.seed, settings=TEACHER_PPO, margin=TRAINING_MARGIN,
-        judge_initial=True, evaluate_every=4, agent=agent, n=96,
-        realism=realism, stop=stop, workers=workers, record=job.laps > 0,
-        weights=dataclasses.replace(TRAINING_WEIGHTS, time=1.5, crash=12.0),
-        drone=drone, path=plan_path(job.course, drone.profile).polyline(),
+    best, _ = learn(
+        job.course, drone, refine, job.folder / PPO_STAGE,
+        agent=Agent.load(job.folder / COPY_AGENT), workers=workers, stop=stop,
+        seed=job.seed, record=job.laps > 0, realism=realism,
     )  # fmt: skip
     effects = {"realism": realism, "profile": drone.profile, "stop": stop}
     ppo = evaluate_drawn(best, job.course, job.drones, MEASURE_SEED, **effects)

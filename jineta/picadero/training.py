@@ -329,19 +329,20 @@ def evaluate_drawn(
     n: int = 64,
     seed: int = 0,
     record: bool = False,
+    keep: int = RECORDED_LAPS,
     **env_kwargs: Any,
 ) -> DrawnEvaluation:
     """The mean action flown by n drones at once (their draws seeded): how many
     of the drones the policy flies, and how fast; with `record`, the laps of
-    the first `RECORDED_LAPS` drones are kept (`laps`)."""
+    the first `keep` drones are kept (`laps`; `RECORDED_LAPS` by default)."""
     lap = fly(agent, CourseEnv(course, n=n, **env_kwargs), seed=seed, record=record)
     finished = lap["status"] == FINISHED
     times = np.where(finished, lap["lap_time"], np.nan)
     laps: tuple[Lap, ...] = ()
     if record:
-        keep = range(min(n, RECORDED_LAPS))
+        kept = range(min(n, keep))
         laps = tuple(
-            laps_from_flight(lap, keep, [f"drawn drone {i + 1}" for i in keep])
+            laps_from_flight(lap, kept, [f"drawn drone {i + 1}" for i in kept])
         )
     return DrawnEvaluation(
         success_rate=float(np.mean(finished)),
