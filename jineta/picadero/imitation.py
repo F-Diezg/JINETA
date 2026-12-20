@@ -1,12 +1,16 @@
-"""Start a policy by imitating the classical path follower (phase 15b).
+"""Start a policy by imitating a teacher (phase 15b; any teacher since phase
+16, the automatic one in training: `picadero.teacher`).
 
 Imitation (behaviour cloning): instead of finding by trial and error how to
-fly, a new policy first copies a teacher. The teacher, the path follower of
-`picadero.baseline`, flies drones of the target lab through the same interface
-as a policy (`BaselineAgent`, reading the onboard estimate); its commands and
-the observations a policy would get are collected, and the policy's network is
-fitted to give the teacher's command for each observation (least squares, with
-Adam). PPO then starts from a policy that already flies and only refines it.
+fly, a new policy first copies a teacher. The teacher flies drones of the
+target lab through the same interface as a policy (reading the onboard
+estimate, giving thrust and body rates); its commands and the observations a
+policy would get are collected, and the policy's network is fitted to give
+the teacher's command for each observation (least squares, with Adam). PPO
+then starts from a policy that already flies and only refines it. In phase
+15b the teacher was the path follower of `picadero.baseline` slowed down to 3
+m/s, chosen by hand for the X500 on the first course; since phase 16 it is
+the automatic teacher, planned from the drone's and the course's files.
 
 Two details make the copy fly on its own. The commands sent during collection
 carry noise, so the drones leave the teacher's path a little and the teacher
@@ -16,27 +20,18 @@ fitted on the demonstrations and kept fixed while PPO refines the policy
 (`PPOSettings.freeze_normalizer`): moved under a trained network, it changes
 what the network sees.
 
-The path follower has no stopping manoeuvre, so it demonstrates laps that end
-at the last gate (`CourseEnv(stop=None)`).
+A teacher that stops after the finish (the automatic one does) demonstrates
+the stop too, when the environment asks for it (`CourseEnv(stop=...)`).
 """
+
+from collections.abc import Callable
 
 import numpy as np
 
 from jineta.doma.network import Adam
 from jineta.doma.policy import Agent
 from jineta.escuadron.referee import FINISHED
-from jineta.picadero.baseline import BaselineAgent, BaselineSettings
 from jineta.picadero.env import CourseEnv
-
-# The teacher for the X500 on the first course: the path follower slowed down.
-# Measured in the X500's randomised lab over PX4's rate loop (256 drawn drones,
-# seeds 12345 and 45678, no stop): 254/256 and 256/256 finish, in 8.62 s on
-# average. The settings that `train_realism` measures the Iris with (5 m/s,
-# 8 m/s^2 in corners, 5 m/s^2 braking) finish 18 % of the same drones: at that
-# speed the weakest drawn X500s cannot hold their height in the turns.
-TEACHER = BaselineSettings(
-    cruise=3.0, lateral_accel=5.0, braking_accel=4.0, lookahead=3.0, approach=2.0
-)
 
 
 def fit_actions(
@@ -77,42 +72,39 @@ def fit_actions(
     return agent
 
 
-def imitate_baseline(
+def imitate(
     env: CourseEnv,
-    settings: BaselineSettings = TEACHER,
+    act: Callable[[np.ndarray], np.ndarray],
     seed: int = 0,
     steps: int = 550,
     epochs: int = 25,
     noise: float = 0.06,
 ) -> Agent:
-    """A new agent that imitates the path follower (`settings`) flying `env`'s
-    drones for `steps` commands each (50 Hz: 550 is 11 s, about a lap and a
-    half of the X500 on the first course; ended laps start again). Gaussian
-    noise of `noise` is added to the commands sent, not to the ones learned;
-    it is also the spread PPO starts exploring with. The agent's info keeps
-    its `steps` (observations learned from) and `demonstrations` (laps the
+    """A new agent that imitates a teacher (`act`: the observations of `env`'s
+    drones to their actions, as `Agent.act`) flying `env`'s drones for
+    `steps` commands each (50 Hz; ended laps start again). Gaussian noise of
+    `noise` is added to the commands sent, not to the ones learned; it is
+    also the spread PPO starts exploring with. The agent's info keeps its
+    `steps` (observations learned from) and `demonstrations` (laps the
     teacher finished). Use another environment for PPO.
     """
-    if env.stop is not None:
-        raise ValueError("the baseline cannot demonstrate a stop")
     if steps < 1 or epochs < 1 or not 0.0 < noise <= 1.0:
         raise ValueError("steps and epochs must be positive and noise in (0, 1]")
-    teacher = BaselineAgent(env, settings)
     rng = np.random.default_rng(seed)
     obs, _ = env.reset(seed=seed)
     observations = []
     actions = []
     finishes = 0
     for _ in range(steps):
-        target = teacher.act(obs)
+        target = act(obs)
         observations.append(obs)
         actions.append(target)
         obs, _, _, _, info = env.step(target + rng.normal(0.0, noise, target.shape))
         finishes += int(np.count_nonzero(info["status"] == FINISHED))
     if not finishes:
         raise ValueError(
-            "no demonstration finished, check the course and baseline settings "
-            "or collect more steps"
+            "no demonstration finished, check the course and the teacher or "
+            "collect more steps"
         )
     agent = fit_actions(
         np.vstack(observations),

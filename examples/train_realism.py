@@ -43,24 +43,21 @@ flies (`world.realism_for`); every agent keeps them. The first course's phase
 Iris.
 
 A drone of its own can start from a policy of another (`--start`, with
-`--px4-loop --warmup`), as the Iris's PX4 policy started from phase 11's. For
-the X500 that did not learn its randomised lab (phase 15: 20 M + 20 M, 20 M
-and 22 M steps on the author's computer, at most 0.4 % of 256 drawn drones):
-the Iris's policy leans 35-48 degrees within 0.6 s of the take-off, which
-the weaker half of the drawn X500s cannot do without sinking, and the policy
-cannot tell which drone it flies. `--imitate-baseline` (phase 15b) starts
-instead from a policy that imitates the path follower slowed down
-(`imitation.TEACHER`, chosen on the first course) flying 96 drones of the
-target lab, then refines it for `--refine` steps with the margin, its
-observation normaliser kept fixed, the imitated policy itself competing for
-`best.npz`; the teacher cannot stop, so it needs `--no-stop`. At the end the
-teacher is measured beside the agent, on the same drones (phase 15b, Claude's
-workspace: 1 min; the imitated policy finishes 256/256 in 8.65 s, the teacher
-254/256 in 8.62 s; PPO's 0.25 M steps only made it slower):
+`--px4-loop --warmup`), as the Iris's PX4 policy started from phase 11's; for
+the X500 that did not learn its randomised lab (phase 15), and a policy cannot
+tell which drone it flies. `--teacher` (phase 16) starts instead from a policy
+that imitates the automatic teacher (`picadero.teacher`: a path through the
+gates, timed for the weakest drone of the drone file's ranges, flown with its
+own loops; nothing tuned by hand) flying 96 drones of the target lab for a
+lap and a half, the stop included unless `--no-stop`; then PPO refines it for
+`--refine` steps with the margin (the observation normaliser kept fixed;
+rollouts of 320 commands, 6.4 s; a time weight of 1.5 and a crash penalty of
+12; an evaluation every 4 updates, the imitated policy itself competing for
+`best.npz`: the settings of the other assistant's timed teacher, phase 15b).
+At the end the teacher is measured beside the agent, on the same drones:
 
     python -m examples.train_realism --drone drones/x500.yaml --px4-loop
-        --imitate-baseline --no-stop --refine 245760 --drones 128
-        --out runs/x500_imitation
+        --teacher --refine 737280 --drones 96 --out runs/x500_teacher
 
 Every evaluation's laps (8 of its drawn drones) are recorded with the agent
 that flew them (phase 13; `--no-record` to keep none): `python -m tribuna
@@ -82,8 +79,8 @@ from jineta.picadero.baseline import BaselineAgent, BaselineSettings
 from jineta.picadero.drone import IRIS_DRONE, Drone, load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
-from jineta.picadero.imitation import TEACHER, imitate_baseline
 from jineta.picadero.realism import IDEAL, RANDOMISED_LAB, RANDOMISED_PX4_LAB, Realism
+from jineta.picadero.teacher import AutoTeacher, teach
 from jineta.picadero.training import (
     TRAINING_MARGIN,
     TRAINING_WEIGHTS,
@@ -97,6 +94,18 @@ STOP = StopAfterFinish()
 # The baseline's best settings on the first course (examples.baseline_course).
 BASELINE = BaselineSettings(5.0, 8.0, 5.0, 3.0, approach=2.0)
 MEASURE_SEED = 12345  # drones never flown in training (which judges with seed 0)
+# PPO after the automatic teacher's imitation (phase 16): the settings the other
+# assistant's timed teacher was refined with (phase 15b), the learner's, the
+# same for every drone and course.
+TEACHER_PPO = PPOSettings(
+    learning_rate=1.5e-4,
+    rollout_steps=320,
+    minibatch_size=2048,
+    gamma=0.997,
+    gae_lambda=0.99,
+    freeze_normalizer=True,
+)
+TEACHER_EXPLORATION = 0.035  # the policy's spread when PPO starts
 
 
 def measure(
@@ -135,9 +144,9 @@ def main() -> None:
     start = parser.add_mutually_exclusive_group()
     start.add_argument("--start", help="continue this agent (.npz)")
     start.add_argument(
-        "--imitate-baseline",
+        "--teacher",
         action="store_true",
-        help="imitate the path follower, then run --refine steps (needs --no-stop)",
+        help="imitate the automatic teacher, then run --refine steps",
     )
     parser.add_argument("--drones", type=int, default=256)
     parser.add_argument("--workers", type=int, default=1)
@@ -168,8 +177,8 @@ def main() -> None:
         "--drone", help="a drone file (default: the Iris, the lab's own ranges)"
     )
     args = parser.parse_args()
-    if args.imitate_baseline and not args.no_stop:
-        parser.error("--imitate-baseline needs --no-stop")
+    if args.teacher and args.warmup > 0:
+        parser.error("--teacher starts in the target lab: no --warmup")
     if args.warmup > 0 and not (args.px4_loop and args.start):
         parser.error("--warmup needs --px4-loop and --start")
     realism = RANDOMISED_PX4_LAB if args.px4_loop else RANDOMISED_LAB
@@ -203,19 +212,31 @@ def main() -> None:
         "report": report, "workers": args.workers, "weights": weights,
         "record": not args.no_record, "drone": drone,
     }  # fmt: skip
-    if args.start or args.imitate_baseline:
-        if args.imitate_baseline:
-            print("Learning from the path follower in the target lab", flush=True)
-            demo = CourseEnv(course, n=96, realism=realism, profile=drone.profile)
-            try:
-                # Its own draws, apart from PPO's (seed) and the validation's.
-                agent = imitate_baseline(demo, TEACHER, seed=args.seed + 17)
-            finally:
-                demo.close()
-            print(f"Teacher finished {agent.info['demonstrations']} laps", flush=True)
-        else:
-            agent = Agent.load(args.start)
-        fixed = args.imitate_baseline or bool(agent.info.get("freeze_normalizer"))
+    if args.teacher:
+        print("Learning from the automatic teacher in the target lab", flush=True)
+        demo = CourseEnv(
+            course, n=96, realism=realism, profile=drone.profile, stop=stop
+        )
+        try:
+            # Its own draws, apart from PPO's (seed) and the validation's.
+            agent = teach(demo, seed=args.seed + 17)
+        finally:
+            demo.close()
+        print(
+            f"Teacher finished {agent.info['demonstrations']} laps (scheduled "
+            f"{agent.info['teacher_lap_time']:.2f} s for the weakest drone)",
+            flush=True,
+        )
+        agent.policy.log_std[:] = np.log(TEACHER_EXPLORATION)
+        teacher_weights = dataclasses.replace(weights, time=1.5, crash=12.0)
+        agent, _ = train(
+            course, int(args.refine), f"{args.out}/margin", seed=args.seed,
+            settings=TEACHER_PPO, margin=TRAINING_MARGIN, judge_initial=True,
+            evaluate_every=4, agent=agent, **{**common, "weights": teacher_weights},
+        )  # fmt: skip
+    elif args.start:
+        agent = Agent.load(args.start)
+        fixed = bool(agent.info.get("freeze_normalizer"))
         if stop is not None and not agent.info.get("stop"):
             agent = agent.widened(1)  # the stop's flag
         if args.warmup > 0:
@@ -251,13 +272,27 @@ def main() -> None:
     print(f"\nTrained in {minutes:.1f} min. In the randomised lab {where}:")
     best = f"best agent ({args.out}/margin/best.npz)"
     measure(agent, course, best, realism=realism, drone=drone)
-    if args.imitate_baseline:
-        measure_baseline(TEACHER, "its teacher", course, realism, drone)
+    if args.teacher:
+        measure_teacher(course, realism, drone, stop)
     if args.drone or Path(args.course).resolve() != COURSE_FILE.resolve():
         return  # phase 11's policy and the baseline's settings: the first course
     phase_11 = Agent.load("policies/first_course.npz")
     measure(phase_11, course, "phase 11 policy", realism=realism)
     measure_baseline(BASELINE, "classical baseline", course, realism, drone)
+
+
+def measure_teacher(
+    course: Course, realism: Realism, drone: Drone, stop: StopAfterFinish | None
+) -> None:
+    """Print how many of the 256 measuring drones the automatic teacher flies."""
+    env = CourseEnv(course, n=256, realism=realism, profile=drone.profile, stop=stop)
+    lap = fly(AutoTeacher(env), env, seed=MEASURE_SEED)
+    done = lap["status"] == 1
+    print(
+        f"  its teacher: {100 * np.mean(done):.1f} % finish"
+        + (" and stop" if stop else "")
+        + (f", in {np.mean(lap['lap_time'][done]):.2f} s" if np.any(done) else "")
+    )
 
 
 def measure_baseline(

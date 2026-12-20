@@ -57,9 +57,11 @@ from dataclasses import replace
 import numpy as np
 
 from jineta.core.environment import GRAVITY
+from jineta.doma.policy import Agent
 from jineta.escuadron import quaternion
 from jineta.escuadron.control import BatchAttitudeController, BatchVelocityController
 from jineta.picadero.env import CourseEnv
+from jineta.picadero.imitation import imitate
 from jineta.picadero.plan import plan_path
 from jineta.picadero.randomization import NONE, Randomization
 from jineta.picadero.schedule import Budget, Schedule
@@ -206,3 +208,25 @@ class AutoTeacher:
         attitude, thrust = self.velocity.update(velocity, yaw, states, feedforward)
         rates = self.attitude.update(attitude, states)
         return env.limits.actions(thrust, rates)
+
+
+# How much of a lap the demonstrations last: ended laps start again, so a lap
+# and a half shows every part of it (as phase 15b's 11 s for an 8.6 s lap).
+DEMONSTRATED_LAPS = 1.5
+
+
+def teach(env: CourseEnv, seed: int = 0, noise: float = 0.06) -> Agent:
+    """A new agent that imitates the automatic teacher flying `env`'s drones
+    for a lap and a half of its schedule (to rest after the finish); its
+    info keeps the teacher's scheduled lap time (`teacher_lap_time`, the
+    weakest drone's) and the usable thrust-to-weight it was planned for
+    (`teacher_thrust_to_weight`)."""
+    teacher = AutoTeacher(env)
+    schedule = teacher.schedule
+    steps = int(np.ceil(DEMONSTRATED_LAPS * schedule.end_time / env.step_time))
+    agent = imitate(env, teacher.act, seed=seed, steps=steps, noise=noise)
+    agent.info.update(
+        teacher_lap_time=schedule.finish_time,
+        teacher_thrust_to_weight=schedule.budget.thrust_to_weight,
+    )
+    return agent
