@@ -63,6 +63,13 @@ class Hitbox:
         u = u / np.linalg.norm(u)
         return float(np.max(self.centers @ u + self.radii))
 
+    @property
+    def reach(self) -> float:
+        """How far the hitbox reaches from the centre of mass in any direction
+        [m]: the radius of the smallest sphere about the centre of mass that
+        holds every sphere, whatever the attitude (the largest |c| + r)."""
+        return float(np.max(np.linalg.norm(self.centers, axis=1) + self.radii))
+
     def contains(self, points: npt.ArrayLike) -> np.ndarray:
         """True for each body point (n, 3) inside at least one sphere (or on it)."""
         p = np.atleast_2d(np.asarray(points, dtype=float))

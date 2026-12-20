@@ -92,6 +92,22 @@ def test_bounding_sphere_takes_the_farthest_of_rotors_and_body():
     np.testing.assert_array_equal(by_body.centers, [[0.0, 0.0, 0.0]])
 
 
+def test_reach_is_the_farthest_point_of_any_sphere():
+    """|(0.3, 0.4, 0)| + 0.1 = 0.6 beats the sphere at the centre; every point
+    of every sphere lies within it, and one touches it."""
+    hitbox = Hitbox([[0.3, 0.4, 0.0], [0.0, 0.0, 0.0]], [0.1, 0.55])
+    assert hitbox.reach == pytest.approx(0.6)
+    assert Hitbox([[0.0, 0.0, 0.2]], [0.3]).reach == pytest.approx(0.5)
+    rng = np.random.default_rng(0)
+    for profile in MULTIROTOR_PROFILES.values():
+        box = profile.hitbox
+        u = rng.normal(size=(len(box.radii), 3))
+        u /= np.linalg.norm(u, axis=1)[:, None]
+        surface = box.centers + box.radii[:, None] * u
+        assert np.max(np.linalg.norm(surface, axis=1)) <= box.reach + 1e-12
+        assert box.reach >= max(box.extent(d) for d in np.eye(3))
+
+
 def test_rotor_spheres_hold_their_cylinders_exactly():
     spheres = rotor_spheres([[0.3, 0.4, 0.0], [-0.3, 0.4, 0.1]], 0.4, 0.6)
     np.testing.assert_allclose(spheres.radii, [0.5, 0.5])  # 3-4-5: sqrt(0.4² + 0.3²)
