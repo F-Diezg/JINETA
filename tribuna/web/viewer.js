@@ -46,6 +46,7 @@ const COLORS = {
   overran: 0xff9ed2, // crossed the finish, crashed stopping (phase 17)
   unstopped: 0xc6b8ff, // crossed the finish, did not stop in time
   standing: 0xe8edf5, // a preview's drone, never flown (phase 15)
+  plan: 0xf5f1d6, // the teacher's planned path (phase 17)
 };
 const CSS = (hex) => `#${hex.toString(16).padStart(6, "0")}`;
 const POLL = 1000; // [ms] between asking the server for new recordings
@@ -293,6 +294,7 @@ let shownCourse = null; // the drawn course on screen
 let shownRoom = ""; // its room's size (the camera is placed again when it changes)
 let follow = false;
 let showHitbox = false;
+let showPlan = true; // the teacher's path, where a recording has one (t)
 let panels = true; // the text and the charts over the scene
 
 /** The part of the window the panels leave free [px]. */
@@ -421,6 +423,41 @@ function makeDrone(data) {
   return { body, hitbox, path, tip, crash, pathMaterial, points: null };
 }
 
+// ---- the teacher's planned path (phase 17) ------------------------------------------
+
+let plan = null; // on screen: the dashed line of the current recording's path
+
+function drawPlan(points) {
+  if (plan) {
+    scene.remove(plan);
+    plan.geometry.dispose();
+    plan.material.dispose();
+    plan = null;
+  }
+  if (!points || points.length < 2) return;
+  plan = new Line2(
+    new LineGeometry().setPositions(points.flat()),
+    new LineMaterial({
+      color: COLORS.plan,
+      linewidth: 1.4,
+      dashed: true,
+      dashSize: 0.18,
+      gapSize: 0.12,
+      transparent: true,
+      opacity: 0.75,
+      depthWrite: false,
+    }),
+  );
+  plan.computeLineDistances();
+  plan.visible = showPlan;
+  scene.add(plan);
+}
+
+function togglePlan() {
+  showPlan = !showPlan;
+  if (plan) plan.visible = showPlan;
+}
+
 function removeDrone(drone) {
   scene.remove(drone.body, drone.path, drone.tip, drone.crash);
   drone.path.geometry.dispose();
@@ -499,6 +536,7 @@ function layOut(recording, frame) {
     view.pathMaterial.opacity = k === 0 ? 1 : 0.6;
   });
   drawTrails();
+  drawPlan(recording.paths ? recording.paths[state.player.course] : null);
   return true;
 }
 
@@ -785,6 +823,7 @@ const actions = {
   c: () => state.player.nextCourse(),
   g: toggleFollow,
   h: hitbox,
+  t: togglePlan,
   p: togglePanels,
   r: () => {
     follow = false;
@@ -893,7 +932,7 @@ function update(now) {
 }
 
 // For the tests (tests/test_tribuna_web.py and the checks in a browser).
-window.tribuna = { state, camera, controls, renderer, scene };
+window.tribuna = { state, camera, controls, renderer, scene, plan: () => plan };
 
 poll();
 requestAnimationFrame(update);

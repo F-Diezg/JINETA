@@ -29,7 +29,13 @@ The file format (version 1):
                "crash_time": s | null, "crash_point": [N, E, D] | null,
                "crash_kind": "room" | "obstacle" | "gate" | "floor" | "",
                "times": [s, ...], "positions": [[N, E, D], ...],
-               "attitudes": [[w, x, y, z], ...]}, ...]}
+               "attitudes": [[w, x, y, z], ...]}, ...],
+     "paths": [[[N, E, D], ...] | null per course]}
+
+"paths" (phase 17, optional: files without it are read as before, and older
+readers skip it) is the path the laps were taught to follow on each course,
+the automatic teacher's (`picadero.plan`), as points to draw; null on a
+course without one.
 """
 
 import json
@@ -179,13 +185,15 @@ def crossed_finish(lap: Lap, gates: int) -> bool:
 class Recording:
     """Laps flown by one agent: the training steps it had, the courses, the
     drone's shape, the laps and free information (what it was trained in, how
-    the laps were flown)."""
+    the laps were flown); `paths`, if given, one per course: the planned path
+    (k, 3) NED [m] the laps were taught to follow, or None (phase 17)."""
 
     steps: int
     courses: tuple[Course, ...]
     shape: DroneShape
     laps: tuple[Lap, ...]
     info: dict[str, Any] = field(default_factory=dict)
+    paths: tuple[np.ndarray | None, ...] = ()
 
     def __post_init__(self) -> None:
         if self.steps < 0:
@@ -199,6 +207,16 @@ class Recording:
                 raise ValueError(f"lap {lap.label!r}: one pass time per gate")
         object.__setattr__(self, "courses", tuple(self.courses))
         object.__setattr__(self, "laps", tuple(self.laps))
+        if self.paths and len(self.paths) != len(self.courses):
+            raise ValueError("paths: one per course (or none)")
+        paths = []
+        for path in self.paths:
+            if path is not None:
+                path = _read_only(path)
+                if path.ndim != 2 or path.shape[1] != 3 or len(path) < 2:
+                    raise ValueError("a path needs two points or more (k, 3)")
+            paths.append(path)
+        object.__setattr__(self, "paths", tuple(paths))
 
 
 def laps_from_flight(
@@ -309,6 +327,16 @@ def recording_to_dict(recording: Recording) -> dict[str, Any]:
             }
             for lap in recording.laps
         ],
+        **(
+            {
+                "paths": [
+                    None if p is None else _numbers(p, POSITION_DECIMALS)
+                    for p in recording.paths
+                ]
+            }
+            if recording.paths
+            else {}
+        ),
     }
 
 
@@ -359,6 +387,9 @@ def recording_from_dict(data: Any) -> Recording:
             shape=shape,
             laps=laps,
             info=dict(data.get("info", {})),
+            paths=tuple(
+                None if p is None else _floats(p) for p in data.get("paths", [])
+            ),
         )
     except KeyError as error:
         raise ValueError(f"recording: missing key {error}") from None

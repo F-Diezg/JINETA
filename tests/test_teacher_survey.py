@@ -4,12 +4,15 @@ course and a random one, its rows and its summary."""
 import csv
 import sys
 
+import numpy as np
 import pytest
 
 from examples import teacher_survey
 from examples.iris_course import COURSE_FILE
 from jineta.campo.course import load_course
 from jineta.doma.policy import Agent
+from jineta.picadero.drone import load_drone
+from jineta.picadero.plan import plan_path
 from jineta.picadero.training import RECORDED_LAPS
 from jineta.picadero.world import world_of
 from tribuna.run import Run
@@ -55,6 +58,13 @@ def test_the_survey_writes_a_row_per_course_and_sums_them_up(
             "drawn drone 1", "drawn drone 2", "drawn drone 3",
         ]  # fmt: skip
         assert teacher.info["teacher"] and len(copy.laps) == 3
+        # Both with the path the teacher flew (phase 17, step 3).
+        course = run.recordings[0].courses[0]
+        planned = plan_path(course, load_drone("drones/x500.yaml").profile)
+        for recording in (teacher, copy):
+            np.testing.assert_allclose(
+                recording.paths[0], planned.polyline(), atol=5e-5
+            )
         assert all(lap.status == "finished" for lap in teacher.laps)
         agent = Agent.load(tmp_path / f"X500_{name}" / teacher_survey.COPY_AGENT)
         world = world_of(agent)

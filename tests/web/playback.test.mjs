@@ -549,3 +549,19 @@ test("a lap that crossed the finish and then crashed or did not stop reads so", 
   two.goTo(1);
   assert.equal(two.trails()[0].status, "overran");
 });
+
+test("a preview says the teacher's path, or why the course is refused", () => {
+  // Phase 17: the planner's line, as the server puts it in the info.
+  const standing = flown(0, { status: "standing", label: "X500 on its start" });
+  const planned = recording(0, [standing]);
+  planned.entry.info = {
+    preview: true,
+    drone: "X500",
+    plan: "the teacher's path 18.7 m to the finish, 6.55 s for the weakest drawn X500",
+  };
+  const lines = describe(new Player([planned.entry]), 1);
+  assert.equal(lines.length, 3);
+  assert.equal(lines[2], planned.entry.info.plan);
+  planned.entry.info.plan = "refused: no room past the last gate";
+  assert.equal(describe(new Player([planned.entry]), 1)[2], "refused: no room past the last gate");
+});

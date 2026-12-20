@@ -62,12 +62,20 @@ from jineta.escuadron import quaternion
 from jineta.escuadron.control import BatchAttitudeController, BatchVelocityController
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.imitation import imitate
-from jineta.picadero.plan import plan_path
+from jineta.picadero.plan import CoursePath, plan_path
 from jineta.picadero.randomization import NONE, Randomization
 from jineta.picadero.schedule import Budget, Schedule
 
 WINDOW = 1.0  # m of path searched ahead for a drone's progress
 STEEP = 0.5  # a tangent with less horizontal part than this sets no heading
+
+
+def teacher_schedule(plan: CoursePath, budget: Budget) -> Schedule:
+    """The teacher's schedule along a planned path: the fastest for the
+    budget, coming to rest half way down the stop run (phase 16, step 5: the
+    other half kept for the drones that brake worse)."""
+    run = plan.path.length - plan.finish_s
+    return Schedule(plan, budget, rest=plan.finish_s + run / 2)
 
 
 def _mean(ranges: Randomization, name: str) -> float:
@@ -127,10 +135,7 @@ class AutoTeacher:
             ranges = env.realism.randomization or NONE
         if schedule is None:
             plan = plan_path(env.course, env.profile)
-            run = plan.path.length - plan.finish_s
-            schedule = Schedule(
-                plan, Budget.drawn(env.profile, ranges), rest=plan.finish_s + run / 2
-            )
+            schedule = teacher_schedule(plan, Budget.drawn(env.profile, ranges))
         self.env = env
         self.schedule = schedule
         params, gains, _, _ = env.profile

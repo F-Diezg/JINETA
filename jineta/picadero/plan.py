@@ -60,6 +60,7 @@ from jineta.picadero.training import TRAINING_MARGIN
 
 UP = np.array([0.0, 0.0, -1.0])  # NED: up is -z
 STEP = 0.01  # spacing of the path's table in arc length [m]
+DRAWN = 0.05  # spacing of the points a viewer draws the path with [m] (phase 17)
 ENTRY_STEPS = (0.25, 0.5, 1.0)  # entry and exit points tried, x CLEAR_WAY
 MAX_REPAIRS = 30  # repairs tried before a course is refused
 
@@ -175,6 +176,15 @@ class CoursePath:
     def finish_s(self) -> float:
         """Arc length of the finish: the last gate's centre [m]."""
         return float(self.gate_s[-1])
+
+    def polyline(self, spacing: float = DRAWN) -> np.ndarray:
+        """Points (k, 3) along the whole path, `spacing` apart in arc length
+        and both ends included: the path as a viewer draws it (phase 17)."""
+        if not spacing > 0.0:
+            raise ValueError("spacing must be > 0")
+        length = self.path.length
+        count = max(int(np.ceil(length / spacing)), 1)
+        return self.path.at(np.linspace(0.0, length, count + 1))
 
 
 def _heading(yaw: float) -> np.ndarray:

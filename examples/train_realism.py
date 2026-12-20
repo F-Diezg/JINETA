@@ -80,6 +80,7 @@ from jineta.picadero.baseline import BaselineAgent, BaselineSettings
 from jineta.picadero.drone import IRIS_DRONE, Drone, load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
+from jineta.picadero.plan import plan_path
 from jineta.picadero.realism import IDEAL, RANDOMISED_LAB, RANDOMISED_PX4_LAB, Realism
 from jineta.picadero.teacher import AutoTeacher, teach
 from jineta.picadero.training import (
@@ -238,6 +239,7 @@ def main() -> None:
             course, int(args.refine), f"{args.out}/margin", seed=args.seed,
             settings=TEACHER_PPO, margin=TRAINING_MARGIN, judge_initial=True,
             evaluate_every=4, agent=agent, **{**common, "weights": teacher_weights},
+            path=plan_path(course, drone.profile).polyline(),
         )  # fmt: skip
     elif args.start:
         agent = Agent.load(args.start)

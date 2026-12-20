@@ -386,6 +386,7 @@ export function describe(player, total, stage = "") {
     return [
       `preview: ${entry.courses[player.course].name}, from its file`,
       `the ${entry.info.drone} on its start (h: its hitbox); nothing flown`,
+      ...(entry.info.plan ? [entry.info.plan] : []),
     ];
   }
   const iteration =

@@ -53,7 +53,7 @@ from jineta.picadero.courses import random_course
 from jineta.picadero.drone import Drone, load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
-from jineta.picadero.plan import PlanError
+from jineta.picadero.plan import PlanError, plan_path
 from jineta.picadero.realism import RANDOMISED_PX4_LAB, Realism
 from jineta.picadero.recording import (
     Recording,
@@ -151,11 +151,11 @@ def teach_one(job: Job) -> dict:
     row["teacher_crashed_after"] = crashed_after(after, job.drones)
     shape = drone_shape(drone.profile)
     label = realism_label(realism, stop)
+    paths = (teacher.schedule.plan.polyline(),)
     if record:
         info = {"teacher": True, "drone": drone.name, "flown_in": label}
-        teacher_laps = Recording(
-            0, (job.course,), shape, recorded(lap, job.laps, "drawn drone"), info
-        )
+        laps = recorded(lap, job.laps, "drawn drone")
+        teacher_laps = Recording(0, (job.course,), shape, laps, info, paths)
         write_recording(job.folder / TEACHER / LAPS_FOLDER, f"{0:012d}", teacher_laps)
     try:
         agent = teach(CourseEnv(job.course, n=96, **effects), seed=job.seed + 17)
@@ -180,7 +180,7 @@ def teach_one(job: Job) -> dict:
     if record:
         save_recording(
             job.folder / COPY, agent, (job.course,), copy.laps[: job.laps], shape,
-            {"copy": True, "flown_in": label},
+            {"copy": True, "flown_in": label}, paths,
         )  # fmt: skip
     row["seconds"] = round(time.perf_counter() - begin)
     return row
@@ -201,7 +201,7 @@ def refine_one(job: Job, row: dict, refine: int, workers: int) -> dict:
         judge_initial=True, evaluate_every=4, agent=agent, n=96,
         realism=realism, stop=stop, workers=workers, record=job.laps > 0,
         weights=dataclasses.replace(TRAINING_WEIGHTS, time=1.5, crash=12.0),
-        drone=drone,
+        drone=drone, path=plan_path(job.course, drone.profile).polyline(),
     )  # fmt: skip
     effects = {"realism": realism, "profile": drone.profile, "stop": stop}
     ppo = evaluate_drawn(best, job.course, job.drones, MEASURE_SEED, **effects)

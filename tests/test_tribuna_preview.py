@@ -27,7 +27,12 @@ X500 = load_drone(ROOT / "drones" / "x500.yaml")
 
 def test_the_drone_stands_on_the_start():
     recording = preview(COURSE, X500)
-    assert recording.info == {"preview": True, "drone": "X500"}
+    assert recording.info == {
+        "preview": True,
+        "drone": "X500",
+        "plan": "the teacher's path 18.7 m to the finish, 6.55 s for the weakest "
+        "drawn X500",
+    }
     assert recording.courses == (COURSE,) and recording.steps == 0
     (lap,) = recording.laps
     assert lap.status == "standing" and lap.label == "X500 on its start"

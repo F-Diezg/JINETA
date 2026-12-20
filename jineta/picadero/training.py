@@ -469,10 +469,12 @@ def save_recording(
     laps: Sequence[Lap],
     shape: DroneShape,
     info: dict[str, Any] | None = None,
+    paths: Sequence[np.ndarray | None] = (),
 ) -> Path:
     """Write laps flown by `agent` as `out/laps/<steps>.json`, and the agent as
     `out/agents/<steps>.npz` (`<steps>` its `info["steps"]`, 12 digits), so the
-    recording's laps can be flown again exactly. Returns the recording's path."""
+    recording's laps can be flown again exactly; `paths`, the planned path on
+    each course (phase 17). Returns the recording's path."""
     out = Path(out)
     steps = int(agent.info.get("steps", 0))
     name = f"{steps:012d}"
@@ -485,7 +487,9 @@ def save_recording(
         for k, v in {**agent.info, **(info or {})}.items()
         if k != WORLD_KEY
     }
-    recording = Recording(steps, tuple(courses), shape, tuple(laps), details)
+    recording = Recording(
+        steps, tuple(courses), shape, tuple(laps), details, tuple(paths)
+    )
     return write_recording(out / LAPS_FOLDER, name, recording)
 
 
@@ -506,6 +510,7 @@ def run_training(
     courses: Sequence[Course] = (),
     shape: DroneShape | None = None,
     judge_initial: bool = False,
+    paths: Sequence[np.ndarray | None] = (),
 ) -> tuple[Agent, Any]:
     """Train an agent on any environment with CourseEnv's shape. Every
     `evaluate_every` updates `judge(agent)` gives (a rank, higher is better; the
@@ -517,7 +522,8 @@ def run_training(
     recorded laps (`laps`, flown on `courses` by a drone of this `shape`), they
     are written with the agent (`save_recording`). Returns the best agent and
     its result. Also judge the last update, and with `judge_initial`, the
-    incoming policy before any updates (iteration zero in the log and recordings)."""
+    incoming policy before any updates (iteration zero in the log and recordings).
+    The recordings keep `paths` (phase 17: the planned path on each course)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     ppo = PPO(
@@ -541,8 +547,9 @@ def run_training(
         laps = getattr(result, "laps", ())
         if laps and courses and shape is not None:
             save_recording(
-                out, ppo.agent, courses, laps, shape, {"iteration": iteration, **fields}
-            )
+                out, ppo.agent, courses, laps, shape,
+                {"iteration": iteration, **fields}, paths,
+            )  # fmt: skip
         ppo.agent.save(out / "last.npz")
         if best_rank is None or rank > best_rank:
             best_rank, best_result = rank, result
@@ -627,6 +634,7 @@ def train(
     record: bool = True,
     drone: Drone | None = None,
     judge_initial: bool = False,
+    path: np.ndarray | None = None,
 ) -> tuple[Agent, Evaluation | DrawnEvaluation | None]:
     """Train an agent on one course for `total_steps` environment steps with n drones
     (split over `workers` processes, n / workers each; the same training with
@@ -657,7 +665,11 @@ def train(
     file; the realism is flown as given, `world.realism_for` makes one with
     the drone's ranges and PX4). Every agent keeps the world it was trained in
     (`world.world_info`: the course, the drone, the realism, the stop, the
-    surroundings), so it can be flown again in it (`world.world_of`)."""
+    surroundings), so it can be flown again in it (`world.world_of`).
+
+    `path` (phase 17): the path the agent was taught to follow (the
+    automatic teacher's, `CoursePath.polyline`), kept in the recordings for
+    the viewer to draw."""
 
     drone = IRIS_DRONE if drone is None else drone
     effects = {
@@ -704,6 +716,7 @@ def train(
     return run_training(
         env, total_steps, out, judge, seed, settings, evaluate_every, agent, info,
         report, (course,), drone_shape(drone.profile), judge_initial=judge_initial,
+        paths=() if path is None else (path,),
     )  # fmt: skip
 
 
