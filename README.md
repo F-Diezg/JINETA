@@ -7,7 +7,7 @@ vehicle.
 
 *Jineta* is a working name.
 
-> **Status: phase 15b done — the builder, and the X500 learns from a teacher.** The MVP (phase 11): the
+> **Status: phase 16 done — the automatic teacher.** The MVP (phase 11): the
 > Iris learned the first course with reinforcement learning (PPO, written in
 > NumPy in this project) in **3.23 s against 6.77 s** for a classical
 > controller with the same limits. Phase 12 added what separates a simulator
@@ -24,8 +24,11 @@ vehicle.
 > that keep the world they were trained in, `python -m taller` to check and
 > start files and a 3D preview. Phase 15b: the X500, which did not learn its
 > randomised lab from the Iris's policy, flies all its drawn drones as a copy
-> of the classical controller slowed down (8.65 s). See [`DESIGN.md`](DESIGN.md)
-> for the roadmap and the decision log (1279 tests).
+> of the classical controller slowed down (8.65 s). Phase 16: an automatic
+> teacher, planned from the drone's and the course's files with nothing tuned
+> by hand, starts any drone on any course; the X500's policy flies 97 % of
+> its drawn drones on the first course in 6.79 s. See [`DESIGN.md`](DESIGN.md)
+> for the roadmap and the decision log (1328 tests).
 
 ## The goal
 
@@ -100,17 +103,24 @@ python -m riendas --agent policies/px4_course.npz           # ... and its policy
 python -m taller new course courses/mine.yaml               # the builder: a course ...
 python -m taller check courses/mine.yaml drones/x500.yaml   # ... checked with a drone
 python -m tribuna courses/mine.yaml --drone drones/x500.yaml  # ... and seen
-python -m examples.train_realism --drone drones/x500.yaml --px4-loop --imitate-baseline --no-stop --refine 245760 --drones 128 --out runs/x500_imitation
-python -m examples.sensitivity --agent runs/x500_imitation/margin/best.npz
+python -m examples.train_realism --drone drones/x500.yaml --px4-loop --teacher --refine 737280 --drones 96 --out runs/x500_teacher
+python -m examples.sensitivity --agent runs/x500_teacher/margin/best.npz
+python -m examples.teacher_survey --courses 20 --train 6   # the teacher on random courses
 ```
 
-The X500 does not learn its randomised lab from the Iris's policy (the weaker
-half of its drawn drones cannot lean as far without sinking), so it starts
-by imitating the classical path follower slowed down to 3 m/s
-(`--imitate-baseline`, phase 15b; first course only, laps that end at the
-last gate): one minute in all, and the copy flies all 256 drawn drones it
-never saw, in 8.65 s, as its teacher does (254/256, 8.62 s). Making it faster
-than its teacher, and teaching it the stop, is PPO's work still to do.
+A new drone starts from a teacher, not from another drone's policy
+(`--teacher`, phase 16). The teacher is planned from the files alone: a
+smooth path through the gates' centres, clear of everything by the drone's
+reach (or the course is refused, saying what is in the way); timed for the
+weakest drone its file's ranges draw (thrust, tilt, drag, how fast it can
+tilt); flown with the drone's own loops and PX4's position gains; brought to
+rest after the finish. A policy copies it from 96 drawn drones, then PPO
+refines it. The X500 on the first course, in 2-3 minutes: 97.3 % of 256
+drawn drones it never saw in 6.79 s (8.65 s from the slow teacher of phase
+15b), 92.2 % in 6.74 s when it must also stop. On ten random courses it was
+not designed on, the teacher finishes 95 % or more of the drawn drones on 8
+of 11 courses with the X500 and 5 of 11 with the Iris; how far PPO takes
+them is the next measure.
 
 With PX4 SITL in WSL2 (`riendas/SITL.md`): `python -m riendas.sih` once
 (`--drone drones/<file>.yaml` for another drone),
@@ -194,7 +204,7 @@ vehicle, or a drone file, every number with its source). Details in [`DESIGN.md`
 | 14b | PX4's rate loop in training, narrowed ranges ✅ |
 | 15 | Environment and profile builder ✅ |
 | 15b | The X500 learns from a classical teacher ✅ |
-| 16 | The automatic teacher: any drone, any course, no hand tuning |
+| 16 | The automatic teacher: any drone, any course, no hand tuning ✅ |
 | 17 | Final README and demo |
 
 ## License

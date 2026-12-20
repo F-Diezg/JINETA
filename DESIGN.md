@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 15b):** the physics engine is built and validated
+**Where it stands (end of phase 16):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -94,9 +94,21 @@ minute) flies all 256 drawn drones it never saw, in 8.65 s, as its teacher
 does; making it faster than its teacher, and teaching it the stop, is
 still to do (loose ends 70-71). A faster teacher written by hand for the
 X500 on the first course (a timed spline, 5.8 s) showed the way, but a
-program for any drone and any course cannot need hand tuning. Next: phase
-16, the automatic teacher (from the drone's and the course's files alone);
-the final README and the demo move to phase 17.
+program for any drone and any course cannot need hand tuning. **The
+automatic teacher (phase 16):** from a drone file and a course file alone,
+nothing tuned by hand, a smooth path through the gates' centres clear of
+everything by the drone's reach (repaired by itself, or refused by name),
+timed for the weakest drone the file's ranges draw (its thrust, tilt, drag
+and how fast it can tilt), flown with the drone's own loops and PX4's
+position gains, coming to rest after the finish; a policy imitates it and
+PPO refines it (`train_realism --teacher`). The X500 on the first course:
+97.3 % of 256 drawn drones it never saw in 6.79 s (8.65 s with the slow
+teacher of phase 15b; 92.2 % in 6.74 s that also stop). On 10 random
+courses it was not designed on, with the stop, the teacher finishes 95 % of
+the drawn drones or more on 8 of 11 courses with the X500 and 5 of 11 with
+the Iris (93-96 % on average), its copy on 3 of 11 each (82-90 %); the
+hand-timed X500 teacher of the other assistant (5.8 s) remains faster.
+Next: phase 17, the final README and the demo.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -153,8 +165,8 @@ code should be clear and every concept explained before it is used.
   newline and fixes blank lines that are easy to lose when pasting code. In VS
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
-- The full test run takes ~4 min with two processes (`-n 2`; 1279 tests, in
-  Claude's workspace at the end of phase 15b, with Gymnasium, pymavlink and
+- The full test run takes ~4 min with two processes (`-n 2`; 1328 tests, in
+  Claude's workspace at the end of phase 16, with Gymnasium, pymavlink and
   Node.js installed there; without pymavlink the MAVLink tests are skipped,
   without Gymnasium the adapter's; its speed changes from session to
   session; in one process it took ~6.5 min at the end of phase 14);
@@ -299,6 +311,22 @@ code should be clear and every concept explained before it is used.
   `realism_for(drone, realism)` gives a realism the drone's ranges and PX4
   where it draws drones or flies PX4's loop; the presets stay for the Iris
   as before. A recording keeps its course and drone's shape, not the world.
+- **The automatic teacher (phase 16; `picadero.plan`, `schedule`,
+  `teacher`):** a path is a C2 cubic spline by chord length, tabulated
+  every 1 cm of arc length (point, unit tangent, curvature vector
+  d2p/ds2); it is clear when a sphere of the drone's reach (`Hitbox.reach`)
+  keeps the training's margin plus half a `SPACING` from everything at
+  samples every `SPACING` (never an overlap between samples). A schedule
+  is the fastest speed every drone of a file's ranges can fly (the worst
+  end of every range at once; drag from its least to its most), in x = v^2
+  on the path's table, by reachability (backward from rest, then
+  forward). The teacher follows the path, not a clock: its command
+  depends on the drone's state alone. Its numbers all come from the
+  drone's profile and the ranges; the few rules that are choices (the
+  half of the stop run kept as a buffer, a lap and a half of
+  demonstrations, the straightenings tried) are named constants with
+  their reasons. A drone file's `gains.position` (optional) is PX4's
+  MPC_XY_P and MPC_Z_P unless given.
 - **A lap** is judged by a `Referee` (the `stop` of the run): it starts at t = 0
   and ends "finished" (last gate crossed; lap time = that moment), "crashed" or
   "timeout". Gates count only in order and forward. It takes
@@ -525,7 +553,9 @@ jineta/
 │                   #   the last gate), recording (recorded laps), drone
 │                   #   (drone files), px4_parameters (a drone's PX4
 │                   #   parameters), world (what an agent was trained in),
-│                   #   plan (the automatic teacher's path, phase 16)
+│                   #   plan (the automatic teacher's path, phase 16),
+│                   #   schedule (its timing), teacher (the teacher and
+│                   #   its copy), imitation (a copy of a teacher)
 ├── tribuna/        # the viewer of recorded flights (phase 13): run (a run
 │                   #   folder read as it grows), geometry (course and drone as
 │                   #   meshes), server (what the page asks for), __main__
@@ -590,8 +620,8 @@ too: it imports `jineta`, and nothing imports it.
 | 14b | PX4's rate loop in training, narrowed ranges, the stand-in as the training's world | ✅ Done |
 | 15 | Builder: any user defines the environment and the drone profile | ✅ Done |
 | 15b | The X500 learns its randomised lab from a copy of the classical controller | ✅ Done |
-| 16 | The automatic teacher: any drone, any course, no hand tuning | ⏳ In progress |
-| 17 | Final README, demo video | ⏳ |
+| 16 | The automatic teacher: any drone, any course, no hand tuning | ✅ Done |
+| 17 | Final README, demo video | ⏳ Next |
 
 Each phase's step plan is drawn up with the author at its start and written here.
 What each phase is meant to deliver:
@@ -2350,7 +2380,7 @@ After phase 15b (December 2026), measured, not yet part of the project:
   teacher is tested only through its copy, and it uses a private function
   (`escuadron.control._attitudes_from`). Phase 16 starts from it.
 
-**Phase 16 — in progress: the automatic teacher.** Agreed with the author
+**Phase 16 — done: the automatic teacher.** Agreed with the author
 (December 2026) to come before the final README and demo: a program meant
 to train any drone on any course cannot need a person to tune a teacher
 for each pair. Given a drone file and a course file, and nothing tuned by
@@ -2362,7 +2392,8 @@ asked for Claude's recommendation, aiming at the best final product (the
 decisions are in section 6). Starting point: the other assistant's timed
 spline (phase 15b's entry, after its steps); from it are kept the general
 `imitate(env, act, ...)` and its PPO settings, not its hand-set times and
-gains, `--race` or `--gate-times`.
+gains, `--race` or `--gate-times`. Tests: 1328 in Claude's workspace, ruff
+clean (1279 at its start).
 
 Measured before the plan, in Claude's workspace (rough, to set
 expectations): the weakest drone the ranges allow (all their worst ends at
@@ -2414,54 +2445,129 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    an exit point given to the last gate survived: equivalent in practice
    (the last gate never needed an entry, in the 400 plans and a scan of
    slanted last gates: the path already leaves it along its heading).
-   Tests: 1295 in Claude's workspace, ruff clean.
-2. **The schedule.** The fastest speed along the path that the weakest
-   drone of the ranges can fly: the thrust it may ask for (the worst
-   corner above), the velocity loop's largest tilt, the drag at that
-   speed; the speed limit of the curvature, then a forward pass (speeding
-   up) and a backward pass (braking, to rest at the end of the stop run):
-   the standard time parametrisation of a path. Then the path checked
-   again with the hitbox turned to the planned attitude (the thrust's
-   direction), less cautious than the sphere (loose end 73). The repair of
-   a slanted crossing judged by its time: on the first course the X500's
-   third gate, 1.1 cm short of the margin, gets entry and exit points
-   0.125 m from its centre, and the path then turns with a radius of 0.6 m
-   just after it (curvature 1.6 1/m, against 0.85 at most elsewhere); a
-   gentler straightening (the crossing turned only part of the way
-   towards the gate's heading) is to be compared by lap time. Tests against
-   known results: a straight line from rest to rest (t = 2 sqrt(L / a)),
-   a circle (v = sqrt(a R)), a vertical climb ((tau - 1) g), no sample
-   outside the budget.
-3. **The teacher.** It follows the path, not a clock: the closest point
-   of the path (as the path follower), the speed of the schedule there,
-   the path's acceleration fed forward, PX4's position loop (a new
-   optional `gains.position` in drone files, by default PX4's MPC_XY_P
-   0.95 and MPC_Z_P 1.0, PX4-Autopilot main at 5e6c9a6, December 2026),
-   the drone file's velocity and attitude loops, as PX4's position
-   controller adds its feed-forward; a lead for the attitude loop's lag
-   from its gain and the nominal latency, not a typed number;
-   `escuadron.control._attitudes_from` made public. Tests of the teacher
-   on its own: a straight line and a circle with the nominal drone (the
-   steady error against the loops' known one), the hover thrust, the
-   reset per drone, the first course flown by the weakest and the
-   strongest corners of the X500's ranges.
-4. **Training.** `imitate(env, act, ...)` for any teacher;
-   `train_realism --teacher` in place of `--imitate-baseline` (the path
-   follower stays as the classical time to beat; agents trained before
-   still load); demonstrations as long as the schedule; PPO with the
-   other assistant's settings (320-step rollouts, the normaliser fixed,
-   time weight 1.5, crash 12): the learner's settings, the same for every
-   pair.
-5. **The stop after the finish** (loose end 71): the demonstrations come
-   to rest after the last gate, and the policy is trained with
-   `StopAfterFinish`.
-6. **The measure** (`examples/teacher_survey.py`): random courses (a fixed
-   seed) with the Iris and the X500: on how many the teacher finishes 95 %
-   or more of 256 drawn drones, whether its copy matches it, how much PPO
-   improves it (on some of them); the first course against 8.65 s (the
-   slow teacher's copy) and 5.8 s (the hand-timed teacher). The long runs
-   on the author's computer.
-7. **Close the phase**: this document and the README.
+   Tests: 1295 in Claude's workspace, ruff clean. (The straightening was
+   tried gentler in step 2, turning the crossing only part of the way: 0.3
+   s faster on paper on 36 random courses, but flown by the teacher it
+   failed more drones, 118-123 of 128 on the first course against
+   126-127: the crossing along the gate's heading was kept.)
+2. ✅ **The schedule** (`jineta/picadero/schedule.py`: `Budget` (`of`,
+   `drawn`, `drag`, `thrust_to_weight`), `interval`, `Schedule` (`time_at`,
+   `speed_at`, `gate_times`, `finish_time`, `end_time`)). The budget of the
+   weakest drone of the ranges: the thrust per unit mass at the top of the
+   thrust range for the weakest rotors and the heaviest mass, the least
+   upward thrust for the strongest at the bottom, the velocity loop's
+   largest tilt, the drag from its least to its most (rotor drag times the
+   rotor speed, linear in v; body drag, quadratic), and a jerk: tilting at
+   the attitude loop's largest rate w changes the sideways acceleration by
+   about g w (X500 and Iris: 34 m/s^3). The possible thrust is a ball, a
+   half-space and a cone: on the line of f as the speeding up changes, one
+   interval (checked against a brute-force search). Speed limits: the
+   turn's (bisection), the jerk's (v^3 |dk/ds| at most the jerk); then the
+   backward pass (the fastest speed from which braking as hard as possible
+   still reaches the next point within its own) and the forward pass:
+   every step's speeding up within the budget for every drag (a first
+   version clipped the forward pass to the speed limit and asked up to 1.4
+   m/s^2 more than the budget where the limit's slope was not a possible
+   acceleration). An optional rest point (the teacher's stop). Measured:
+   X500 1.114, Iris 1.251 (usable thrust-to-weight of the weakest drone);
+   the first course's schedule 6.55 s (X500) and 5.73 s (Iris), with the
+   jerk limit (6.33 and 5.49 without; the jerk limit saved r5 of the design
+   courses, 26 to 55 of 64 drawn Iris, and three courses of four with the
+   nominal Iris without realism). The attitude-turned hitbox check planned
+   here was not done: the sphere is robust to a drone tilted otherwise
+   than planned, and the crashes measured were not where it is cautious
+   (loose end 73). Tests (12): the X500's budget by hand; the refusals;
+   the intervals against 80 001 values, 300 cases; a straight line from
+   rest to rest (thrust-bound, tilt-bound: t = 2 sqrt(L / a)); a climb; the
+   turn's limit on a circle; the drag's terminal speed against an
+   integration of its own; the first course within the budget at every
+   step; the rest point; the jerk's limit.
+3. ✅ **The teacher** (`jineta/picadero/teacher.py`: `AutoTeacher`,
+   `thrust_per_mass`, `headings`; `jinete.control.PositionGains`,
+   `PX4_POSITION_GAINS` and `MultirotorGains.position`; drone files'
+   optional `gains.position`; `escuadron.control.BatchVelocityController`'s
+   `feedforward` and `anti_windup`). It follows the path, not a clock: its
+   progress the closest point a metre ahead, never back; the velocity
+   command the schedule's speed along the tangent plus PX4's position loop
+   (0.95, 1.0); the velocity loop the drone file's, with PX4's anti-windup
+   (the vertical integral held while the thrust is at its limit that way,
+   the horizontal one less 2 / kp times what the tilt limit took off); the
+   schedule's acceleration and the drag fed forward, read a lag of the
+   attitude loop ahead in the schedule's time (1 / kp: 0.2 s); the thrust
+   asked for the drawn drones on average (E[mass] / E[thrust]); the nose
+   along the path. Found by flying it, each measured on drawn drones:
+   - the start: following the path from rest gives no speed to follow; a
+     drawn X500 with 79 % of the profile's thrust sat on the floor for 30
+     s; until the schedule's first lag time the speed asked for is the
+     schedule's then;
+   - the lead: read ahead in distance or with the speed ahead too, the
+     drones flew faster than the schedule and crashed; the acceleration
+     alone, ahead in time: 0.15-0.2 s good for both drones (the Iris fails
+     from 0.25 s, the X500 below 0.15 s); with the mean latency added
+     (0.217 s) the Iris finished 53 of 64 against 62;
+   - the drag: at the drone's own speed it pushes a fast drone faster; at
+     the schedule's, along the velocity, it left the Iris 0.36 m above the
+     path at 7 m/s: rotors tilted 45 degrees drag up as well as back (the
+     model's rotor drag acts in their plane); with the attitude, gone;
+   - the turn at the drone's own speed, or scaled by its speed against the
+     schedule's, did worse (17 and 39 of 64 drawn Iris on a random course
+     against 43);
+   - no reserve of the budget for the feedback (80-90 % of the sideways
+     acceleration): it helped the X500 a little and the Iris not at all;
+   - a larger margin of the path (15 or 25 cm) mended one course and
+     marred another.
+   Its tests: the means by hand; the headings; the nominal Iris without
+   realism on a straight course (6 % behind its schedule, within 18 cm of
+   the path); a weak drone lifted by the start's rule (1 m in 3 s; without
+   it 0.23 m, on the floor); the reset per drone; the X500's strongest and
+   slowest corners it does not know; 32 drawn X500s on the first course;
+   the stop; progress never back and PX4's anti-windup. The X500 with every
+   range at its weakest thrust and most drag at once crashes (loose end
+   74).
+4. ✅ **Training** (`imitation.imitate` for any teacher; `teacher.teach`;
+   `train_realism --teacher` in place of `--imitate-baseline`;
+   `imitation.TEACHER` and `imitate_baseline` removed: the path follower
+   stays the classical time to beat). Demonstrations: 96 drones of the
+   target lab for a lap and a half of the schedule (to rest after the
+   finish), the stop included unless `--no-stop`; PPO with the normaliser
+   fixed, 320-step rollouts, time 1.5, crash 12, the policy's spread 0.035,
+   an evaluation every 4 updates (the other assistant's settings, the same
+   for every pair). Measured, the X500 on the first course (256 drawn
+   drones it never flew, seed 12345; 737 280 steps, 2-3 min in Claude's
+   workspace): without the stop the best agent 97.3 % in 6.79 s, its
+   teacher 97.3 % in 6.84 s (the copy alone: 128 of 128 in 6.89 s, its
+   teacher 125 in 6.83); with the stop the best agent 92.2 % in 6.74 s that
+   also stop, the teacher 97.3 % in 6.84 s (the copy alone 102 of 128: it
+   brakes worse than its teacher). PPO took little off the lap (6.80 to
+   6.76 s at its evaluations, loose end 76). The Iris's copy: 128 of 128
+   in 5.91 s without the stop (its teacher 127, 5.91 s), 108 with it.
+   Tests (13): `imitate` with any teacher (phase 15b's slow path follower,
+   its copy as before); the automatic teacher's copy on drones it never saw
+   (with and without the stop); refusals; the command line's refusals and
+   wiring.
+5. ✅ **The stop after the finish** (loose end 71): done within steps 2-4
+   (changed from the plan, which had it as a step of its own: the
+   schedule's rest point, the teacher's, the demonstrations with the stop).
+   Brought to rest at the end of its stop run, most drawn drones hit the
+   wall beyond (33 of 64 X500s stopped on the first course): it comes to
+   rest half way down the run, the other half kept for the drones that
+   brake worse (64 of 64; the lap 0.1 s slower: the finish crossed slower).
+6. ✅ **The measure** (`examples/teacher_survey.py`, its tests (5)): for
+   each drone the first course and `--courses` random ones, the stop
+   included; the plan or its refusal, the teacher, its copy, and PPO on
+   the first `--train`; a CSV and a summary. Its random courses (seed 7 by
+   default) are not the ones the teacher was designed on (seed 2026: the
+   first ten of `random_course` from it). Measured in Claude's workspace
+   (64 drawn drones, seed 12345, the stop included, no PPO):
+   | | courses planned | teacher >= 95 % | teacher mean (min) | copy >= 95 % | copy mean (min) |
+   |---|---|---|---|---|---|
+   | Iris, seed 7 | 11 of 11 | 5 | 93 % (84 %) | 3 | 90 % (80 %) |
+   | X500, seed 7 | 11 of 11 | 8 | 96 % (81 %) | 3 | 82 % (62 %) |
+   | Iris, seed 2026 (designed on) | 11 of 11 | 7 | 94 % (69 %) | 6 | 90 % (64 %) |
+   | X500, seed 2026 (designed on) | 11 of 11 | 11 | 99 % (97 %) | 4 | 88 % (41 %) |
+   The teacher flies within 0.06 s of its schedule on average. The long
+   runs with PPO on many courses are the author's (`--train`).
+7. ✅ **Close the phase**: this document and the README.
 
 ## 6. Decision log
 
@@ -2490,6 +2596,23 @@ product):
 - **The path leaves the start straight up and ends on a stop run** straight
   on along the last gate's heading, as far as the room allows: the finish
   can be crossed fast and the drone still stop.
+- **Chosen by flying, not on paper** (during the phase): a gentler
+  straightening of slanted crossings is faster in the schedule and failed
+  more drones in flight, so crossings stay along the gate's heading; the
+  hitbox turned to the planned attitude was not used (the sphere is robust
+  to a drone tilted otherwise than planned).
+- **What the teacher's flights showed, kept in it**: the schedule follows
+  the reachable speeds (never a step outside the budget); a jerk limit from
+  the attitude loop's largest rate; PX4's anti-windup; the drag with the
+  rotors' plane; the acceleration fed forward one attitude time constant
+  ahead in the schedule's time; the speed of the schedule's first lag time
+  at the start; the stop at half the run.
+- **No reserve of the budget for the feedback, no larger path margin**:
+  neither helped both drones; the copy and PPO deal with what the teacher
+  misses.
+- **The survey's courses are not the design's**: the teacher was designed
+  on the first course and ten random courses (seed 2026); it is measured
+  on others (seed 7), the design's beside them.
 
 After phase 15b (the roadmap changed):
 - **The automatic teacher comes before the demo** (phase 16; the final
@@ -3975,7 +4098,10 @@ Phase 6c (Kalman filter):
     state) -> (attitude command, total thrust)`, `max_thrust`, `reset()`.
   - `LandDetection(takeoff_speed=0.2, max_speed=0.1, thrust_fraction=0.7,
     hold_time=0.5)` (validated).
-  - `MultirotorGains(rate, attitude, velocity, land=LandDetection())`.
+  - `PositionGains(kp)` (phase 16: PX4's MPC_XY_P, MPC_Z_P units),
+    `PX4_POSITION_GAINS` (0.95, 0.95, 1.0).
+  - `MultirotorGains(rate, attitude, velocity, land=LandDetection(),
+    position=PX4_POSITION_GAINS)`.
   - `Autopilot(vehicle, gains, dt, landed=False)`: callable `pre_step` hook with
     `velocity_command`, `yaw_command` and `landed`; runs the three loops and writes
     the vehicle's `rotor_speed_command` (zero while landed); `reset()` clears the
@@ -4049,7 +4175,8 @@ Phase 6c (Kalman filter):
   `box_distance(local_points, half_size)`. Frozen, validated, arrays read-only; one
   point or many.
 - `jineta/jinete/hitbox.py` — `Hitbox(centers, radii)` (frozen, validated,
-  read-only; `extent(direction)`, `contains(points)`), `union(*hitboxes)`,
+  read-only; `extent(direction)`, `reach` (phase 16), `contains(points)`),
+  `union(*hitboxes)`,
   `disc_reach(center, radius, thickness=0)`, `box_corners(size)`,
   `bounding_sphere(rotor_hubs, propeller_radius, body_points,
   propeller_thickness=0)`, `rotor_spheres(rotor_hubs, propeller_radius,
@@ -4110,7 +4237,8 @@ Phase 6c (Kalman filter):
     `BatchGroundContact(gear, floor_z)`.
   - `control.py` — `rotor_speeds_for_wrench`, `BatchRateController`,
     `BatchAttitudeController`, `BatchVelocityController` (each `(params, gains,
-    dt, n)` with `reset(drones)` where they have memory), `BatchAutopilot(vehicle,
+    dt, n)` with `reset(drones)` where they have memory; the velocity loop's
+    `update(..., feedforward)` and `anti_windup`, PX4's, phase 16), `BatchAutopilot(vehicle,
     gains, dt, landed)` (`velocity_command` (n, 3), `yaw_command` (n,), `landed`
     (n,), `still_time`; callable `(t, states)`; `reset(drones)`),
     `BatchRatePilot(vehicle, gains, dt, landed)` (`thrust_command` (n,),
@@ -4196,11 +4324,27 @@ Phase 6c (Kalman filter):
     `sweep(course, ...)` → `SweepResult(best, lap_time, tried, robust,
     lap_times)` (`profile`, phase 15), `BaselineAgent(env, settings)` (the baseline through an
     environment's interface, `act`).
-  - `imitation.py` — a policy started as a copy of the path follower (phase
-    15b): `TEACHER` (the X500's on the first course, 3 m/s),
-    `fit_actions(observations, actions, rng, epochs, hidden, log_std)`,
-    `imitate_baseline(env, settings, seed, steps, epochs, noise)` (its
-    agent's info: `steps`, `demonstrations`).
+  - `imitation.py` — a policy started as a copy of a teacher (phase 15b;
+    any teacher, phase 16): `fit_actions(observations, actions, rng,
+    epochs, hidden, log_std)`, `imitate(env, act, seed, steps, epochs,
+    noise)` (its agent's info: `steps`, `demonstrations`).
+  - `plan.py` — the automatic teacher's path (phase 16): `SmoothPath(
+    waypoints, start_tangent, end_tangent)` (`s`, `points`, `tangents`,
+    `curvatures`, `length`, `at(s)`, `waypoint_s()`), `plan_path(course,
+    profile, margin)` → `CoursePath(path, gate_s, entries, pushed,
+    clearance)` (`finish_s`), `Gap`, `stop_run`, `PlanError`; `UP`, `STEP`
+    (1 cm), `ENTRY_STEPS`, `MAX_REPAIRS` (30).
+  - `schedule.py` — its timing (phase 16): `Budget(thrust_high,
+    thrust_low, max_tilt, rotor_drag, body_drag, jerk)` (`of(drone)`,
+    `drawn(profile, ranges)`, `drag(v)`, `thrust_to_weight`),
+    `interval(c, t, budget)`, `Schedule(plan, budget, rest)` (`speed`,
+    `along`, `time`, `limit`, `acceleration`; `time_at`, `speed_at`,
+    `gate_times`, `finish_time`, `end_time`); `SPEED_CAP`, `BISECTIONS`.
+  - `teacher.py` — the automatic teacher (phase 16): `AutoTeacher(env,
+    schedule, ranges)` (`commands(states)`, `act`, `progress`, `lead`,
+    `kick`), `teach(env, seed, noise)` (its copy; info
+    `teacher_lap_time`, `teacher_thrust_to_weight`), `thrust_per_mass`,
+    `headings`; `WINDOW` (1 m), `STEEP`, `DEMONSTRATED_LAPS` (1.5).
   - `gymnasium_adapter.py` — `CourseGymEnv(course, **env)` (`gymnasium.Env`,
     one drone), `CourseVectorEnv(course, n, **env)` (`VectorEnv`, same-step
     autoreset), `to_box`, `EPISODE_KEYS`. Needs Gymnasium; nothing imports it.
@@ -4332,7 +4476,7 @@ Phase 6c (Kalman filter):
   drones, 3.395 s over PX4's loop alone.
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1279 passing in Claude's workspace at the end of phase 15b, with
+- Tests (1328 passing in Claude's workspace at the end of phase 16, with
   Gymnasium, pymavlink and Node.js for the page's playback; without
   pymavlink the MAVLink tests are skipped, without Gymnasium the adapter's,
   without Node.js the playback's; ruff check + ruff format clean):
@@ -4495,7 +4639,7 @@ Phase 6c (Kalman filter):
     autopilot told it is flying finds the floor when asked to descend, and really
     hovers when asked to hold; no landing in the air (hover, cruise and brake, drop
     and stop, a 5 m/s descent); take off, land and take off again.
-  - hitbox (33): the reach of a disc by hand (3-4-5, 1.25 m where |c| + r gives
+  - hitbox (34): the reach of a hitbox (phase 16); the reach of a disc by hand (3-4-5, 1.25 m where |c| + r gives
     1.40, and with a thickness) and against its edges sampled every 0.5° (3 discs,
     3 thicknesses); box corners; the bounding sphere takes the farthest of rotors
     and body; rotor spheres hold their cylinders exactly (3-4-5); box spheres cover
@@ -4569,7 +4713,8 @@ Phase 6c (Kalman filter):
     50 drones against `RateController`; alone or in a batch bit for bit; 3 s of
     closed-loop flight of 12 drones within 1e-9; the exact discrete first order of
     the P-only loop; reset of chosen drones; invalid input.
-  - batch autopilot (12): quaternion product, conjugate, rotation vector and
+  - batch autopilot (14): a feed-forward is a velocity error of a / kp;
+    PX4's anti-windup (phase 16); quaternion product, conjugate, rotation vector and
     `from_matrix` (every branch) against the reference; the attitude loop and 200
     updates of the velocity loop against the reference; four drones taking off at
     different moments, climbing, turning, descending and landing within 1e-9 of
@@ -4788,7 +4933,8 @@ Phase 6c (Kalman filter):
     their thrust-to-weight; the labels of the ranges.
   - the policy over PX4's loop (2): the course over PX4's loop and its lab,
     not over Jineta's; more than 15 % of 64 drawn drones.
-  - drone files (44, phase 15): the Iris's file is the code's Iris; written
+  - drone files (45, phase 15): `gains.position` read, written, PX4's left
+    out (phase 16); the Iris's file is the code's Iris; written
     back through JSON and YAML; flu and frd; another origin than the centre
     of mass; the defaults and their sources; PX4's names; presets of
     ranges; the gear's springs by hand; the hitbox; 31 mistakes and their
@@ -4815,11 +4961,20 @@ Phase 6c (Kalman filter):
     file's notes; files of neither kind; templates.
   - the viewer's preview (5): the drone standing; only `standing` added;
     served; the command line; files that cannot be read.
-  - imitation (11, phase 15b): the fit of a known function; its refusals;
-    the teacher against the faster settings on drawn X500s (32 and 7 of
-    32); the copy on drones it never saw (16 of 16, 8.4-8.9 s); the
-    teacher's refusals; the starting agent and the last update judged; the
-    normaliser fixed or not; the command line's refusals and wiring.
+  - imitation (13, phase 15b and 16): the fit of a known function; its
+    refusals; `imitate` with the slow path follower (16 of 16 it never
+    saw, 8.4-8.9 s); the automatic teacher's copy with and without the
+    stop; the refusals; the starting agent and the last update judged; the
+    normaliser fixed or not; the command line's refusals and `--teacher`'s
+    wiring.
+  - the automatic teacher's path (15, phase 16): a straight path; half a
+    circle; the curvature as the tangent's turn; refusals; the first
+    course with both drones; the stop run by hand; a slanted gate; a
+    column beside the way; two columns in order; the gaps every spacing;
+    refusals by name; 12 random courses with each drone.
+  - its schedule (12, phase 16): see phase 16, step 2.
+  - the teacher (11, phase 16): see phase 16, step 3.
+  - its survey (5, phase 16): two courses' rows, the summary, refusals.
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -4861,9 +5016,13 @@ Phase 6c (Kalman filter):
     finish (or `--no-stop`), from scratch or from an agent (`--start`), and
     measures it on drawn drones against the phase 11 policy and the baseline;
     `--px4-loop` over PX4's rate loop and the narrowed ranges, `--warmup`
-    steps over PX4's loop alone first (phase 14b); `--imitate-baseline`
-    starts from a copy of the path follower (`imitation.TEACHER`) and
-    measures the teacher beside the agent (phase 15b).
+    steps over PX4's loop alone first (phase 14b); `--teacher` starts from
+    a copy of the automatic teacher and measures the teacher beside the
+    agent (phase 16; `TEACHER_PPO`, `TEACHER_EXPLORATION`; phase 15b's
+    `--imitate-baseline` removed).
+  - `teacher_survey.py` — the automatic teacher on the first course and
+    random ones, the Iris and the X500: the teacher, its copy, PPO
+    (`--train`), a CSV and a summary (phase 16).
   - `sensitivity.py` — which drawn drones a policy (or `--baseline`) fails:
     the share that finishes in each third of every drawn number (phase 14b;
     `--px4-loop`, `--drones`, `--seed`; phase 15: the agent's own lab,
@@ -5214,16 +5373,22 @@ Phase 6c (Kalman filter):
       256 of 256 drawn drones in 8.65 s; the author's three trainings from
       the Iris's policy and why they failed are in phase 15b's entry.) The
       X500 was not trained in its randomised lab.
-  70. (Taken up by phase 16.) The X500's policy is its teacher's copy
+  70. (Closed in phase 16: from the automatic teacher, 6.79 s and 97.3 %
+      on the first course, PPO taking little off; loose end 76.) The
+      X500's policy is its teacher's copy
       (8.65 s; 0.25 M steps of PPO after it made it slower, 8.96 s), not
       faster than a classical controller. Ways to try: a longer refinement; an observation of the
       drone's thrust, PX4's hover thrust estimate (`hover_thrust_estimate`,
       in [0.1, 0.9]; whether it reaches a companion computer over MAVLink
       is not checked, else `riendas` estimates it), so a policy leans as far
       as its drone can; memory (past observations).
-  71. The teacher cannot stop: the X500's laps end at the last gate
-      (`--no-stop`), and a real flight needs the stop.
-  72. (Taken up by phase 16.) `imitation.TEACHER` is chosen on the first
+  71. (Closed in phase 16: the automatic teacher stops half way down its
+      stop run; its copy stops less well, 102 of 128 X500s, PPO 92.2 %;
+      loose end 75.) The teacher cannot stop: the X500's laps end at the
+      last gate (`--no-stop`), and a real flight needs the stop.
+  72. (Closed in phase 16: `imitation.TEACHER` removed, the automatic
+      teacher plans for any drone and course.) `imitation.TEACHER` is
+      chosen on the first
       course with the X500;
       another course or drone may need other settings (the imitation
       refuses when no demonstration finishes). The fit's falling step is a
@@ -5231,8 +5396,28 @@ Phase 6c (Kalman filter):
   73. The automatic teacher's path is checked with the drone as a sphere
       of its reach (phase 16, step 1): cautious for a flat drone, which
       could pass closer level (a gate whose centre leaves the sphere no
-      margin is refused). Step 2 checks it again with the hitbox turned
-      to the planned attitude.
+      margin is refused). Not checked with the hitbox turned to the
+      planned attitude (phase 16, step 2: the sphere is robust to a drone
+      tilted otherwise than planned).
+  74. The automatic teacher's thrust is asked for the drawn drones on
+      average and its feed-forward has no margin: the X500 with its weakest
+      thrust and most drag at once (73 % of the profile's thrust per unit
+      mass, drag x 2) takes off slowly and crashes on the first course
+      (the Iris finishes, 1.2 s late). PX4 learns a drone's hover thrust in
+      flight (its hover thrust estimator, MPC_USE_HTE); the teacher could.
+  75. The teacher's tracking error grows with its acceleration: the Iris
+      (planned up to 45 degrees) finishes 95 % on 5 of 11 fresh courses,
+      the X500 on 8; its errors are 0.2-0.5 m where the path turns fast,
+      the crashes on frames near the path. The copy with the stop is
+      weaker than its teacher (it brakes worse after the finish).
+  76. PPO refined the X500's copy little in 0.74 M steps (6.80 to 6.76 s
+      at its evaluations; the other assistant's hand-timed teacher went
+      5.91 to 5.79 s). Longer runs, and PPO on the random courses
+      (`teacher_survey --train`), are the author's to measure.
+  77. The schedule asks for the weakest drone's thrust and the most drag:
+      a strong drone is held to it (it flies within 0.06 s of the schedule
+      on average). A policy cannot tell which drone it flies (loose end 70:
+      an observation of the drone's thrust).
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -5267,10 +5452,15 @@ Phase 6c (Kalman filter):
   imitation trained there (`runs/x500_imitation`, PPO slower than the
   copy) and a faster teacher from another assistant checked in Claude's
   workspace (both in phase 15b's entry, after its steps).
-- Phase 16 started (December 2026): its plan agreed with the author
-  (section 5), step 1 done in Claude's workspace.
-- Next: phase 16, step 2 (the schedule); the final README and the demo
-  are phase 17.
+- Phase 16 done in Claude's workspace (December 2026): its plan agreed
+  with the author (section 5; he asked for Claude's recommendation on
+  every choice); every step's commit with the full test run; the teacher
+  flown on drawn drones for every choice, the training run (X500, first
+  course, with and without the stop) and the survey (seeds 7 and 2026)
+  measured there.
+- Next: phase 17, the final README and the demo (what phase 16 makes
+  true: a drone and a course in, a policy that flies them out). New chat
+  in the Project: "Seguimos con Jineta, fase 17: README final y demo".
 
 ## 8. Working with Claude
 
