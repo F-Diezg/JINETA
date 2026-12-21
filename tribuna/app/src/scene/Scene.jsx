@@ -54,12 +54,14 @@ function Rig({ engine }) {
   const overview = useStore(view, (v) => v.overview);
   const room = course ? course.room.join(",") : "";
 
-  useEffect(() => {
+  // On returning to the screen the course may already be here. Attach the
+  // new camera before fitting the room, in the same layout pass.
+  useLayoutEffect(() => {
     if (controls) engine.attach(camera, controls);
   }, [engine, camera, controls]);
   useLayoutEffect(() => {
     engine.fit(size.width, size.height);
-  }, [engine, size, panels, charts]);
+  }, [engine, camera, controls, size, panels, charts]);
   useLayoutEffect(() => {
     if (!room || !controls) return;
     // The room, or the panels' space, changed, or `r`: the whole room again

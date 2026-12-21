@@ -372,9 +372,13 @@ def test_the_viewer_opens_in_the_browser_and_stops(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(viewer, "window", lambda url: windows.append(url) or True)
     viewer.main([str(tmp_path), "--browser"])
     assert len(opened) == 1 and opened[0].startswith("http://127.0.0.1:")
+    assert opened[0].endswith("/#/run")
     assert stopped == [True] and windows == []  # no window asked for
     viewer.main([str(tmp_path)])  # a window, closed: no browser
     assert len(windows) == 1 and len(opened) == 1 and stopped == [True, True]
+    assert windows[0].endswith("/#/run")
+    viewer.main([str(ROOT / "courses/first_course.yaml")])
+    assert windows[1].endswith("/#/preview") and stopped == [True, True, True]
     monkeypatch.undo()
     monkeypatch.setattr(viewer, "start", spy_start)
     monkeypatch.setattr(viewer.webbrowser, "open", opened.append)

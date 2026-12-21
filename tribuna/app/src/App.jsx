@@ -2,7 +2,8 @@
 // asks the server for the run, the engine draws it every frame, the panels
 // show it a few times a second; the keys and buttons act on the player.
 
-import { useEffect, useMemo } from "react";
+import { Anchor, AppShell, Center, Stack, Text } from "@mantine/core";
+import { useEffect, useMemo, useState } from "react";
 
 import { Engine } from "./engine.js";
 import { Feed } from "./feed.js";
@@ -40,7 +41,7 @@ function actions(feed, engine) {
   };
 }
 
-const KEYS = {
+const PLAY_KEYS = {
   " ": "pause",
   ArrowRight: "next",
   ArrowLeft: "previous",
@@ -51,6 +52,8 @@ const KEYS = {
   k: "slower",
   "-": "slower",
   c: "course",
+};
+const VIEW_KEYS = {
   g: "follow",
   h: "hitbox",
   t: "plan",
@@ -63,6 +66,42 @@ const KEYS = {
 const FILMING = new URLSearchParams(window.location.search).has("film");
 if (FILMING) view.set({ panels: false });
 
+// One server has one source. A hash chooses a screen, never a file. Old
+// links and the dev server open at /: wait for the first poll to tell a
+// preview from a run (even a run with no recordings yet).
+function useScreen(source) {
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const changed = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, []);
+  const screen = hash === "#/run" || hash === "#/preview" ? hash.slice(2) : source;
+  useEffect(() => {
+    if (FILMING || !screen) return;
+    if (hash !== `#/${screen}`) {
+      // Repair the current entry without trapping the Back button.
+      window.history.replaceState(null, "", `#/${screen}`);
+      setHash(window.location.hash);
+    }
+    document.title = `Jineta · ${screen}`;
+  }, [hash, screen]);
+  return screen;
+}
+
+function OtherSource({ source }) {
+  return (
+    <Center h="100dvh">
+      <Stack align="center" gap="xs">
+        <Text>
+          {source === "run" ? "This window has a run open." : "This window has a course open."}
+        </Text>
+        <Anchor href={`#/${source}`}>Show the {source}</Anchor>
+      </Stack>
+    </Center>
+  );
+}
+
 export default function App() {
   const feed = useMemo(() => new Feed(), []);
   const engine = useMemo(() => new Engine(feed), [feed]);
@@ -72,6 +111,10 @@ export default function App() {
   }, [feed, engine]);
   const snapshot = useSnapshot(engine);
   const panels = useStore(view, (v) => v.panels);
+  const { source } = snapshot;
+  const screen = useScreen(source);
+  const other = source && screen !== source;
+  const preview = screen === "preview";
 
   useEffect(() => {
     feed.start();
@@ -79,8 +122,10 @@ export default function App() {
   }, [feed]);
 
   useEffect(() => {
+    if (FILMING || other) return;
     const onKey = (event) => {
-      const name = KEYS[event.key] ?? KEYS[event.key.toLowerCase()];
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const name = VIEW_KEYS[key] ?? (!preview && PLAY_KEYS[key]);
       if (!name || event.ctrlKey || event.altKey || event.metaKey) return;
       event.preventDefault();
       document.activeElement?.blur?.(); // a slider would take the arrows too
@@ -88,33 +133,46 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [act]);
+  }, [act, other, preview]);
 
   useEffect(() => {
     window.tribuna = { ...window.tribuna, feed, act };
   }, [feed, act]);
 
-  const charts = panels && !snapshot.preview && snapshot.total > 0;
+  const charts = panels && !other && screen === "run" && snapshot.total > 0;
   useEffect(() => {
     view.set({ charts }); // the space the panels leave for the scene changed
   }, [charts]);
 
+  const scene = (
+    <div className="scene">
+      <Scene engine={engine} filming={FILMING} />
+    </div>
+  );
+  if (FILMING) return scene;
+
   return (
-    <>
-      <div className="scene">
-        <Scene engine={engine} filming={FILMING} />
-      </div>
-      {panels && !FILMING && (
-        <>
-          <TopBar snapshot={snapshot} act={act} />
-          <LapPanel snapshot={snapshot} />
-          {charts && (
-            <Charts feed={feed} snapshot={snapshot} onPick={(index) => act("goTo", index)} />
-          )}
-          <Help />
-        </>
+    <AppShell header={{ height: 72, offset: false }} withBorder={false} padding={0}>
+      {panels && !other && (
+        <AppShell.Header bg="transparent" p={12}>
+          <TopBar snapshot={snapshot} act={act} preview={preview} />
+        </AppShell.Header>
       )}
-      {snapshot.total === 0 && !FILMING && <Waiting />}
-    </>
+      <AppShell.Main data-screen={screen}>
+        {other ? (
+          <OtherSource source={source} />
+        ) : (
+          <>
+            {scene}
+            {panels && <LapPanel snapshot={snapshot} />}
+            {charts && (
+              <Charts feed={feed} snapshot={snapshot} onPick={(index) => act("goTo", index)} />
+            )}
+            {panels && <Help preview={preview} />}
+            {snapshot.total === 0 && <Waiting />}
+          </>
+        )}
+      </AppShell.Main>
+    </AppShell>
   );
 }

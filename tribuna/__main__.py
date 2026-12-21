@@ -18,6 +18,7 @@ A course file (.yaml) is shown before anything flies it (`tribuna.preview`):
 the room, the gates, the obstacles and the drone standing on the start (the
 Iris, or `--drone`); a file that cannot be read says why.
 
+The window opens at #/preview for a course, #/run for recordings.
 The viewer is a web page (tribuna/web, three.js) served from this computer
 only (tribuna.server) and shown in a window of its own (pywebview, which uses
 the system's web engine: WebView2 on Windows); with --browser, or when there
@@ -80,6 +81,7 @@ def main(argv: list[str] | None = None) -> None:
         # A training that has not made its folder yet: the page waits for it.
         print(f"{path} does not exist yet: waiting for its first recording")
     server, url = start(source, args.port)
+    url += "#/preview" if isinstance(source, Recording) else "#/run"
     print(f"Viewer at {url}", flush=True)
     try:
         if args.browser or not window(url):

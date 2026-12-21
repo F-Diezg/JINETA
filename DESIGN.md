@@ -2,7 +2,7 @@
 
 > Living document. Update it at the end of each phase. It lives in the repo and in
 > the claude.ai Project "Jineta", so every new chat there starts with full context.
-> Section 8 says how Claude and the author work together.
+> Section 8 records the author's workflow with Claude and Codex.
 
 ## 1. What Jineta is
 
@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 17):** the physics engine is built and validated
+**Where it stands (end of phase 18):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -120,9 +120,12 @@ survey flies its courses in parallel and keeps their laps, and the viewer
 films (`tribuna.film`): a 68 s demo (`docs/demo/`) of the X500 and the Iris
 with the policies of the author's runs, kept in `policies/`. PPO still
 makes the teacher's copy safer, not faster (loose end 76: a policy cannot
-tell which drone it flies). Next: a new interface with real 3D models
-(phase 18), Jineta as a Windows program with a menu (19), the drone's
-thrust as an observation for faster policies (20), and a real drone (21).
+tell which drone it flies). **The viewer (phase 18)** now draws the X500
+and Iris from their Gazebo models. The new page plays recordings and
+previews courses at separate addresses in one Mantine AppShell. The demo
+was filmed again. Next come the Windows program with a menu (19), the
+drone's thrust as an observation for faster policies (20) and a real drone
+(21).
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -157,7 +160,8 @@ code should be clear and every concept explained before it is used.
   `node_modules/`, ignored by Git); after a change, `npm run build` there,
   or pytest fails (`tests/test_tribuna_app.py`). The page's playback tests
   (`tests/web/`, run by `tests/test_tribuna_web.py`) need Node.js, and
-  their three.js test the page's packages (skipped without them). The drones' 3D models (`tribuna/models/`)
+  their three.js test needs the page's packages (skipped without them).
+  The drones' 3D models (`tribuna/models/`)
   are made by `python -m tools.drone_models`, which needs `pip install
   trimesh pycollada fast-simplification` and clones of PX4's model
   repositories (its docstring); only to make them again.
@@ -191,15 +195,12 @@ code should be clear and every concept explained before it is used.
   newline and fixes blank lines that are easy to lose when pasting code. In VS
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
-- The full test run takes ~5 min with two processes (`-n 2`; 1361 tests, in
-  Claude's workspace at the end of phase 17, with Gymnasium, pymavlink,
-  Node.js and Playwright with Chrome installed there (without Playwright the
-  film's one browser test is skipped); without pymavlink the MAVLink tests are skipped,
-  without Gymnasium the adapter's; its speed changes from session to
-  session; in one process it took ~6.5 min at the end of phase 14);
-  the slowest are PPO's regulator test (~14 s), the training tests (~5-15 s) and
-  the batch tests that fly the first course against the reference (~5-11 s).
-  `pytest -n auto` divides that by the number of cores.
+- The full test run uses `pytest -n auto` on the author's computer and
+  `python -m pytest -n 2` on the two cores here. Phase 18 has 1383 tests.
+  Install Gymnasium, pymavlink, Node.js, the page's packages and Playwright
+  with Chrome or Chromium on the PATH to run all of them. The viewer's
+  browser tests include 64 models drawn in software here. Wait for the
+  frame the test asks for, since the time to draw it varies by computer.
 - Filming the viewer (phase 17, `tribuna.film`, `python -m examples.demo`)
   needs Playwright (`pip install playwright`, not in `requirements.txt`),
   Chrome or Edge (its "chrome" channel by default, `--browser` an executable)
@@ -543,6 +544,10 @@ code should be clear and every concept explained before it is used.
   A preview (phase 15, `tribuna.preview`) is a recording made in memory: a
   course and a drone standing on its start (a lap `standing`, never flown),
   shown without the training's charts.
+  The command line opens a run at `#/run` and a course at `#/preview`.
+  Only the browser sees the part after `#`. Keep the server URL returned
+  by `start` bare so that the API and `/?film` still work. One server
+  serves one source. Only Python chooses the files.
 - **The builder (`taller`, phase 15):** outside `jineta/`; `check` reads
   files as a training does and says what they make or what is wrong and
   where (exit code 1); `new` copies the first course or the Iris as a
@@ -615,7 +620,7 @@ jineta/
 │                   #   folder read as it grows), geometry (course and drone as
 │                   #   meshes), server (what the page asks for), __main__
 │                   #   (python -m tribuna: the server and the window), app/
-│                   #   (the page's sources, phase 18: playback.js, engine.js,
+│                   #   (the page's sources, phase 18: App.jsx, playback.js, engine.js,
 │                   #   panels/, scene/; package.json), web/ (the compiled
 │                   #   page and LICENSES.txt), models.py and models/ (the
 │                   #   drones' 3D models), preview (a course and a drone
@@ -687,7 +692,7 @@ too: it imports `jineta`, and nothing imports it.
 | 15b | The X500 learns its randomised lab from a copy of the classical controller | ✅ Done |
 | 16 | The automatic teacher: any drone, any course, no hand tuning | ✅ Done |
 | 17 | Final README, demo video, `taller train` | ✅ Done |
-| 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ⏳ Planning |
+| 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ✅ Done |
 | 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | Planned |
 | 20 | The drone's thrust as an observation (loose ends 70, 76, 77) | Planned |
 | 21 | The first real drone | Planned |
@@ -2766,7 +2771,7 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    measured, limits, layout, every example), this document.
 Tests: 1361 in Claude's workspace, ruff clean (1328 at its start).
 
-**Phase 18 — in progress: a new interface and real 3D models.** Agreed with
+**Phase 18 — done: a new interface and real 3D models.** Agreed with
 the author (December 2026; he took Claude's recommendation on every
 choice). The viewer's page is rebuilt on public, widely used libraries:
 React 19 with react-three-fiber and drei over three.js, Mantine for the
@@ -2781,7 +2786,7 @@ simplified (its frame alone is 179 000 triangles; 64 drones must stay
 light); the Iris from PX4-SITL_gazebo-classic (main at 9a5f626), whose
 repository has no licence file and whose `package.xml` says BSD (noted:
 loose end 88); a drone with no model is drawn from its file's shape, as
-before. The demo is filmed again with the new interface at the end.
+before. The demo was filmed again after step 4.
 `taller train`'s default steps, continuous progress, `--overwrite` and 8
 against 16 workers go to phase 19 (loose ends 81, 85, 87), with Claude's
 recommendation: ~3 M steps by default and a warning when the policy
@@ -2925,10 +2930,42 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    tests cannot make: the course was always drawn first). 1381 tests in
    Claude's workspace (the two of `--next` and the old page's imports
    gone).
-5. **Ready for the app, and close the phase**: Mantine's `AppShell`, every
-   screen at an address of its own (`#/run`, `#/preview`), so phase 19's
-   native menu only navigates; the demo filmed again; README and this
-   document.
+   **The demo filmed again** with the new page (asked for by the author
+   right after this step, ahead of step 5): `python -m examples.demo` as
+   it was, nothing changed in it; the numbers measured as it films are
+   phase 17's to the last digit (the teacher 97.3 %; the policy 98.8 % in
+   6.83 s; the random course 97.7 % in 7.63 s; the Iris 96.9 % in 5.92 s).
+   2041 pictures in 15.7 min in Claude's workspace (5.5 min with the old
+   page: 64 real models drawn by a software graphics card); 68 s of video
+   at 1280x720 and 30 pictures a second (11.4 MB, 9.0 MB before) and its
+   loop of the policy's shot (7.0 MB, 6.7 MB before), in `docs/demo/`.
+5. ✅ **Ready for the app, and close the phase.** Mantine's `AppShell`
+   holds the bar and the main view. `python -m tribuna` opens `#/run` for
+   folders, replays and recordings, `#/preview` for a course. Run keeps
+   the transport, sliders and charts. Preview gives the standing drone
+   buttons for its spheres, the teacher's path and the whole room. Both
+   keep the mouse, view keys and the list that scrolls. A bare or unknown
+   address takes its screen from the first poll, even for an empty run.
+   Changing the hash or going Back or Forward leaves the feed open. A
+   screen that needs another source links back to the one open here.
+   The film at `/?film` still steps the scene itself, outside the shell.
+   No changes to the HTTP API, the recordings, training or physics.
+   Two of step 3's browser tests read the previous frame on this machine
+   at `a540ece` (the seek and the trail after changing recording). They
+   now wait for the requested frame and still check the same numbers.
+   Two more browser tests cover addresses, navigation and a run that
+   arrives late. The launcher test checks both screen addresses too.
+   Returning to a loaded course used to aim the new camera at the
+   origin. Attach it before fitting the room. A quick chart click
+   could read the previous pointer position while a frame was busy.
+   Recharts now processes those events as they arrive. The build is
+   repeatable byte for byte and includes 50 package licences.
+   Six deliberate faults in a separate copy, six caught (the two launch
+   addresses, a stale build, a missing header, the old camera timing and
+   playback controls in Preview). 1383 tests passed in Codex's Linux
+   workspace with Chromium, including the 20 Node checks as one test.
+   Ruff clean. WebView2 on Windows remains for the author's computer.
+   README and DESIGN updated. The native menu belongs to phase 19.
 
 ## 6. Decision log
 
@@ -2962,6 +2999,14 @@ its start, who took Claude's recommendation on every choice):
   are, and the tests read rotors and gear straight from them.
 - **Plain colours, no textures, ~20-26 thousand triangles per drone**: 64
   drones are drawn at once and the page works offline.
+- **A screen per hash inside Mantine's AppShell.** The native menu
+  can navigate by changing `location.hash` without fetching a new page.
+  Two screens need only the browser's `hashchange` event. Replacing a
+  missing or unknown hash keeps Back from returning to the bad address.
+  The open course or run determines what can be shown. Choosing another
+  file in the same window is work for the app in phase 19.
+- **The film uses the same scene without the shell.** Its camera keeps
+  the whole image and its clock advances only on the filmmaker's call.
 
 Phase 17 (the final README and the demo; agreed with the author at its
 start, who asked for Claude's recommendation on each choice, aiming at the
@@ -4847,19 +4892,22 @@ Phase 6c (Kalman filter):
     (ffmpeg); the page's `/?film` (`window.tribuna.film(dt, view)`).
   - `server.py` — `Feed(path or recording)` (`poll(known)`, `recording(i)`, `course(i, c)`,
     `drone(i)`, `log()`), `summary`, `course_json`, `drone_json`, `course_id`,
-    `shape_id`, `plain`, `handler_for(feed, web)`, `start(path, port)`;
+    `shape_id`, `plain`, `handler_for(feed, web, models)`, `start(path, port, web)`;
     `CONTENT_TYPES`, `WEB`. Endpoints: `/api/poll?known=k`,
     `/api/recording?index=i`, `/api/course?index=i&course=c`,
-    `/api/drone?index=i`, `/api/log`, and the page's files.
+    `/api/drone?index=i`, `/api/log`, `/models/<file>` and the page's files.
   - `__main__.py` — `python -m tribuna <run | replay | recording |
     course.yaml> [--drone drone.yaml] [--browser] [--port N]`; `window(url)`
     (pywebview; False when it cannot open one).
-  - `web/` — `index.html`, `style.css`, `viewer.js` (the three.js scene, the
-    panels, the charts, the keys), `playback.js` (`Player`, `slerp`, `poseAt`,
-    `countUpTo`, `threeQuaternion`, `trailOpacity`, `stepSpeed`, `describe`,
-    `result`, `progress`, `samePrefix`; `SPEEDS`, `PAUSE`, `TRAILS`),
-    `vendor/` (three.js r187: the module, OrbitControls, the Line2 lines;
-    `LICENSE-three.txt`).
+  - `app/` — the React sources. `src/App.jsx` owns the screen, shell
+    and keys. `feed.js` reads the run, `playback.js` plays it, `engine.js`
+    places the drones and camera, `scene/` draws the room and steps the
+    film, `panels/` shows the controls, laps and charts.
+  - `web/` — the build from Vite (`index.html`, `assets/page.js`,
+    `assets/index.css`, `LICENSES.txt`, `build.json`).
+  - `models.py` — `catalogue`, `model_for`, `read_glb` and the node
+    readers. `models/` holds both drones and their sources and licences
+    in `models.json`. `tools/drone_models.py` makes them from Gazebo.
 - `riendas/` — from a trained policy to PX4 (phase 14; outside `jineta/`; only
   `mavlink.py` and what uses it import pymavlink; `thrust.py` moved to
   `jineta/jinete/px4.py` in phase 14b):
@@ -4923,16 +4971,13 @@ Phase 6c (Kalman filter):
   survey's X500 on its random0 (97.7 %, 7.63 s) and Iris on the first
   course (96.9 %, 5.92 s), 0.74 M steps each. Each keeps its world;
   measured again in Claude's workspace with the same numbers.
-- `docs/demo/jineta_demo.mp4` (68 s, 1280 x 720, 9 MB) and
+- `docs/demo/jineta_demo.mp4` (68 s, 1280 x 720, 11.4 MB) and
   `jineta_demo.gif` (its policy shot, 800 px, 7 MB): `python -m
-  examples.demo` (phase 17).
+  examples.demo` (phase 17, filmed again in phase 18).
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1361 passing in Claude's workspace at the end of phase 17, with
-  Gymnasium, pymavlink, Node.js for the page's playback and Playwright with
-  Chrome for the film; without pymavlink the MAVLink tests are skipped,
-  without Gymnasium the adapter's, without Node.js the playback's, without
-  Playwright the film's in a browser; ruff check + ruff format clean):
+- Tests (1383 at the end of phase 18, including the playback tests as
+  one pytest test, with optional dependencies as in section 2):
   - integrators (2): RK4 exact on free fall; Euler's error shrinks with dt.
   - rotation (5): 90° about z maps North to East; proper orthogonal matrix; steady
     spin about a principal axis; constant torque spins up linearly; torque-free
@@ -5311,10 +5356,10 @@ Phase 6c (Kalman filter):
     merging meshes; the drone's rotors; a sphere; the overview camera; a run
     read as it grows; a broken file; a row being written; a second stage from
     an earlier agent; two stages.
-  - viewer's server and start (13): faces into triangles and lines into
+  - viewer's server and start (12): faces into triangles and lines into
     segments; course and drone ids; the page's files and their kinds, nothing
-    outside its folder; only the kinds of file the page uses; every import of
-    the page there; a run sent as it grows; what a summary holds; a course and
+    outside its folder; only the kinds of file the page uses, the correct
+    opening address, a run sent as it grows; what a summary holds; a course and
     a drone for the page; bad requests; one file and a folder not there yet;
     the browser or the window, and the server stopped; a window that cannot
     open; the playback in JavaScript (with node, skipped without it).
@@ -5451,6 +5496,12 @@ Phase 6c (Kalman filter):
   - the film (7, phase 17): the ease; the camera between keys; an orbit;
     shots and their pictures; cards; the demo's cameras; a short film of a
     preview in a real browser (skipped without Playwright).
+  - the models (12, phase 18). Sources, licences, hubs, propellers, feet,
+    size, choice by shape, the .glb reader and the server.
+  - the compiled page (11, phase 18). Its source hashes, pinned packages,
+    build and server. In Chromium, the course and camera, 64 drones, the
+    keys and charts, preview and fallback shapes, the two addresses with
+    browser history and a live run, and the frame clock of the film.
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -5730,9 +5781,9 @@ Phase 6c (Kalman filter):
       author's to judge.
   48. The viewer's speed is not measured on the author's computer (headless
       Chrome here draws in software, so its frame rate says nothing). Each
-      frame moves up to 9 drones and their paths (a path's drawn part grows;
-      nothing is rebuilt) and, when the recording changes, 10 trails; charts
-      and text are redrawn only when they change.
+      frame moves the drones and their paths (64 in phase 18's test) and,
+      when the recording changes, up to 10 trails. The panels read the
+      engine every 125 ms.
   49. Recordings grow with the time limit: a lap ended by the time limit (30 s)
       is ~10 times a 3 s lap, so an early training whose laps wait (phase 11's
       "waiting habit") writes ~1 MB per evaluation. Not a problem at the sizes
@@ -5931,15 +5982,26 @@ Phase 6c (Kalman filter):
       The teacher 97.3 % of 256 drawn drones in 6.84 s, the policy 90.2 %
       in 6.79 s (3.5 % crashed after the finish, 0.4 % did not stop),
       closest approach 2.1 cm: worse than its teacher (loose end 85).
+  82. The demo's chase shot looks down on the drones from 4.5 m above:
+      lower, the camera passed behind the pillar (seen). A camera that
+      avoids the course's solids is not written; the film's camera knows
+      nothing of them.
+  83. The demo shows the policies of the author's runs measured again in
+      Claude's workspace (the same numbers); a demo of `taller train`'s
+      own output (its folder) is not scripted: `examples.demo` takes the
+      three policies of `policies/`.
+  84. The video (11.4 MB) and its loop (7 MB) live in the repository
+      (`docs/demo/`); GitHub plays a GIF in the README but not an MP4 from
+      the repository (a video uploaded to an issue or release would play
+      inline).
   85. `taller train`'s default makes a policy worse than its teacher on
       the first course with the X500 (90.2 % against 97.3 %, loose end
       81); phase 16's 2.95 M steps gave 98.8 %. To decide (phase 19): a
       default of ~3 M steps (four times as long, ~22 min there if time
       grows with the steps: not measured), or a warning when the policy
       finishes fewer drones than its teacher, or both.
-  86. The viewer's list of drones runs off the screen with 64 drones
-      (`taller train`'s recordings): to fix in phase 18 with a summary on
-      top and a list that scrolls.
+  86. (Closed in phase 18, step 3.) The viewer keeps the summary in
+      sight and scrolls the list of laps. Checked with 64 drones.
   87. `taller train` says its progress once per stage, not continuously,
       and refuses an existing run folder with no way to write over it
       (`--overwrite`): both for phase 19, when the app starts trainings.
@@ -5951,18 +6013,6 @@ Phase 6c (Kalman filter):
       pads, 2 mm below): standing on the floor it is drawn 1 cm into it.
       Gazebo's own model has the same difference; the model is not moved,
       as it must sit on the physics' centre of mass.
-  82. The demo's chase shot looks down on the drones from 4.5 m above:
-      lower, the camera passed behind the pillar (seen). A camera that
-      avoids the course's solids is not written; the film's camera knows
-      nothing of them.
-  83. The demo shows the policies of the author's runs measured again in
-      Claude's workspace (the same numbers); a demo of `taller train`'s
-      own output (its folder) is not scripted: `examples.demo` takes the
-      three policies of `policies/`.
-  84. The video (9 MB) and its loop (7 MB) live in the repository
-      (`docs/demo/`); GitHub plays a GIF in the README but not an MP4 from
-      the repository (a video uploaded to an issue or release would play
-      inline).
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -6012,12 +6062,21 @@ Phase 6c (Kalman filter):
   with Chrome (Playwright) and ffmpeg.
 - Phase 17 applied on the author's computer (December 2026); `taller
   train` run there with its defaults (loose end 81).
-- Next (agreed at the end of phase 17, section 5): phase 18, the new
-  interface and real 3D models; 19, Jineta as a program with a menu; 20,
-  the drone's thrust as an observation (loose ends 70, 76, 77); 21, the
-  first real drone (`riendas/FIRST_FLIGHTS.md`).
+- Phase 18 done through step 4 and the new demo in the author's
+  repository (`a540ece` includes both). Step 5 checked in Codex's Linux
+  workspace with Chromium. The native window on Windows and performance
+  on the author's graphics card remain for that computer (47 and 48).
+- Next, agree the steps of phase 19 with the author. A Windows program
+  with a native menu, training progress, output folders and the choice
+  of training defaults (81, 85, 87). Then phase 20, thrust as an
+  observation, and phase 21, the first real drone.
 
-## 8. Working with Claude
+## 8. Working with Claude and Codex
+
+The author asked Codex to continue this workflow from phase 18, step 5.
+The agreements below apply to either assistant. Use the checked-out
+repository and this document for context. Access to a local folder or
+a separate Project in one tool does not carry over to another.
 
 - **Language:** replies in Spanish; code, comments and commits in English.
 - **Teaching first:** explain every new concept (physics, maths, machine learning,

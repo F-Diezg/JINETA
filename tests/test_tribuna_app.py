@@ -151,6 +151,7 @@ def test_the_new_page_draws_the_course_in_ned():
                 "window.tribuna?.inspect && window.tribuna.inspect().ready",
                 timeout=30_000,
             )
+            page.wait_for_url(url + "#/preview")
             seen = page.evaluate("window.tribuna.inspect()")
             words = page.locator("#hud").inner_text()
             engine.close()
@@ -177,7 +178,7 @@ def test_the_new_page_draws_the_course_in_ned():
 class Page:
     """The new page in a real browser, on a server of `source`, at a size."""
 
-    def __init__(self, source, size=(1400, 820)):
+    def __init__(self, source, size=(1400, 820), address=""):
         from playwright.sync_api import sync_playwright
 
         self.server, self.url = start(source, 0, WEB)
@@ -189,7 +190,7 @@ class Page:
         )
         self.page = self.engine.new_page(viewport={"width": size[0], "height": size[1]})
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
-        self.page.goto(self.url)
+        self.page.goto(self.url + address)
         self.page.wait_for_function(
             "window.tribuna?.inspect && window.tribuna.inspect().ready",
             timeout=90_000,
@@ -201,9 +202,9 @@ class Page:
     def js(self, code: str):
         return self.page.evaluate(code)
 
-    def key(self, name: str, settle: float = 0.4) -> None:
-        self.page.keyboard.press(name)
-        self.page.wait_for_timeout(settle * 1000)
+    def wait(self, condition: str) -> None:
+        """Wait for the requested frame. Drawing 64 models can take seconds."""
+        self.page.wait_for_function(condition, timeout=60_000)
 
     def close(self) -> None:
         self.engine.close()
@@ -237,7 +238,7 @@ def test_64_drones_with_their_model_where_the_recording_says(swarm):
     try:
         page.js("window.tribuna.feed.player.paused = true")
         page.js("window.tribuna.feed.player.seek(1.0)")
-        page.page.wait_for_timeout(500)
+        page.wait("window.tribuna.engine.frame?.t === 1 && window.tribuna.engine.ready")
         seen = page.seen()
         assert len(seen["drones"]) == 64
         assert all(d["model"] == "x500" and d["visible"] for d in seen["drones"])
@@ -256,7 +257,7 @@ def test_64_drones_with_their_model_where_the_recording_says(swarm):
         first = seen["drones"][0]["rotors"]
         assert first[0] == first[1] == -first[2] == -first[3]  # spins + + - -
         page.js("window.tribuna.feed.player.paused = false")
-        page.page.wait_for_timeout(400)
+        page.wait("window.tribuna.engine.frame.t > 1")
         later, spin = page.js(
             "[window.tribuna.inspect().drones[0].rotors, window.tribuna.engine.spin]"
         )
@@ -298,18 +299,26 @@ def test_the_keys_and_the_charts(swarm):
         seen = page.seen()
         assert seen["plan"] is True and seen["trails"] == 0
         assert not any(d["hitbox"] for d in seen["drones"])
-        page.key("h")
-        page.key("t")
+        page.page.keyboard.press("h")
+        page.page.keyboard.press("t")
+        page.wait("window.tribuna.inspect().drones[0].hitbox")
         seen = page.seen()
         assert [d["hitbox"] for d in seen["drones"][:2]] == [True, False]
         assert seen["plan"] is False
-        page.key("g")
+        page.page.keyboard.press("g")
+        page.wait("window.tribuna.inspect().view.follow")
         seen = page.seen()
         gap = np.subtract(seen["camera"], seen["drones"][0]["position"])
         assert seen["view"]["follow"] and np.linalg.norm(gap) == pytest.approx(3.5)
         assert seen["focus"] == pytest.approx(seen["drones"][0]["position"])
-        page.key("ArrowRight", settle=1.5)
-        page.page.wait_for_function("window.tribuna.inspect().ready", timeout=30_000)
+        page.page.keyboard.press("ArrowRight")
+        page.wait(
+            "window.tribuna.engine.frame?.index === 1 && window.tribuna.engine.ready"
+        )
+        page.wait(
+            "document.querySelector('[data-testid=recording-label]')"
+            ".textContent.includes('2 / 2')"
+        )
         seen = page.seen()
         assert page.js("window.tribuna.feed.player.index") == 1
         assert seen["trails"] == 1
@@ -321,9 +330,10 @@ def test_the_keys_and_the_charts(swarm):
         middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         page.page.mouse.move(*middle)
         page.page.mouse.click(*middle)
-        page.page.wait_for_timeout(400)
+        page.wait("window.tribuna.feed.player.index === 0")
         assert page.js("window.tribuna.feed.player.index") == 0
-        page.key("p")
+        page.page.keyboard.press("p")
+        page.wait("!document.getElementById('hud')")
         assert page.js("document.getElementById('hud')") is None
         assert page.seen()["view"]["panels"] is False
         assert page.errors == []
@@ -365,6 +375,75 @@ def test_a_preview_and_a_drone_with_no_model(tmp_path):
         page.close()
 
 
+# ---- the app's screens (phase 18, step 5) -------------------------------------------
+
+
+@pytest.mark.skipif(_browser() is None, reason="no Playwright with a browser here")
+def test_preview_address_and_history():
+    """A menu can navigate by hash. A run needs another source. Back, Forward
+    and the link to the available screen stay in this document."""
+    page = Page(preview(FIRST, X500), size=(800, 500), address="#/preview")
+    try:
+        tab = page.page
+        tab.locator("main[data-screen=preview] #hud").wait_for()
+        assert tab.locator("header #top").count() == 1
+        assert tab.locator("#charts, [role=slider]").count() == 0
+        tab.get_by_role("button", name="collision spheres").click()
+        page.wait("window.tribuna.inspect().drones[0].hitbox")
+        camera = page.seen()["camera"]
+        page.js("window.originalFeed = window.tribuna.feed")
+        page.js("window.initialCamera = window.tribuna.engine.camera")
+        page.js("location.hash = '#/run'")
+        link = tab.locator("main[data-screen=run] a[href='#/preview']")
+        link.wait_for()
+        assert tab.locator("#hud, #charts, header").count() == 0
+        tab.go_back()
+        tab.locator("main[data-screen=preview] #hud").wait_for()
+        tab.go_forward()
+        link.click()
+        tab.locator("main[data-screen=preview] #hud").wait_for()
+        page.wait("window.tribuna.inspect().drones[0].hitbox")
+        page.wait("window.tribuna.engine.camera !== window.initialCamera")
+        assert page.seen()["camera"] == pytest.approx(camera)
+        assert page.js("window.originalFeed === window.tribuna.feed")
+        assert page.errors == []
+    finally:
+        page.close()
+
+
+@pytest.mark.skipif(_browser() is None, reason="no Playwright with a browser here")
+def test_run_address_while_waiting_and_when_the_recordings_arrive(tmp_path):
+    """The viewer may open before the run folder exists. An unknown address
+    recovers to that run. It gains its controls and charts without a reload."""
+    from playwright.sync_api import sync_playwright
+
+    from tests.swarm_run import swarm_run
+
+    folder = tmp_path / "later"
+    server, url = start(folder)
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                executable_path=_browser(),
+                args=["--use-angle=swiftshader", "--no-proxy-server"],
+            )
+            tab = browser.new_page()
+            tab.goto(url + "?keep=1#/missing")
+            tab.wait_for_url(url + "?keep=1#/run")
+            tab.get_by_text("Waiting for the first recording…").wait_for()
+            tab.reload()
+            tab.locator("main[data-screen=run]").wait_for()
+            swarm_run(folder, drones=2)
+            tab.locator("main[data-screen=run] #charts").wait_for()
+            assert tab.locator("header [role=slider]").count() == 2
+            tab.evaluate("location.hash = '#/preview'")
+            tab.locator("main[data-screen=preview] a[href='#/run']").click()
+            tab.locator("main[data-screen=run] #charts").wait_for()
+            browser.close()
+    finally:
+        server.shutdown()
+
+
 # ---- the film (phase 17, in the page of phase 18) ------------------------------------
 
 
@@ -390,6 +469,8 @@ def test_the_film_steps_the_page_itself(swarm):
             )
             assert page.evaluate("document.getElementById('hud')") is None
             assert page.evaluate("document.getElementById('top')") is None
+            assert page.url == url + "?film"
+            assert page.locator("main, header").count() == 0
             page.evaluate(
                 """() => { const t = window.tribuna; t.state.player.seek(1.0);
                 t.showPlan(false); t.showHitbox(true); }"""

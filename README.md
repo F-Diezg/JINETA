@@ -64,6 +64,27 @@ or what is wrong and where; the preview shows the course, the drone on its
 start and the path the teacher would fly, with its lap time, or why the course
 is refused.
 
+## Watch a run or inspect a course
+
+```powershell
+python -m tribuna courses/first_course.yaml --drone drones/x500.yaml
+python -m tribuna runs/X500_first_course --browser
+```
+
+The first command opens **Preview** (`#/preview`). The drone stands on its
+start. Use **h** to see its collision spheres, **t** for the teacher's
+path and **r** to fit the room. These controls are also in the top bar.
+
+The second opens **Run** (`#/run`) in a browser. It can wait for the first
+recording while training starts. Press **Space** to pause, use **← / →**
+to change recordings or click a chart. The summary counts every lap, even
+those below the fold. Use **g** to follow the first drone and **p** to hide
+the panels on either screen. Drag to turn the camera and scroll to zoom.
+
+Each window serves one source on this computer. The address selects a
+screen within that window. Open another file with `python -m tribuna`.
+The compiled viewer is included and works offline.
+
 ## How it works
 
 ```mermaid
@@ -99,10 +120,11 @@ flowchart LR
 - **Learning** (`jineta/doma`): PPO written in NumPy in this project (neural
   networks with backpropagation by hand, no PyTorch), checked against the
   optimal regulator of a double integrator.
-- **The viewer** (`tribuna`): a three.js page in a window of its own, live
-  while a training runs: the course, the drones with their attitude and
-  shadows, the planned path, fading trails of earlier laps, how the episodes
-  ended. It also films: `python -m examples.demo` made the video above.
+- **The viewer** (`tribuna`) draws the X500 and Iris with their 3D models
+  from PX4's Gazebo repositories. Other shapes use the geometry in the
+  recording. React and Mantine show the controls and lap list, Recharts
+  plots the training log and react-three-fiber draws the scene with
+  three.js. `python -m examples.demo` filmed the video above.
 - **Towards the real drone** (`riendas`): the policy flies from its
   autopilot's estimate over MAVLink (offboard mode, thrust normalised as PX4's
   allocation means it, safety checks), against PX4 SITL or the stand-in.
@@ -159,14 +181,16 @@ jineta/doma/      learning: neural network, Gaussian policy, PPO (NumPy)
 jineta/picadero/  training: environment, classical baseline, the automatic
                   teacher (path, schedule, controller, recipe), training and
                   evaluation, realism, drone files, recordings
-tribuna/          the 3D viewer (three.js page and its server) and the film
+tribuna/          viewer sources (app/), compiled page (web/), drone models,
+                  local server and film
+tools/            conversion of PX4's Gazebo models to .glb
 riendas/          from a policy to PX4: pilot, MAVLink offboard, stand-in,
                   SITL guide, PX4's logs
 taller/           the builder: files checked and started, `taller train`
 courses/, drones/ course and drone files (YAML)
 policies/         trained policies (.npz), each with its world
 examples/         runnable scripts (python -m examples.<name>)
-tests/            1361 tests against analytic and published results
+tests/            1383 tests, including the viewer in a browser
 docs/demo/        the demo video and its loop
 ```
 
@@ -198,6 +222,24 @@ laps: `python -m tribuna <its folder>` shows it learning, live or afterwards
 (keys in the window: space, arrows, Home/End, l/k, c, g, h, t, r, p).
 </details>
 
+<details>
+<summary>Changing the viewer</summary>
+
+Only editing and rebuilding the page needs Node.js (LTS, 22.12 or newer).
+From the repository root, install the locked packages once and again when
+the lockfile changes. Rebuild after each edit.
+
+```powershell
+npm --prefix tribuna/app ci
+npm --prefix tribuna/app run build
+python -m pytest tests/test_tribuna_app.py tests/test_tribuna_web.py
+```
+
+Commit the sources and the generated files in `tribuna/web/` together.
+The tests compare the build record with the sources. The browser tests
+also need Playwright and a local Chrome, Chromium or Edge executable.
+</details>
+
 ## Roadmap
 
 | Phase | Content |
@@ -210,9 +252,16 @@ laps: `python -m tribuna <its folder>` shows it learning, live or afterwards
 | 15–15b | Any user's drone and course; the X500 learns from a teacher ✅ |
 | 16 | The automatic teacher: any drone, any course, no hand tuning ✅ |
 | 17 | `taller train`, the demo and this README ✅ |
-| Next | The drone's thrust as an input (faster policies); a real drone |
+| 18 | New viewer, X500 and Iris models, Run and Preview screens ✅ |
+| 19 | Windows app with a native menu and training from the window |
+| 20 | The drone's thrust as an input for faster policies |
+| 21 | The first real drone |
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). The viewer bundles three.js (MIT,
-`tribuna/web/vendor/LICENSE-three.txt`).
+Jineta is MIT licensed. See [LICENSE](LICENSE) and the viewer's
+[third-party licences](tribuna/web/LICENSES.txt). The
+[model catalogue](tribuna/models/models.json) records the source and
+licence information for each drone. See the [X500 licence](tribuna/models/LICENSE-x500.txt).
+The upstream Iris package says BSD and its repository lacks a licence
+file (DESIGN, open item 88).

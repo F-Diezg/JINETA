@@ -464,7 +464,7 @@ export class Engine {
       index: player.index,
       steps: entry ? entry.steps : 0,
       lines: describe(player, player.entries.length, feed.stages[player.index] ?? ""),
-      preview: Boolean(entry?.info?.preview),
+      source: feed.source,
       t: player.t,
       duration: player.duration(),
       paused: player.paused,

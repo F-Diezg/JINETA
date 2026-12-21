@@ -19,7 +19,10 @@ import {
   Tooltip,
 } from "@mantine/core";
 import {
+  IconBox,
+  IconFocusCentered,
   IconMinus,
+  IconRoute,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
   IconPlayerSkipBackFilled,
@@ -72,80 +75,102 @@ function Button({ label, keys, onClick, children }) {
 }
 
 /** The bar on top: the name, the transport, the recording and the lap clock. */
-export function TopBar({ snapshot, act }) {
-  const { total, index, steps, t, duration, paused, speed } = snapshot;
+export function TopBar({ snapshot, act, preview }) {
   return (
-    <Paper id="top" withBorder shadow="md" px="md" py={8} pos="fixed" top={12} left={12} right={12} style={GLASS}>
+    <Paper id="top" withBorder shadow="md" px="md" py={8} style={GLASS}>
       <Group gap="lg" wrap="nowrap">
         <Group gap={8} wrap="nowrap">
           <Title order={4} fw={800} lts={2}>
             JINETA
           </Title>
-          <Badge variant="light">tribuna</Badge>
+          <Badge variant="light">{preview ? "preview" : "run"}</Badge>
         </Group>
-        <Group gap={2} wrap="nowrap">
-          <Button label="first recording" keys="Home" onClick={() => act("first")}>
-            <IconPlayerSkipBackFilled size={18} />
-          </Button>
-          <Button label="previous recording" keys="←" onClick={() => act("previous")}>
-            <IconPlayerTrackPrevFilled size={18} />
-          </Button>
-          <Button label={paused ? "play" : "pause"} keys="space" onClick={() => act("pause")}>
-            {paused ? <IconPlayerPlayFilled size={20} /> : <IconPlayerPauseFilled size={20} />}
-          </Button>
-          <Button label="next recording" keys="→" onClick={() => act("next")}>
-            <IconPlayerTrackNextFilled size={18} />
-          </Button>
-          <Button label="newest recording" keys="End" onClick={() => act("newest")}>
-            <IconPlayerSkipForwardFilled size={18} />
-          </Button>
-          <Button label="slower" keys="k" onClick={() => act("slower")}>
-            <IconMinus size={16} />
-          </Button>
-          <Badge variant="outline" color="gray" w={52} data-testid="speed">
-            x{speed}
-          </Badge>
-          <Button label="faster" keys="l" onClick={() => act("faster")}>
-            <IconPlus size={16} />
-          </Button>
-        </Group>
-        <Stack gap={2} style={{ flex: 1, minWidth: 160 }}>
-          <Text size="xs" c="dimmed">
-            recording{" "}
-            <b data-testid="recording-label">
-              {total ? `${index + 1} / ${total} · ${Math.round(steps).toLocaleString("en")} steps` : "–"}
-            </b>
-          </Text>
-          <Slider
-            size="sm"
-            min={0}
-            max={Math.max(total - 1, 0)}
-            step={1}
-            value={index}
-            label={null}
-            onChange={(value) => act("goTo", value)}
-            disabled={total < 2}
-          />
-        </Stack>
-        <Stack gap={2} style={{ flex: 1, minWidth: 160 }}>
-          <Text size="xs" c="dimmed">
-            lap clock{" "}
-            <b>
-              {t.toFixed(2)} / {duration.toFixed(2)} s
-            </b>
-          </Text>
-          <Slider
-            size="sm"
-            min={0}
-            max={Math.max(duration, 0.01)}
-            step={0.01}
-            value={Math.min(t, Math.max(duration, 0.01))}
-            label={null}
-            onChange={(value) => act("seek", value)}
-          />
-        </Stack>
+        {preview ? (
+          <Group gap={2} wrap="nowrap">
+            <Button label="collision spheres" keys="h" onClick={() => act("hitbox")}>
+              <IconBox size={18} />
+            </Button>
+            <Button label="teacher's path" keys="t" onClick={() => act("plan")}>
+              <IconRoute size={18} />
+            </Button>
+            <Button label="whole room" keys="r" onClick={() => act("room")}>
+              <IconFocusCentered size={18} />
+            </Button>
+          </Group>
+        ) : (
+          <Transport snapshot={snapshot} act={act} />
+        )}
       </Group>
     </Paper>
+  );
+}
+
+function Transport({ snapshot, act }) {
+  const { total, index, steps, t, duration, paused, speed } = snapshot;
+  return (
+    <>
+      <Group gap={2} wrap="nowrap">
+        <Button label="first recording" keys="Home" onClick={() => act("first")}>
+          <IconPlayerSkipBackFilled size={18} />
+        </Button>
+        <Button label="previous recording" keys="←" onClick={() => act("previous")}>
+          <IconPlayerTrackPrevFilled size={18} />
+        </Button>
+        <Button label={paused ? "play" : "pause"} keys="space" onClick={() => act("pause")}>
+          {paused ? <IconPlayerPlayFilled size={20} /> : <IconPlayerPauseFilled size={20} />}
+        </Button>
+        <Button label="next recording" keys="→" onClick={() => act("next")}>
+          <IconPlayerTrackNextFilled size={18} />
+        </Button>
+        <Button label="newest recording" keys="End" onClick={() => act("newest")}>
+          <IconPlayerSkipForwardFilled size={18} />
+        </Button>
+        <Button label="slower" keys="k" onClick={() => act("slower")}>
+          <IconMinus size={16} />
+        </Button>
+        <Badge variant="outline" color="gray" w={52} data-testid="speed">
+          x{speed}
+        </Badge>
+        <Button label="faster" keys="l" onClick={() => act("faster")}>
+          <IconPlus size={16} />
+        </Button>
+      </Group>
+      <Stack gap={2} style={{ flex: 1, minWidth: 160 }}>
+        <Text size="xs" c="dimmed">
+          recording{" "}
+          <b data-testid="recording-label">
+            {total ? `${index + 1} / ${total} · ${Math.round(steps).toLocaleString("en")} steps` : "–"}
+          </b>
+        </Text>
+        <Slider
+          size="sm"
+          min={0}
+          max={Math.max(total - 1, 0)}
+          step={1}
+          value={index}
+          label={null}
+          onChange={(value) => act("goTo", value)}
+          disabled={total < 2}
+        />
+      </Stack>
+      <Stack gap={2} style={{ flex: 1, minWidth: 160 }}>
+        <Text size="xs" c="dimmed">
+          lap clock{" "}
+          <b>
+            {t.toFixed(2)} / {duration.toFixed(2)} s
+          </b>
+        </Text>
+        <Slider
+          size="sm"
+          min={0}
+          max={Math.max(duration, 0.01)}
+          step={0.01}
+          value={Math.min(t, Math.max(duration, 0.01))}
+          label={null}
+          onChange={(value) => act("seek", value)}
+        />
+      </Stack>
+    </>
   );
 }
 
@@ -236,12 +261,14 @@ export function LapPanel({ snapshot }) {
   );
 }
 
-const KEYS = [
+const PLAY_KEYS = [
   ["space", "pause"],
   ["← →", "recording"],
   ["Home End", "first / newest"],
   ["k l", "slower / faster"],
   ["c", "next course"],
+];
+const VIEW_KEYS = [
   ["g", "follow the drone"],
   ["h", "collision spheres"],
   ["t", "the teacher's path"],
@@ -249,10 +276,21 @@ const KEYS = [
   ["p", "panels"],
 ];
 
-export function Help() {
+export function Help({ preview }) {
+  const keysShown = preview ? VIEW_KEYS : [...PLAY_KEYS, ...VIEW_KEYS];
   return (
-    <Group id="help" gap="md" pos="fixed" bottom={12} left={12} right={12} justify="center" wrap="wrap">
-      {KEYS.map(([keys, words]) => (
+    <Group
+      id="help"
+      gap="xs"
+      pos="fixed"
+      bottom={5}
+      left={12}
+      right={12}
+      justify="center"
+      wrap="wrap"
+      style={{ rowGap: 1 }}
+    >
+      {keysShown.map(([keys, words]) => (
         <Group key={keys} gap={4} wrap="nowrap">
           {keys.split(" ").map((key) => (
             <Kbd key={key} size="xs">

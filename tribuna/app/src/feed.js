@@ -13,6 +13,7 @@ const KEEP = 16; // whole recordings kept in memory (the others asked again)
 export class Feed {
   constructor() {
     this.player = new Player();
+    this.source = null; // known after the first poll, even for an empty run
     this.keys = []; // each recording's key (stage and steps), as the server sent them
     this.positions = []; // each recording's place on the run's axis of steps
     this.stages = [];
@@ -39,6 +40,7 @@ export class Feed {
         } else if (data.recordings.length) {
           this.player.add(data.recordings);
         }
+        this.source = this.player.entries[0]?.info?.preview ? "preview" : "run";
         if (data.keys.length !== known) this.version++;
         this.keys = data.keys;
         this.positions = data.positions;

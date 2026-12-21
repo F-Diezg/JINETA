@@ -71,7 +71,10 @@ function Chart({ rows, now, height, domainY, lines, dots, onPick, testId }) {
   return (
     <div style={{ height, cursor: "pointer" }} data-testid={testId}>
       <ResponsiveContainer width="100%" height="100%">
+        {/* A quick click needs the pointer's step even when the next
+            animation frame is still busy drawing the swarm. */}
         <ComposedChart
+          throttledEvents={[]}
           data={rows}
           margin={{ top: 6, right: 8, bottom: 0, left: 0 }}
           onClick={(state) => {
