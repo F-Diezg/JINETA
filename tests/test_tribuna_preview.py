@@ -84,7 +84,7 @@ def opened(monkeypatch, argv) -> list:
 
     served = []
 
-    def spy_start(source, port, web):
+    def spy_start(source, port):
         served.append(source)
         raise KeyboardInterrupt  # stop there
 

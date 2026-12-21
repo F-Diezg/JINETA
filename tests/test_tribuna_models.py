@@ -28,7 +28,7 @@ from tribuna.models import (
     read_glb,
 )
 from tribuna.preview import preview
-from tribuna.server import WEB_NEXT, drone_json, start
+from tribuna.server import drone_json, start
 
 ROOT = Path(__file__).resolve().parents[1]
 DRONES = {"x500": "drones/x500.yaml", "iris": "drones/iris.yaml"}
@@ -178,8 +178,8 @@ def _get(url: str) -> tuple[bytes, str]:
 
 
 def test_the_server_hands_each_drone_its_model():
-    """/api/drone names the model (or none), /models/ sends it from any
-    page's server, and nothing outside tribuna/models."""
+    """/api/drone names the model (or none), /models/ sends it, and nothing
+    outside tribuna/models."""
     assert drone_json(shape_of("x500"))["spins"] == [1, 1, -1, -1]
     assert drone_json(shape_of("x500"))["model"] == {
         "file": "models/x500.glb",
@@ -191,16 +191,15 @@ def test_the_server_hands_each_drone_its_model():
     assert drone_json(other)["model"] is None
     course = load_course(ROOT / "courses" / "first_course.yaml")
     drone = load_drone(ROOT / DRONES["x500"])
-    for web in (None, WEB_NEXT):
-        server, url = start(preview(course, drone), 0, *([web] if web else []))
-        try:
-            data = json.loads(_get(url + "api/drone?index=0")[0])
-            assert data["model"]["file"] == "models/x500.glb"
-            body, kind = _get(url + data["model"]["file"])
-            assert kind == "model/gltf-binary"
-            assert body == (MODELS / "x500.glb").read_bytes()
-            for wrong in ("models/../web_next/build.json", "models/nothing.glb"):
-                with pytest.raises(urllib.error.HTTPError):
-                    _get(url + wrong)
-        finally:
-            server.shutdown()
+    server, url = start(preview(course, drone))
+    try:
+        data = json.loads(_get(url + "api/drone?index=0")[0])
+        assert data["model"]["file"] == "models/x500.glb"
+        body, kind = _get(url + data["model"]["file"])
+        assert kind == "model/gltf-binary"
+        assert body == (MODELS / "x500.glb").read_bytes()
+        for wrong in ("models/../web/build.json", "models/nothing.glb"):
+            with pytest.raises(urllib.error.HTTPError):
+                _get(url + wrong)
+    finally:
+        server.shutdown()

@@ -1,6 +1,7 @@
 // What the viewer shows at each moment: the playback of recorded laps
-// (phase 13). Plain JavaScript with no three.js and no page: it is tested with
-// node (tests/web/playback.test.mjs).
+// (phase 13; moved unchanged to the new page in phase 18). Plain JavaScript
+// with no three.js and no page: it is tested with node
+// (tests/web/playback.test.mjs).
 //
 // The player holds the recordings in the run's order (stage after stage, then
 // steps; `tribuna.run`) and plays them one after the other, the way a film of

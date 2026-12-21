@@ -58,6 +58,11 @@ const KEYS = {
   r: "room",
 };
 
+// The film (phase 17): the page at `/?film` shows only the scene, and draws a
+// picture when the film asks (Scene's <Film>).
+const FILMING = new URLSearchParams(window.location.search).has("film");
+if (FILMING) view.set({ panels: false });
+
 export default function App() {
   const feed = useMemo(() => new Feed(), []);
   const engine = useMemo(() => new Engine(feed), [feed]);
@@ -97,9 +102,9 @@ export default function App() {
   return (
     <>
       <div className="scene">
-        <Scene engine={engine} />
+        <Scene engine={engine} filming={FILMING} />
       </div>
-      {panels && (
+      {panels && !FILMING && (
         <>
           <TopBar snapshot={snapshot} act={act} />
           <LapPanel snapshot={snapshot} />
@@ -109,7 +114,7 @@ export default function App() {
           <Help />
         </>
       )}
-      {snapshot.total === 0 && <Waiting />}
+      {snapshot.total === 0 && !FILMING && <Waiting />}
     </>
   );
 }

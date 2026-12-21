@@ -2925,19 +2925,10 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    tests cannot make: the course was always drawn first). 1381 tests in
    Claude's workspace (the two of `--next` and the old page's imports
    gone).
-   **The demo filmed again** with the new page (asked for by the author
-   right after this step, ahead of step 5): `python -m examples.demo` as
-   it was, nothing changed in it; the numbers measured as it films are
-   phase 17's to the last digit (the teacher 97.3 %; the policy 98.8 % in
-   6.83 s; the random course 97.7 % in 7.63 s; the Iris 96.9 % in 5.92 s).
-   2041 pictures in 15.7 min in Claude's workspace (5.5 min with the old
-   page: 64 real models drawn by a software graphics card); 68 s of video
-   at 1280x720 and 30 pictures a second (11.4 MB, 9.0 MB before) and its
-   loop of the policy's shot (7.0 MB, 6.7 MB before), in `docs/demo/`.
 5. **Ready for the app, and close the phase**: Mantine's `AppShell`, every
    screen at an address of its own (`#/run`, `#/preview`), so phase 19's
-   native menu only navigates; README and this document (the demo was
-   filmed again after step 4).
+   native menu only navigates; the demo filmed again; README and this
+   document.
 
 ## 6. Decision log
 

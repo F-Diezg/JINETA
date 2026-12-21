@@ -1,6 +1,6 @@
 """Tests for the viewer's server and start (phase 13, `tribuna.server`,
 `tribuna.__main__`): what the page is sent, read from a real training's folder
-as it grows; and the page's playback (tribuna/web/playback.js), whose tests run
+as it grows; and the page's playback (tribuna/app/src/playback.js), whose tests run
 with node when it is installed."""
 
 import dataclasses
@@ -127,33 +127,28 @@ def test_course_and_drone_ids():
 
 
 def test_the_page_and_its_files(serve, tmp_path):
+    """The compiled page (phase 18: tribuna/web, made by Vite from
+    tribuna/app): its script goes out as JavaScript, whatever Windows'
+    registry says (a browser refuses a module served as text/plain)."""
     _, get, _ = serve(tmp_path)
     kind, body = get("")
-    assert kind == CONTENT_TYPES[".html"] and b"viewer.js" in body
-    # Module scripts must go out as JavaScript, whatever Windows' registry says.
-    scripts = (
-        "viewer.js",
-        "playback.js",
-        "vendor/three.module.js",
-        "vendor/three.core.js",
-        "vendor/addons/controls/OrbitControls.js",
-        "vendor/addons/lines/Line2.js",
-    )
-    for name in scripts:
-        kind, body = get(name)
-        assert kind == "text/javascript; charset=utf-8", name
-        assert body == (WEB / name).read_bytes()
-    assert get("style.css")[0] == "text/css; charset=utf-8"
+    assert kind == CONTENT_TYPES[".html"] and b"assets/page.js" in body
+    kind, body = get("assets/page.js")
+    assert kind == "text/javascript; charset=utf-8"
+    assert body == (WEB / "assets" / "page.js").read_bytes()
+    assert get("assets/index.css")[0] == "text/css; charset=utf-8"
+    assert get("LICENSES.txt")[0] == "text/plain; charset=utf-8"
     # Nothing outside the page's folder, and nothing it does not use.
     outside = (
         "../server.py",
-        "vendor/../../server.py",
+        "assets/../../server.py",
         "%2e%2e/server.py",
         "nothing.js",
-        "vendor",
+        "assets",
+        "../app/src/playback.js",  # a kind of file it serves, but outside
         "../../tests/test_tribuna_web.py",
-        "../../requirements.txt",  # a kind of file it serves, but outside
-        "vendor/../../../requirements.txt",
+        "../../requirements.txt",
+        "assets/../../../requirements.txt",
     )
     for name in outside:
         with pytest.raises(urllib.error.HTTPError) as error:
@@ -183,34 +178,6 @@ def test_only_the_kinds_of_file_the_page_uses(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
-
-
-def test_every_file_the_page_imports_is_there():
-    """The page loads three.js from vendor/ (no internet): each import of the
-    page and of the files it brings must be a file the server has."""
-    page = (WEB / "index.html").read_text(encoding="utf-8")
-    imports = json.loads(page.split('type="importmap">')[1].split("</script>")[0])[
-        "imports"
-    ]
-    assert (WEB / imports["three"]).is_file()
-    for script in [WEB / "viewer.js", *(WEB / "vendor").rglob("*.js")]:
-        for line in script.read_text(encoding="utf-8").splitlines():
-            if (
-                not (line.startswith("import") or line.startswith("} from"))
-                or "from" not in line
-            ):
-                continue
-            name = line.split("from")[-1].strip().strip(";").strip("'\"")
-            if name == "three":
-                continue
-            if name.startswith("three/addons/"):
-                target = (
-                    WEB / imports["three/addons/"] / name.removeprefix("three/addons/")
-                )
-            else:
-                target = script.parent / name
-            assert target.resolve().is_file(), f"{script.name}: {name}"
-    assert (WEB / "vendor" / "LICENSE-three.txt").is_file()
 
 
 def test_a_run_is_sent_as_it_grows(serve, tmp_path):
@@ -389,8 +356,8 @@ def test_the_viewer_opens_in_the_browser_and_stops(tmp_path, monkeypatch, capsys
     stopped = []
     real_start = viewer.start
 
-    def spy_start(path, port, web):
-        server, url = real_start(path, port, web)
+    def spy_start(path, port):
+        server, url = real_start(path, port)
         original = server.shutdown
         server.shutdown = lambda: (stopped.append(True), original())
         return server, url
@@ -462,3 +429,6 @@ def test_the_playback_in_javascript():
     )
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
     assert "# fail 0" in done.stdout
+    # With the page's packages there (npm ci in tribuna/app), nothing skipped.
+    if (ROOT / "tribuna" / "app" / "node_modules" / "three").is_dir():
+        assert "# skipped 0" in done.stdout, done.stdout[-3000:]

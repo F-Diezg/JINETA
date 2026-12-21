@@ -26,7 +26,7 @@ import {
   ending,
   result,
   threeQuaternion,
-} from "../../web/playback.js";
+} from "./playback.js";
 import { surface } from "./scene/Course.jsx";
 import { view } from "./store.js";
 import { COLORS } from "./theme.js";
@@ -143,6 +143,8 @@ export class Engine {
     this.frame = null; // the player's last frame (where every drone is)
     this.spin = 0; // [rad] the propellers' angle as drawn
     this.filmView = null; // a film's camera for the next frame (phase 17)
+    this.filming = false; // a film steps the clock itself (Scene's <Film>)
+    this.drawnCourse = null; // the id of the course React has drawn
     this.camera = null;
     this.controls = null;
     this.room = ""; // the room's size on screen (the camera is placed again when it changes)

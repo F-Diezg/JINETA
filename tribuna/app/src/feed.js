@@ -5,7 +5,7 @@
 // training's log. The player (playback.js) plays the summaries.
 
 import { get } from "./api.js";
-import { Player, samePrefix } from "../../web/playback.js";
+import { Player, samePrefix } from "./playback.js";
 
 const POLL = 1000; // [ms] between asking the server for new recordings
 const KEEP = 16; // whole recordings kept in memory (the others asked again)

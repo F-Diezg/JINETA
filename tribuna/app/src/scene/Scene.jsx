@@ -76,6 +76,34 @@ function Rig({ engine }) {
   return null;
 }
 
+/** The film (phase 17, `tribuna.film`): the page at `/?film` draws nothing
+ * by itself (the canvas's loop is stopped); `window.tribuna.film(dt, view)`
+ * moves the player on by dt [s], puts the camera at the film's `view`
+ * (position and target, NED [m]), draws one picture and says whether the
+ * recording's drones and course were drawn. As the page before phase 18. */
+function Film({ engine }) {
+  const advance = useThree((state) => state.advance);
+  const controls = useThree((state) => state.controls);
+  useEffect(() => {
+    engine.filming = true;
+    window.tribuna = {
+      ...window.tribuna,
+      state: engine.feed, // state.player, as the old page's
+      showPlan: (on) => view.set({ plan: on }),
+      showHitbox: (on) => view.set({ hitbox: on }),
+      film: (dt, filmView = null) => {
+        engine.filmView = filmView;
+        const ready = engine.tick(dt);
+        controls?.update();
+        advance(performance.now());
+        const course = view.get().course;
+        return ready && Boolean(course) && engine.drawnCourse === course.id;
+      },
+    };
+  }, [engine, advance, controls]);
+  return null;
+}
+
 /** What tests read of the scene (window.tribuna.inspect()): plain values. */
 function Inspector({ engine }) {
   const camera = useThree((state) => state.camera);
@@ -130,10 +158,11 @@ function Inspector({ engine }) {
   return null;
 }
 
-export default function Scene({ engine }) {
+export default function Scene({ engine, filming = false }) {
   const course = useStore(view, (v) => v.course);
   return (
     <Canvas
+      frameloop={filming ? "never" : "always"}
       shadows={{ type: THREE.PCFShadowMap }}
       dpr={[1, 2]}
       camera={{ fov: 32, near: 0.05, far: 1000, up: UP, position: [-8, 12, -10] }}
@@ -144,11 +173,14 @@ export default function Scene({ engine }) {
       <color attach="background" args={[COLORS.background]} />
       <hemisphereLight args={[0xc9d8ff, 0x1a1e26, 1.4]} position={UP} />
       {course && <Sun room={course.room} />}
-      {course && <Course key={course.id} data={course} />}
+      {course && (
+        <Course key={course.id} data={course} onDrawn={(id) => (engine.drawnCourse = id)} />
+      )}
       <primitive object={engine.root} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.15} />
       <Rig engine={engine} />
       <Inspector engine={engine} />
+      {filming && <Film engine={engine} />}
     </Canvas>
   );
 }

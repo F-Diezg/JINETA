@@ -7,7 +7,6 @@
     python -m tribuna runs/first_course --browser    # in the web browser
     python -m tribuna courses/first_course.yaml --drone drones/x500.yaml
                                                      # a preview (phase 15)
-    python -m tribuna runs/first_course --next       # the new page (phase 18)
 
 The recordings are played in the training's order, from the first, each with
 the laps of the ones before as fading trails; while a training goes on, new
@@ -37,7 +36,7 @@ from jineta.core.strict import FileError
 from jineta.picadero.drone import IRIS_DRONE, load_drone
 from jineta.picadero.recording import Recording
 from tribuna.preview import preview
-from tribuna.server import WEB, WEB_NEXT, start
+from tribuna.server import start
 
 TITLE = "Jineta · tribuna"
 
@@ -61,11 +60,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--port", type=int, default=0, help="the server's port (default: any free one)"
     )
-    parser.add_argument(
-        "--next",
-        action="store_true",
-        help="the new page being built in phase 18 (tribuna/web_next)",
-    )
     args = parser.parse_args(argv)
 
     path = Path(args.path)
@@ -85,7 +79,7 @@ def main(argv: list[str] | None = None) -> None:
     elif not path.exists():
         # A training that has not made its folder yet: the page waits for it.
         print(f"{path} does not exist yet: waiting for its first recording")
-    server, url = start(source, args.port, WEB_NEXT if args.next else WEB)
+    server, url = start(source, args.port)
     print(f"Viewer at {url}", flush=True)
     try:
         if args.browser or not window(url):

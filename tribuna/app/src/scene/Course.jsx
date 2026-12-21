@@ -4,7 +4,7 @@
 // North, y East, z down; the floor is z = 0 and the room is above it (z < 0).
 
 import { Line } from "@react-three/drei";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
 
 import { COLORS, css } from "../theme.js";
@@ -107,8 +107,11 @@ function Walls({ length, width, height }) {
   );
 }
 
-export default function Course({ data }) {
+export default function Course({ data, onDrawn }) {
   const [length, width, height] = data.room;
+  useLayoutEffect(() => {
+    onDrawn?.(data.id); // the course is in the scene now (a film waits for it)
+  }, [data, onDrawn]);
   return (
     <group name="course">
       {/* The floor: a plane faces +z; turned half round it faces -z, up. */}

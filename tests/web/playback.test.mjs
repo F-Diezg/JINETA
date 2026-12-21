@@ -1,5 +1,5 @@
-// Tests for the viewer's playback (phase 13, tribuna/web/playback.js), run with
-// node: `node --test tests/web/` (tests/test_tribuna_web.py runs them inside
+// Tests for the viewer's playback (phase 13, tribuna/app/src/playback.js), run with
+// node: `node --test tests/web/playback.test.mjs` (tests/test_tribuna_web.py runs them inside
 // pytest when node is installed). The same cases the Python player had:
 // recordings played in order, new ones added while playing, the keys, where
 // every drone is at the player's moment, the trails.
@@ -24,8 +24,14 @@ import {
   stepSpeed,
   threeQuaternion,
   trailOpacity,
-} from "../../tribuna/web/playback.js";
-import { Quaternion, Vector3 } from "../../tribuna/web/vendor/three.module.js";
+} from "../../tribuna/app/src/playback.js";
+import { existsSync } from "node:fs";
+
+// three.js as the page bundles it (phase 18: from the page's packages, which
+// `npm ci` in tribuna/app brings); the one test that needs it is skipped
+// without them.
+const THREE = new URL("../../tribuna/app/node_modules/three/build/three.module.js", import.meta.url);
+const three = existsSync(THREE) ? await import(THREE.href) : null;
 
 const close = (a, b, tol = 1e-12) =>
   assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
@@ -151,7 +157,10 @@ function matrix([w, x, y, z]) {
   ];
 }
 
-test("three.js places the body in NED as the simulator does", () => {
+test("three.js places the body in NED as the simulator does", {
+  skip: three ? false : "needs the page's packages: npm ci in tribuna/app",
+}, () => {
+  const { Quaternion, Vector3 } = three;
   const q = fromEuler(0.2, -0.3, Math.PI / 2);
   const placed = new Quaternion().fromArray(threeQuaternion(q));
   const R = matrix(q);

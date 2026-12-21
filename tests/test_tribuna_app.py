@@ -1,6 +1,6 @@
-"""Tests for the viewer's new page (phase 18): its sources in tribuna/app,
-compiled by Vite into tribuna/web_next, served by `tribuna.server` and shown
-by `python -m tribuna --next`.
+"""Tests for the viewer's page (phase 18): its sources in tribuna/app,
+compiled by Vite into tribuna/web, served by `tribuna.server` and shown by
+`python -m tribuna`.
 
 The compiled page lives in the repository so that Jineta runs without
 Node.js; these tests check that it is the page its sources make (a source
@@ -17,12 +17,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import tribuna.__main__ as tribuna_main
 from jineta.campo.course import load_course
 from jineta.picadero.drone import load_drone
 from tests.test_film import _browser
 from tribuna.preview import preview
-from tribuna.server import CONTENT_TYPES, WEB, WEB_NEXT, start
+from tribuna.server import CONTENT_TYPES, WEB, start
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "tribuna" / "app"
@@ -51,7 +50,7 @@ def test_the_compiled_page_is_made_from_its_sources_as_they_are():
     """build.json, written by `npm run build`, holds the SHA-256 of every
     source the page was made from: they must be today's sources, all of
     them, and nothing else."""
-    record = json.loads((WEB_NEXT / "build.json").read_text(encoding="utf-8"))
+    record = json.loads((WEB / "build.json").read_text(encoding="utf-8"))
     built = record["files"]
     inside = [name for name in built if not name.startswith("../")]
     assert sorted(inside) == app_sources(), (
@@ -74,23 +73,31 @@ def test_the_sources_are_the_page_s_own():
     for name in ("react", "@react-three/fiber", "@react-three/drei", "@mantine/core"):
         assert name in package["dependencies"]
     config = (APP / "vite.config.js").read_text(encoding="utf-8")
-    assert 'resolve(HERE, "../web_next")' in config
+    assert 'resolve(HERE, "../web")' in config
 
 
 def test_the_compiled_page_is_whole():
     """index.html, one script and one style sheet (fixed names), the build's
-    record; nothing that points back to the sources."""
-    files = sorted(
-        p.relative_to(WEB_NEXT).as_posix() for p in WEB_NEXT.rglob("*") if p.is_file()
-    )
-    assert files == ["assets/index.css", "assets/page.js", "build.json", "index.html"]
-    page = (WEB_NEXT / "index.html").read_text(encoding="utf-8")
+    record, the licences of the packages bundled in (three.js, React,
+    Mantine...); nothing that points back to the sources."""
+    files = sorted(p.relative_to(WEB).as_posix() for p in WEB.rglob("*") if p.is_file())
+    assert files == [
+        "LICENSES.txt",
+        "assets/index.css",
+        "assets/page.js",
+        "build.json",
+        "index.html",
+    ]
+    page = (WEB / "index.html").read_text(encoding="utf-8")
     assert '<div id="root"></div>' in page
     assert 'src="./assets/page.js"' in page and 'href="./assets/index.css"' in page
     assert "src/main.jsx" not in page
-    for path in WEB_NEXT.rglob("*"):
+    for path in WEB.rglob("*"):
         if path.is_file():
             assert path.suffix in CONTENT_TYPES, path
+    licences = (WEB / "LICENSES.txt").read_text(encoding="utf-8")
+    for name in ("three", "react", "@react-three/fiber", "@mantine/core", "recharts"):
+        assert f"## {name} - " in licences, name
 
 
 def _get(url: str) -> tuple[bytes, str]:
@@ -98,8 +105,8 @@ def _get(url: str) -> tuple[bytes, str]:
         return answer.read(), answer.headers["Content-Type"]
 
 
-def test_the_server_sends_the_new_page_and_the_same_api():
-    server, url = start(preview(FIRST, X500), 0, WEB_NEXT)
+def test_the_server_sends_the_page_and_the_same_api():
+    server, url = start(preview(FIRST, X500), 0, WEB)
     try:
         page, kind = _get(url)
         assert b'<div id="root"></div>' in page and kind.startswith("text/html")
@@ -111,29 +118,6 @@ def test_the_server_sends_the_new_page_and_the_same_api():
         assert course["name"] == FIRST.name and len(course["gates"]) == 4
     finally:
         server.shutdown()
-    server, url = start(preview(FIRST, X500))  # the old page is still the default
-    try:
-        assert _get(url)[0] == (WEB / "index.html").read_bytes()
-    finally:
-        server.shutdown()
-
-
-@pytest.mark.parametrize(("flags", "folder"), [([], WEB), (["--next"], WEB_NEXT)])
-def test_next_serves_the_new_page(monkeypatch, flags, folder):
-    """`python -m tribuna <course> --next` serves tribuna/web_next."""
-    asked = {}
-
-    class Stop(Exception):
-        pass
-
-    def fake_start(source, port, web):
-        asked["web"] = web
-        raise Stop
-
-    monkeypatch.setattr(tribuna_main, "start", fake_start)
-    with pytest.raises(Stop):
-        tribuna_main.main([str(ROOT / "courses" / "first_course.yaml"), *flags])
-    assert asked["web"] == folder
 
 
 @pytest.mark.skipif(_browser() is None, reason="no Playwright with a browser here")
@@ -145,7 +129,7 @@ def test_the_new_page_draws_the_course_in_ned():
     it: under the lines), and no error on the page."""
     from playwright.sync_api import sync_playwright
 
-    server, url = start(preview(FIRST, X500), 0, WEB_NEXT)
+    server, url = start(preview(FIRST, X500), 0, WEB)
     served = json.loads(_get(url + "api/course?index=0&course=0")[0])["camera"]
     errors: list[str] = []
     try:
@@ -196,7 +180,7 @@ class Page:
     def __init__(self, source, size=(1400, 820)):
         from playwright.sync_api import sync_playwright
 
-        self.server, self.url = start(source, 0, WEB_NEXT)
+        self.server, self.url = start(source, 0, WEB)
         self.errors: list[str] = []
         self.playwright = sync_playwright().start()
         self.engine = self.playwright.chromium.launch(
@@ -379,3 +363,48 @@ def test_a_preview_and_a_drone_with_no_model(tmp_path):
         assert page.errors == []
     finally:
         page.close()
+
+
+# ---- the film (phase 17, in the page of phase 18) ------------------------------------
+
+
+@pytest.mark.skipif(_browser() is None, reason="no Playwright with a browser here")
+def test_the_film_steps_the_page_itself(swarm):
+    """At /?film: no panels; nothing moves by itself (the canvas's loop is
+    stopped); window.tribuna.film(dt, view) moves the lap clock by dt times
+    the speed, puts the camera at the view and says the drones are drawn;
+    the hitbox and the plan as the film asks (tribuna.film's calls)."""
+    from playwright.sync_api import sync_playwright
+
+    server, url = start(swarm, 0, WEB)
+    try:
+        with sync_playwright() as playwright:
+            engine = playwright.chromium.launch(
+                executable_path=_browser(),
+                args=["--use-angle=swiftshader", "--no-proxy-server"],
+            )
+            page = engine.new_page(viewport={"width": 640, "height": 360})
+            page.goto(url + "?film")
+            page.wait_for_function(
+                "window.tribuna?.film && window.tribuna.film(0)", timeout=60_000
+            )
+            assert page.evaluate("document.getElementById('hud')") is None
+            assert page.evaluate("document.getElementById('top')") is None
+            page.evaluate(
+                """() => { const t = window.tribuna; t.state.player.seek(1.0);
+                t.showPlan(false); t.showHitbox(true); }"""
+            )
+            page.wait_for_timeout(500)  # a loop of its own would move the clock
+            assert page.evaluate("window.tribuna.state.player.t") == 1.0
+            view = {"position": [2.0, 9.0, -3.0], "target": [6.0, 5.0, -1.5]}
+            ready = page.evaluate("v => window.tribuna.film(0.25, v)", view)
+            seen = page.evaluate("window.tribuna.inspect()")
+            t = page.evaluate("window.tribuna.state.player.t")
+            engine.close()
+    finally:
+        server.shutdown()
+    assert ready is True and t == pytest.approx(1.25)
+    assert seen["camera"] == pytest.approx(view["position"])
+    assert seen["focus"] == pytest.approx(view["target"])
+    assert seen["plan"] is False and seen["drones"][0]["hitbox"] is True
+    assert not seen["view"]["panels"]

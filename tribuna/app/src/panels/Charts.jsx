@@ -18,7 +18,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { progress } from "../../../web/playback.js";
+import { progress } from "../playback.js";
 import { COLORS, css } from "../theme.js";
 import { Dot } from "./Panels.jsx";
 

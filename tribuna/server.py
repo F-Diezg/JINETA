@@ -1,12 +1,12 @@
 """The viewer's server: a run folder served to the web page (phase 13).
 
-The viewer is a web page (`tribuna/web/`, drawn with three.js) shown in a
+The viewer is a web page (`tribuna/web/`: phase 18's page, compiled by Vite
+from `tribuna/app/`: React, react-three-fiber over three.js, Mantine) shown in a
 desktop window (pywebview) or a browser. A page cannot read files from the disk
 by itself, so a small HTTP server from Python's standard library runs on this
 computer only (127.0.0.1) and answers it:
 
-    /                          the page and its files (tribuna/web/, or the
-                               new page of phase 18, tribuna/web_next/)
+    /                          the page and its files (tribuna/web/)
     /api/poll?known=k          the summaries (see `summary`) of the recordings
                                after the first k in the run's order, and for
                                every recording its key (stage and steps; the
@@ -65,9 +65,6 @@ from tribuna.models import MODELS, model_for
 from tribuna.run import Run
 
 WEB = Path(__file__).resolve().parent / "web"
-# The new page (phase 18, compiled by Vite from tribuna/app; `--next`), served
-# beside the old one until it does all the old one does.
-WEB_NEXT = Path(__file__).resolve().parent / "web_next"
 
 # What each file is, said explicitly: on Windows Python's guess comes from the
 # registry, which can say text/plain for .js, and a browser refuses to run a

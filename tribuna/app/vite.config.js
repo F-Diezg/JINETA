@@ -1,8 +1,9 @@
 // How Vite compiles the viewer's page (phase 18).
 //
 // `npm run build` (in tribuna/app) reads src/ and the packages in
-// node_modules/ and writes one ready page to tribuna/web_next/: index.html, one
-// JavaScript file and one CSS file. Python serves that folder as it is, so
+// node_modules/ and writes one ready page to tribuna/web/: index.html, one
+// JavaScript file, one CSS file, and LICENSES.txt (the licence of every
+// package bundled into the page: three.js, React, Mantine...). Python serves that folder as it is, so
 // Jineta runs without Node.js; Node.js is needed only to change the page.
 //
 // The build also writes build.json beside the page: the SHA-256 of every
@@ -18,11 +19,10 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // tribuna/app
-const OUT = resolve(HERE, "../web_next");
+const OUT = resolve(HERE, "../web");
 const SKIP = new Set(["node_modules", ".vite"]);
-// Sources outside this folder that the page imports: the old page's playback
-// (tested with node), until step 4 moves it here.
-const OUTSIDE = ["../web/playback.js"];
+// Sources outside this folder that the page imports (none).
+const OUTSIDE = [];
 
 /** Every source file of the page, as paths relative to tribuna/app with "/". */
 function sources(folder = HERE) {
@@ -61,6 +61,7 @@ export default defineConfig({
   build: {
     outDir: OUT,
     emptyOutDir: true,
+    license: { fileName: "LICENSES.txt" },
     chunkSizeWarningLimit: 2500, // [kB] three.js alone is ~700 kB: one file is fine offline
     // Fixed names (no content hash): a rebuild changes the same files in Git,
     // and the server tells the window never to keep an old copy.
@@ -73,8 +74,9 @@ export default defineConfig({
     },
   },
   server: {
-    // `npm run dev`: the page with instant reloads, its /api asked of a viewer
-    // started with `python -m tribuna <run> --next --port 8765 --browser`.
-    proxy: { "/api": "http://127.0.0.1:8765" },
+    // `npm run dev`: the page with instant reloads, its /api and /models
+    // asked of a viewer started with `python -m tribuna <run> --port 8765
+    // --browser`.
+    proxy: { "/api": "http://127.0.0.1:8765", "/models": "http://127.0.0.1:8765" },
   },
 });
