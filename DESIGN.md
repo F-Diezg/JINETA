@@ -146,17 +146,18 @@ code should be clear and every concept explained before it is used.
   window, phase 13; it uses the system's web engine, WebView2 on Windows;
   without it the viewer opens in the web browser) and `pymavlink` (2.4.49,
   phase 14: MAVLink to PX4; only `riendas.mavlink` and its tests use it, and
-  those tests are skipped without it), pinned in `requirements.txt`. The viewer's page uses three.js r187, copied into
-  `tribuna/web/vendor/` (MIT licence, `LICENSE-three.txt`): it needs no
-  internet. Optional: Node.js (nodejs.org), only to run the page's
-  playback tests (`tests/web/`, run by `tests/test_tribuna_web.py`, skipped
-  without it).
-  Phase 18's new page (`tribuna/app/`, compiled to `tribuna/web_next/`):
-  running it needs nothing new; changing it needs Node.js LTS (22.12 or
-  newer) and, once per computer and whenever `package-lock.json` changes,
-  `npm install` in `tribuna/app` (it brings `node_modules/`, ignored by
-  Git); after a change, `npm run build` there, or pytest fails
-  (`tests/test_tribuna_app.py`). The drones' 3D models (`tribuna/models/`)
+  those tests are skipped without it), pinned in `requirements.txt`. The
+  viewer's page (phase 18) is compiled from `tribuna/app/` (React,
+  react-three-fiber and drei over three.js 0.187, Mantine, Recharts, Tabler
+  icons) into `tribuna/web/`, which lives in the repository with the
+  licences of every package bundled in (`tribuna/web/LICENSES.txt`): running
+  Jineta needs no Node.js and no internet. Changing the page needs Node.js
+  LTS (22.12 or newer) and, once per computer and whenever
+  `package-lock.json` changes, `npm ci` in `tribuna/app` (it brings
+  `node_modules/`, ignored by Git); after a change, `npm run build` there,
+  or pytest fails (`tests/test_tribuna_app.py`). The page's playback tests
+  (`tests/web/`, run by `tests/test_tribuna_web.py`) need Node.js, and
+  their three.js test the page's packages (skipped without them). The drones' 3D models (`tribuna/models/`)
   are made by `python -m tools.drone_models`, which needs `pip install
   trimesh pycollada fast-simplification` and clones of PX4's model
   repositories (its docstring); only to make them again.
@@ -531,8 +532,11 @@ code should be clear and every concept explained before it is used.
   camera's up is -z), its meshes follow `campo`'s shapes exactly (tested on
   the collision surfaces). Python reads the files and makes the shapes
   (`tribuna/server.py` serves them on this computer only); the page
-  (`tribuna/web/`, JavaScript) plays and draws them, its playback in a module
-  without three.js (`playback.js`) tested with node. Its axis of steps is the training's own
+  (`tribuna/web/`, compiled from `tribuna/app/`, JavaScript: React,
+  react-three-fiber, Mantine since phase 18) plays and draws them, its
+  playback in a module without three.js (`tribuna/app/src/playback.js`)
+  tested with node; the drones from their 3D models (`tribuna/models/`, in
+  their body axes) when one fits their shape. Its axis of steps is the training's own
   clock (steps run, stage after stage), not the agents' steps: a second stage
   starts from an earlier best agent. Trajectories are never averaged; what can
   be averaged (how episodes ended, lap times) goes in charts beside them.
@@ -610,10 +614,15 @@ jineta/
 ├── tribuna/        # the viewer of recorded flights (phase 13): run (a run
 │                   #   folder read as it grows), geometry (course and drone as
 │                   #   meshes), server (what the page asks for), __main__
-│                   #   (python -m tribuna: the server and the window), web/
-│                   #   (the page: viewer.js, playback.js, three.js in vendor/),
-│                   #   preview (a course and a drone before they fly, with
-│                   #   the teacher's path), film (the viewer filmed, phase 17)
+│                   #   (python -m tribuna: the server and the window), app/
+│                   #   (the page's sources, phase 18: playback.js, engine.js,
+│                   #   panels/, scene/; package.json), web/ (the compiled
+│                   #   page and LICENSES.txt), models.py and models/ (the
+│                   #   drones' 3D models), preview (a course and a drone
+│                   #   before they fly, with the teacher's path), film (the
+│                   #   viewer filmed, phase 17)
+├── tools/          # drone_models (the 3D models from PX4's Gazebo models,
+│                   #   phase 18; trimesh, not in requirements.txt)
 ├── riendas/        # from a policy to PX4 (phase 14): observation (what
 │                   #   the policy sees, for one drone), pilot (a policy flying
 │                   #   from state samples: lap, safety, commands, recording),
@@ -2887,13 +2896,48 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    first: the drawn parts are counted now). Not measured: how fast 64
    models draw on a real graphics card (here only a software one). 1383
    tests in Claude's workspace.
-4. **Preview and film**: the preview in the new page; `window.tribuna.film`
-   kept, so `tribuna.film` and `examples.demo` work as before; the new page
-   becomes `tribuna/web/`; the old page and the copy of three.js removed.
+4. ✅ **Preview and film; the new page is the page**: Vite compiles to
+   `tribuna/web/`; the old page (`viewer.js`, `style.css`, the copy of
+   three.js in `vendor/`), `tribuna/web_next/`, `server.WEB_NEXT` and
+   `--next` removed; `playback.js` moved unchanged to `tribuna/app/src/`
+   (its node tests import it there; their three.js test takes three.js
+   from the page's packages, skipped without `npm ci`, and pytest says
+   so when the packages are there and it was skipped). The build writes
+   `tribuna/web/LICENSES.txt` (Vite's `build.license`: the licence of
+   every package bundled into the page, 43 of them; three.js, React,
+   Mantine and Recharts are MIT). The preview was already there (step 3).
+   The film (phase 17) as before: at `/?film` no panels and the canvas's
+   loop stopped (`frameloop="never"`); `window.tribuna.film(dt, view)`
+   ticks the engine by dt, puts the camera at the view, draws one picture
+   (react-three-fiber's `advance`) and says whether the drones and the
+   course are drawn; `state.player`, `showPlan`, `showHitbox` as the old
+   page had them, so `tribuna.film` and `examples.demo` do not change. A
+   short film of the made-up run looked at (the caption, the brand, the
+   film's camera, the shot's start). The vite dev server also forwards
+   `/models`. Tests (1 new in a real browser: the film steps the page
+   itself; the old page's file tests rewritten for the compiled page: its
+   script as JavaScript, its licences, nothing outside it; the test that
+   every file the old page imported was there removed: Vite bundles them,
+   and the page's own test checks it whole). 9 mistakes, 7 caught; two
+   survived, both a second guard: the canvas's loop left running in a film
+   (the engine does not tick itself while filming: the same pictures), and
+   the film said ready before React had drawn the course (a race the
+   tests cannot make: the course was always drawn first). 1381 tests in
+   Claude's workspace (the two of `--next` and the old page's imports
+   gone).
+   **The demo filmed again** with the new page (asked for by the author
+   right after this step, ahead of step 5): `python -m examples.demo` as
+   it was, nothing changed in it; the numbers measured as it films are
+   phase 17's to the last digit (the teacher 97.3 %; the policy 98.8 % in
+   6.83 s; the random course 97.7 % in 7.63 s; the Iris 96.9 % in 5.92 s).
+   2041 pictures in 15.7 min in Claude's workspace (5.5 min with the old
+   page: 64 real models drawn by a software graphics card); 68 s of video
+   at 1280x720 and 30 pictures a second (11.4 MB, 9.0 MB before) and its
+   loop of the policy's shot (7.0 MB, 6.7 MB before), in `docs/demo/`.
 5. **Ready for the app, and close the phase**: Mantine's `AppShell`, every
    screen at an address of its own (`#/run`, `#/preview`), so phase 19's
-   native menu only navigates; the demo filmed again; README and this
-   document.
+   native menu only navigates; README and this document (the demo was
+   filmed again after step 4).
 
 ## 6. Decision log
 
