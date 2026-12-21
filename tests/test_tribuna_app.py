@@ -14,6 +14,7 @@ import re
 import urllib.request
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 import tribuna.__main__ as tribuna_main
@@ -138,8 +139,10 @@ def test_next_serves_the_new_page(monkeypatch, flags, folder):
 @pytest.mark.skipif(_browser() is None, reason="no Playwright with a browser here")
 def test_the_new_page_draws_the_course_in_ned():
     """In a real browser: the first course's four gates (each numbered),
-    three obstacles and room, the camera's up -z (NED), the floor at z = 0
-    (a hair below it: under the lines), and no error on the page."""
+    three obstacles and room, the camera's up -z (NED) looking at the
+    server's focus from the server's direction (nearer or farther, the room
+    fitted in the space the panels leave), the floor at z = 0 (a hair below
+    it: under the lines), and no error on the page."""
     from playwright.sync_api import sync_playwright
 
     server, url = start(preview(FIRST, X500), 0, WEB_NEXT)
@@ -161,20 +164,218 @@ def test_the_new_page_draws_the_course_in_ned():
             )
             page.goto(url)
             page.wait_for_function(
-                "window.tribuna && window.tribuna.inspect", timeout=30_000
+                "window.tribuna?.inspect && window.tribuna.inspect().ready",
+                timeout=30_000,
             )
             seen = page.evaluate("window.tribuna.inspect()")
-            name = page.get_by_test_id("course-name").inner_text()
+            words = page.locator("#hud").inner_text()
             engine.close()
     finally:
         server.shutdown()
     assert errors == []
-    assert name == seen["course"] == FIRST.name
+    assert seen["course"] == FIRST.name and f"preview: {FIRST.name}" in words
     assert seen["room"] == list(FIRST.room.size)
     assert seen["gates"] == seen["labels"] == 4 and seen["obstacles"] == 3
     assert seen["up"] == [0, 0, -1]
-    assert seen["camera"] == pytest.approx(served["position"], abs=1e-6)
     assert seen["focus"] == pytest.approx(served["focus"], abs=1e-6)
+    direction = np.subtract(seen["camera"], seen["focus"])
+    wanted = np.subtract(served["position"], served["focus"])
+    cosine = direction @ wanted / np.linalg.norm(direction) / np.linalg.norm(wanted)
+    assert cosine == pytest.approx(1.0, abs=1e-9)
     length, width, _ = FIRST.room.size
     assert seen["floor"][:2] == [length / 2, width / 2]
     assert 0 < seen["floor"][2] < 0.01
+
+
+# ---- the whole viewer (phase 18, step 3) ---------------------------------------------
+
+
+class Page:
+    """The new page in a real browser, on a server of `source`, at a size."""
+
+    def __init__(self, source, size=(1400, 820)):
+        from playwright.sync_api import sync_playwright
+
+        self.server, self.url = start(source, 0, WEB_NEXT)
+        self.errors: list[str] = []
+        self.playwright = sync_playwright().start()
+        self.engine = self.playwright.chromium.launch(
+            executable_path=_browser(),
+            args=["--use-angle=swiftshader", "--no-proxy-server"],
+        )
+        self.page = self.engine.new_page(viewport={"width": size[0], "height": size[1]})
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.goto(self.url)
+        self.page.wait_for_function(
+            "window.tribuna?.inspect && window.tribuna.inspect().ready",
+            timeout=90_000,
+        )
+
+    def seen(self) -> dict:
+        return self.page.evaluate("window.tribuna.inspect()")
+
+    def js(self, code: str):
+        return self.page.evaluate(code)
+
+    def key(self, name: str, settle: float = 0.4) -> None:
+        self.page.keyboard.press(name)
+        self.page.wait_for_timeout(settle * 1000)
+
+    def close(self) -> None:
+        self.engine.close()
+        self.playwright.stop()
+        self.server.shutdown()
+
+
+@pytest.fixture
+def swarm(tmp_path):
+    from tests.swarm_run import swarm_run
+
+    return swarm_run(tmp_path / "run")
+
+
+def _three_quaternion(q):
+    w, x, y, z = np.asarray(q, dtype=float) / np.linalg.norm(q)
+    return [x, y, z, w]
+
+
+@pytest.mark.skipif(_browser() is None, reason="no Playwright with a browser here")
+def test_64_drones_with_their_model_where_the_recording_says(swarm):
+    """The made-up run's 64 drones, each a copy of the X500's model, placed
+    and turned as the recording's samples say (NED, BODY -> NED: three.js
+    takes [x, y, z, w]); every propeller turning while its lap flies, the
+    counter-clockwise ones (spin +1) the other way round from the clockwise;
+    the laps' summary counts every ending; the list of laps scrolls inside
+    the window."""
+    from jineta.picadero.recording import read_recording
+
+    page = Page(swarm)
+    try:
+        page.js("window.tribuna.feed.player.paused = true")
+        page.js("window.tribuna.feed.player.seek(1.0)")
+        page.page.wait_for_timeout(500)
+        seen = page.seen()
+        assert len(seen["drones"]) == 64
+        assert all(d["model"] == "x500" and d["visible"] for d in seen["drones"])
+        recording = read_recording(sorted((swarm / "laps").glob("*.json"))[0])
+        for k in (0, 17, 63):
+            lap = recording.laps[k]
+            sample = int(np.argmin(np.abs(lap.times - 1.0)))
+            assert lap.times[sample] == pytest.approx(1.0)
+            drone = seen["drones"][k]
+            assert drone["position"] == pytest.approx(
+                list(lap.positions[sample]), abs=1e-6
+            )
+            expected = _three_quaternion(lap.attitudes[sample])
+            assert drone["quaternion"] == pytest.approx(expected, abs=1e-6)
+        # Propellers: paused, they stand still; playing, they turn.
+        first = seen["drones"][0]["rotors"]
+        assert first[0] == first[1] == -first[2] == -first[3]  # spins + + - -
+        page.js("window.tribuna.feed.player.paused = false")
+        page.page.wait_for_timeout(400)
+        later, spin = page.js(
+            "[window.tribuna.inspect().drones[0].rotors, window.tribuna.engine.spin]"
+        )
+        # Seen from above (from -z), counter-clockwise is a negative turn about
+        # z (down): rotors 0 and 1 (spin +1) at -angle, 2 and 3 at +angle.
+        assert later != first and 0 < spin < 2 * np.pi
+        assert later == pytest.approx([-spin, -spin, spin, spin])
+        # The summary: 40 finished, 8 crashed, 8 out of time, 8 after the finish.
+        counts = page.js(
+            "Object.fromEntries([...document.querySelectorAll('[data-testid=summary] "
+            "[data-state]')].map(e => [e.dataset.state, +e.dataset.count]))"
+        )
+        assert counts == {"finished": 40, "crashed": 8, "timeout": 8, "overran": 8}
+        # Every lap listed; the list scrolls, inside the window.
+        rows = page.js(
+            "document.querySelectorAll('[data-testid=lap-list] [data-lap]').length"
+        )
+        assert rows == 64
+        box = page.js(
+            "(() => { const v = document.querySelector('[data-testid=lap-list] "
+            ".mantine-ScrollArea-viewport'); const r = v.getBoundingClientRect(); "
+            "return {bottom: r.bottom, scroll: v.scrollHeight, client: v.clientHeight,"
+            " height: window.innerHeight}; })()"
+        )
+        assert box["bottom"] <= box["height"] and box["scroll"] > box["client"]
+        assert page.errors == []
+    finally:
+        page.close()
+
+
+@pytest.mark.skipif(_browser() is None, reason="no Playwright with a browser here")
+def test_the_keys_and_the_charts(swarm):
+    """h: the first drone's spheres; t: the teacher's path; g: the camera
+    follows the first drone; →: the next recording, the first's lap as a
+    trail; p: no panels; a click on a chart plays the recording there."""
+    page = Page(swarm)
+    try:
+        page.js("window.tribuna.feed.player.paused = true")
+        seen = page.seen()
+        assert seen["plan"] is True and seen["trails"] == 0
+        assert not any(d["hitbox"] for d in seen["drones"])
+        page.key("h")
+        page.key("t")
+        seen = page.seen()
+        assert [d["hitbox"] for d in seen["drones"][:2]] == [True, False]
+        assert seen["plan"] is False
+        page.key("g")
+        seen = page.seen()
+        gap = np.subtract(seen["camera"], seen["drones"][0]["position"])
+        assert seen["view"]["follow"] and np.linalg.norm(gap) == pytest.approx(3.5)
+        assert seen["focus"] == pytest.approx(seen["drones"][0]["position"])
+        page.key("ArrowRight", settle=1.5)
+        page.page.wait_for_function("window.tribuna.inspect().ready", timeout=30_000)
+        seen = page.seen()
+        assert page.js("window.tribuna.feed.player.index") == 1
+        assert seen["trails"] == 1
+        assert "2 / 2" in page.page.get_by_test_id("recording-label").inner_text()
+        # A click on the lap time chart, half way along its axis (0 to 20 000
+        # steps): the recording at 10 000.
+        grid = page.page.locator("[data-testid=chart-times] .recharts-cartesian-grid")
+        box = grid.bounding_box()
+        middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.page.mouse.move(*middle)
+        page.page.mouse.click(*middle)
+        page.page.wait_for_timeout(400)
+        assert page.js("window.tribuna.feed.player.index") == 0
+        page.key("p")
+        assert page.js("document.getElementById('hud')") is None
+        assert page.seen()["view"]["panels"] is False
+        assert page.errors == []
+    finally:
+        page.close()
+
+
+@pytest.mark.skipif(_browser() is None, reason="no Playwright with a browser here")
+def test_a_preview_and_a_drone_with_no_model(tmp_path):
+    """A preview: the Iris's model standing, its propellers still, no charts.
+    A drone whose shape fits no model: drawn from its shape (no rotors to
+    spin), as before phase 18."""
+    from jineta.picadero.recording import DroneShape, drone_shape
+    from tests.swarm_run import swarm_run
+
+    page = Page(preview(FIRST, load_drone(ROOT / "drones" / "iris.yaml")))
+    try:
+        page.page.wait_for_timeout(600)
+        seen = page.seen()
+        (drone,) = seen["drones"]
+        assert drone["model"] == "iris" and drone["rotors"] == [0, 0, 0, 0]
+        assert drone["parts"] > 4  # the model's frame and four propellers
+        assert page.js("document.getElementById('charts')") is None
+        assert "preview" in page.page.locator("#hud").inner_text()
+        assert page.errors == []
+    finally:
+        page.close()
+    iris = drone_shape(load_drone(ROOT / "drones" / "iris.yaml").profile)
+    odd = DroneShape(iris.rotors * 1.2, iris.spins, 0.15, iris.hitbox_centers,
+                     iris.hitbox_radii)  # fmt: skip
+    page = Page(swarm_run(tmp_path / "odd", drones=3, recordings=1, shape=odd))
+    try:
+        drones = page.seen()["drones"]
+        assert len(drones) == 3
+        assert all(d["model"] is None and d["rotors"] == [] for d in drones)
+        assert all(d["parts"] == 3 for d in drones)  # body, discs each way
+        assert page.errors == []
+    finally:
+        page.close()

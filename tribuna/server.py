@@ -179,7 +179,8 @@ def course_json(course: Course) -> dict[str, Any]:
 
 def drone_json(shape: DroneShape) -> dict[str, Any]:
     """A drone in its body axes (FRD [m]): body and arms, the rotor discs that
-    turn each way, the collision spheres; the 3D model that draws it, if one
+    turn each way, the collision spheres, the rotors' spins (+1
+    counter-clockwise from above); the 3D model that draws it, if one
     fits its shape (`tribuna.models`), else None."""
     meshes = drone_meshes(shape)
     model = model_for(shape)
@@ -189,6 +190,7 @@ def drone_json(shape: DroneShape) -> dict[str, Any]:
         "ccw": surface_json(meshes.discs_ccw),
         "cw": surface_json(meshes.discs_cw),
         "hitbox": surface_json(hitbox_mesh(shape)),
+        "spins": [int(s) for s in shape.spins],
         "model": None
         if model is None
         else {"file": f"models/{model.file}", "name": model.name},

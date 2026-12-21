@@ -180,6 +180,7 @@ def _get(url: str) -> tuple[bytes, str]:
 def test_the_server_hands_each_drone_its_model():
     """/api/drone names the model (or none), /models/ sends it from any
     page's server, and nothing outside tribuna/models."""
+    assert drone_json(shape_of("x500"))["spins"] == [1, 1, -1, -1]
     assert drone_json(shape_of("x500"))["model"] == {
         "file": "models/x500.glb",
         "name": "x500",

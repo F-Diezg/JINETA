@@ -1,77 +1,115 @@
-// The page (phase 18, step 1): the first recording's course in 3D, under a
-// bar with its name. The recordings, drones and panels come in step 3.
+// The page (phase 18): the recordings in 3D under Mantine's panels. The feed
+// asks the server for the run, the engine draws it every frame, the panels
+// show it a few times a second; the keys and buttons act on the player.
 
-import { Badge, Group, Loader, Paper, Text, Title } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 
-import { get } from "./api.js";
+import { Engine } from "./engine.js";
+import { Feed } from "./feed.js";
+import Charts from "./panels/Charts.jsx";
+import { Help, LapPanel, TopBar, Waiting, useSnapshot } from "./panels/Panels.jsx";
 import Scene from "./scene/Scene.jsx";
+import { useStore, view } from "./store.js";
 
-const POLL = 1000; // [ms] between asking the server for the first recording
-
-/** The first recording's first course, asked for until there is one (a
- * training that has not written it yet); null meanwhile. */
-function useFirstCourse() {
-  const [course, setCourse] = useState(null);
-  useEffect(() => {
-    let stopped = false;
-    let timer = null;
-    async function ask() {
-      try {
-        const data = await get("/api/poll?known=0");
-        if (data.recordings.length) {
-          const found = await get("/api/course?index=0&course=0");
-          if (!stopped) setCourse(found);
-          return;
-        }
-      } catch {
-        // the server is busy or gone: ask again
+/** What every key and button does (`act(name, value)`). */
+function actions(feed, engine) {
+  const player = feed.player;
+  const toggle = (name) => view.set({ [name]: !view.get()[name] });
+  return {
+    pause: () => player.togglePause(),
+    next: () => player.next(),
+    previous: () => player.previous(),
+    first: () => player.first(),
+    newest: () => player.newest(),
+    faster: () => player.faster(),
+    slower: () => player.slower(),
+    goTo: (index) => player.goTo(index),
+    seek: (t) => player.seek(t),
+    course: () => player.nextCourse(),
+    follow: () => {
+      if (view.get().follow) {
+        view.set({ follow: false, overview: view.get().overview + 1 });
+      } else if (engine.startFollowing()) {
+        view.set({ follow: true });
       }
-      if (!stopped) timer = setTimeout(ask, POLL);
-    }
-    ask();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, []);
-  return course;
+    },
+    hitbox: () => toggle("hitbox"),
+    plan: () => toggle("plan"),
+    panels: () => toggle("panels"),
+    room: () => view.set({ follow: false, overview: view.get().overview + 1 }),
+  };
 }
 
+const KEYS = {
+  " ": "pause",
+  ArrowRight: "next",
+  ArrowLeft: "previous",
+  Home: "first",
+  End: "newest",
+  l: "faster",
+  "+": "faster",
+  k: "slower",
+  "-": "slower",
+  c: "course",
+  g: "follow",
+  h: "hitbox",
+  t: "plan",
+  p: "panels",
+  r: "room",
+};
+
 export default function App() {
-  const course = useFirstCourse();
+  const feed = useMemo(() => new Feed(), []);
+  const engine = useMemo(() => new Engine(feed), [feed]);
+  const act = useMemo(() => {
+    const all = actions(feed, engine);
+    return (name, value) => all[name]?.(value);
+  }, [feed, engine]);
+  const snapshot = useSnapshot(engine);
+  const panels = useStore(view, (v) => v.panels);
+
+  useEffect(() => {
+    feed.start();
+    return () => feed.stop();
+  }, [feed]);
+
+  useEffect(() => {
+    const onKey = (event) => {
+      const name = KEYS[event.key] ?? KEYS[event.key.toLowerCase()];
+      if (!name || event.ctrlKey || event.altKey || event.metaKey) return;
+      event.preventDefault();
+      document.activeElement?.blur?.(); // a slider would take the arrows too
+      act(name);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [act]);
+
+  useEffect(() => {
+    window.tribuna = { ...window.tribuna, feed, act };
+  }, [feed, act]);
+
+  const charts = panels && !snapshot.preview && snapshot.total > 0;
+  useEffect(() => {
+    view.set({ charts }); // the space the panels leave for the scene changed
+  }, [charts]);
+
   return (
     <>
-      <div className="scene">{course && <Scene course={course} />}</div>
-      <Paper
-        withBorder
-        shadow="md"
-        px="md"
-        py="xs"
-        pos="fixed"
-        top={12}
-        left={12}
-        style={{ backdropFilter: "blur(8px)", background: "rgba(16, 22, 31, 0.8)" }}
-      >
-        <Group gap="sm">
-          <Title order={4} fw={800} lts={2}>
-            JINETA
-          </Title>
-          <Badge variant="light">tribuna</Badge>
-          {course ? (
-            <Text size="sm" c="dimmed" data-testid="course-name">
-              {course.name}
-            </Text>
-          ) : (
-            <Group gap={8}>
-              <Loader size="xs" />
-              <Text size="sm" c="dimmed">
-                Waiting for the first recording…
-              </Text>
-            </Group>
+      <div className="scene">
+        <Scene engine={engine} />
+      </div>
+      {panels && (
+        <>
+          <TopBar snapshot={snapshot} act={act} />
+          <LapPanel snapshot={snapshot} />
+          {charts && (
+            <Charts feed={feed} snapshot={snapshot} onPick={(index) => act("goTo", index)} />
           )}
-        </Group>
-      </Paper>
+          <Help />
+        </>
+      )}
+      {snapshot.total === 0 && <Waiting />}
     </>
   );
 }

@@ -1,16 +1,22 @@
 {
   "note": "written by `npm run build`; see vite.config.js",
   "files": {
+    "../web/playback.js": "c49707744c0f5ecfe1530878d555467ae5ec8231bb1888af1364845235756a55",
     "index.html": "e5db179f00197f4d34d1392f4ee6ce0d1300661dc728ccc2db03c4ea16306750",
-    "package-lock.json": "c314af09167c5a3e0b09f12d8d17da319462adbe30c4ffb82c85362ffd668939",
-    "package.json": "20a5b9ce56cfd6f43e5d79c61d363a4af008f40405193d0e87185d16af049f22",
-    "src/App.jsx": "7cf0d2b183c8e1f7facd39c47c32e1c11f876d3160ebd8dc43e2bd3c0d9775d4",
+    "package-lock.json": "346762e0e2e216835ad3aab74a42110912d90ebb92f5ee51bd1dfa283bf2257b",
+    "package.json": "4955d1c8450948b93c25ef1bf02e0d122c6049be8c9df0fbd38fc0993eb4ff94",
+    "src/App.jsx": "001709a01ca1b00581df36a04e012eb6a30e6303636ff4f6ec16cb2dcd0b6fd0",
     "src/api.js": "501b44b3624d9a8b102c63a27668fc3fed1fdf87fac34add5c58be2846385b98",
+    "src/engine.js": "fee3db24d95c52b059075e86416852a480abd613479182a42869582a2ef630dc",
+    "src/feed.js": "90f0848abd27a1d438d799f61d7010d082e48e9f19f3723a5bc3944f8ae94081",
     "src/main.jsx": "114c57060dbfaec89556386c828c154f5443fe2156a7f4c1f8531284bb1bf2fc",
+    "src/panels/Charts.jsx": "fa6fcff247d8f3a2dca86eb9f44dde1d23e9f2714ee071e4d2b5eefecededba3",
+    "src/panels/Panels.jsx": "862ba18907e7a75d271fda4bbffe27298e2f1bc30dd1df9abebe9f99fe732886",
     "src/scene/Course.jsx": "9e3518bd8595f148bcf2fbda7c43484c3f7dba153913793dcbafae661767c3fd",
-    "src/scene/Scene.jsx": "36c303fa977251c2471c2df62d2269655db052194db0b3925ad4b172bef2526c",
+    "src/scene/Scene.jsx": "d4c6f71ae8b6609ed0b6a0cba4fdea28f3446adf5a5452c0917793b91bb943e5",
+    "src/store.js": "722b693d8659b7e5ed5f11cccf6dc71678c9cea1195f7ed80ac0013ddc4c1b0e",
     "src/style.css": "d7ecf5e00790e028cd693c76d800e8357cd4682079c8db4b3d9cb98db71c1e9b",
     "src/theme.js": "6241f442940af54157da83c7e4d02e5855ae2f3a9708843ff77e676fff417f0b",
-    "vite.config.js": "4829022934f5ca276f2c5d2e081da3283d39b2ad80fadc68b219f9c5bfebc758"
+    "vite.config.js": "a6043f88620c3a84b80a2e8dc8d8f497a509ddace9ac569cc72bac1957da4d18"
   }
 }

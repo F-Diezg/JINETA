@@ -20,9 +20,9 @@ import { defineConfig } from "vite";
 const HERE = dirname(fileURLToPath(import.meta.url)); // tribuna/app
 const OUT = resolve(HERE, "../web_next");
 const SKIP = new Set(["node_modules", ".vite"]);
-// Sources outside this folder that the page imports (none yet: the old page's
-// playback.js joins in step 3).
-const OUTSIDE = [];
+// Sources outside this folder that the page imports: the old page's playback
+// (tested with node), until step 4 moves it here.
+const OUTSIDE = ["../web/playback.js"];
 
 /** Every source file of the page, as paths relative to tribuna/app with "/". */
 function sources(folder = HERE) {

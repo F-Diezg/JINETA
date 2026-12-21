@@ -2850,11 +2850,43 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    as well); the children's offsets not added survived: the same by
    construction (every mesh sits at its parent node's origin). 1380 tests
    in Claude's workspace.
-3. **The whole viewer**: 64 drones, paths and trails coloured by how a lap
-   ended, crash marks, spheres, the teacher's path, cameras and keys;
-   Mantine panels: a summary on top and a list that scrolls (loose end
-   86); charts, a click jumps to that recording. A real-browser test
-   (Playwright) with 64 drones: the list fits the screen.
+3. ✅ **The whole viewer** in the new page: everything the old page does.
+   `feed.js` (the server's run, as before), `engine.js` (the drones, their
+   paths up to where they are, the earlier recordings' first laps as
+   fading trails, crash marks, the teacher's dashed path, the camera:
+   the room fitted in the space the panels leave, following the first
+   drone at 3.5 m; three.js objects placed every frame, outside React: 64
+   drones redrawn through React 60 times a second would be waste),
+   `store.js` (the view's switches), Mantine's panels read a few times a
+   second: the bar (Tabler icons, sliders for the recording and the lap
+   clock), the laps (the words, a summary of how they ended with the mean
+   lap time, every lap in a list that scrolls: loose end 86), the charts
+   (Recharts: the log's shares of endings and lap time against the steps,
+   a dot per recording, a dashed line at the one played; hovering shows
+   the numbers, a click plays the recording nearest; none in a preview),
+   the keys. Every drone a copy of its model (its meshes shared), its
+   propellers turning while its lap flies (40 rad/s as drawn: a real one
+   aliases; counter-clockwise from above is a negative turn about z,
+   down), still when standing; a drone with no model drawn from its shape.
+   `/api/drone` gives the rotors' spins. `playback.js` is imported from
+   the old page as it is (in `build.json` too). New packages:
+   @tabler/icons-react 3.60.0, recharts 3.11.3 (and react-is, its peer);
+   the page is 1.8 MB (0.5 MB compressed). `tests/swarm_run.py` writes a
+   made-up run for the tests (64 laps per recording through the first
+   course's gates, every ending, a log; nothing flown). Looked at in
+   headless Chrome: the run whole, following a drone, the second
+   recording with its trail and crash marks, no panels, the preview of
+   both drones close up with their spheres. Seen there: the thin line
+   rising from a standing drone is the teacher's path (its take-off), not
+   a fault. Tests (4 in a real browser: 64 drones with their model, placed
+   and turned as the recording's samples at a seek, propellers' turn and
+   direction, the summary's counts, the list scrolling inside the window;
+   the keys h, t, g, →, p and a click on a chart; a preview and a drone
+   with no model; the course test of step 1 with the fitted camera). 16
+   mistakes, 16 caught (the drone with no model drawing nothing survived
+   first: the drawn parts are counted now). Not measured: how fast 64
+   models draw on a real graphics card (here only a software one). 1383
+   tests in Claude's workspace.
 4. **Preview and film**: the preview in the new page; `window.tribuna.film`
    kept, so `tribuna.film` and `examples.demo` work as before; the new page
    becomes `tribuna/web/`; the old page and the copy of three.js removed.
