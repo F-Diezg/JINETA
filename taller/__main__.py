@@ -53,6 +53,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     training.add_argument("--seed", type=int, default=0)
     training.add_argument("--out", type=Path, help="default runs/<drone>_<course>")
+    training.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace a completed run and keep a backup",
+    )
     args = parser.parse_args(argv)
 
     if args.command == "train":
@@ -70,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         return train.run(
             args.course, args.drone, args.out, int(args.steps), args.workers,
-            args.swarm, args.seed,
+            args.swarm, args.seed, **({"overwrite": True} if args.overwrite else {}),
         )  # fmt: skip
     if args.command == "check":
         lines, ok = check(args.files)

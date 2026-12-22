@@ -19,7 +19,7 @@ What phase 16 makes true, in one command, with nothing tuned by hand:
      world (course, drone, realism): what `riendas` flies through PX4.
 
 Everything goes to `--out` (by default `runs/<drone>_<course file>`), which
-must not hold an earlier run (the viewer would play both). Then:
+can replace a completed run only with --overwrite. Then:
 
     python -m tribuna <out>                       # the teacher, the training, the swarm
     python -m riendas.standin --agent <out>/policy.npz   # PX4 played by Jineta ...
@@ -42,7 +42,6 @@ from jineta.escuadron.referee import FINISHED
 from jineta.picadero.drone import Drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
-from jineta.picadero.plan import PlanError
 from jineta.picadero.recording import (
     Recording,
     drone_shape,
@@ -67,6 +66,7 @@ from jineta.picadero.training import (
 )
 from jineta.picadero.world import realism_label
 from taller.check import check, read
+from taller.folders import destination, safe_name, save_summary
 from taller.progress import Progress
 from taller.results import PRESETS, measure, warning
 
@@ -87,7 +87,7 @@ def default_workers(drones: int = DEMONSTRATORS, cores: int | None = None) -> in
 
 
 def default_out(course_file: Path, drone: Drone) -> Path:
-    return Path("runs") / f"{drone.name}_{Path(course_file).stem}"
+    return Path("runs") / safe_name(f"{drone.name}_{Path(course_file).stem}")
 
 
 def measured_words(label: str, status, times, crossed, n: int) -> str:
@@ -111,6 +111,7 @@ def run(
     seed: int = 0,
     say: Callable[[str], Any] = print,
     measured: int = MEASURED,
+    overwrite: bool = False,
 ) -> int:
     """Everything above; returns 0, or 1 when a file is wrong, the course is
     refused or `out` holds an earlier run (each said, nothing trained).
@@ -131,8 +132,8 @@ def run(
     course: Course = kinds[0][1]
     drone: Drone = kinds[1][1]
     out = default_out(course_file, drone) if out is None else Path(out)
-    if out.exists() and any(out.iterdir()):
-        say(f"Not trained: {out} holds an earlier run (another --out, or delete it).")
+    if not overwrite and out.is_dir() and any(out.iterdir()):
+        say(f"Not trained: {out} holds an earlier run (use --out or --overwrite).")
         return 1
     say("Planning the trajectory")
     path, words = plan_words(course, drone)
@@ -141,6 +142,55 @@ def run(
         say("Not trained: the automatic teacher cannot fly this course.")
         return 1
     workers = default_workers() if workers is None else workers
+    if (
+        steps < 1
+        or workers < 1
+        or DEMONSTRATORS % workers
+        or swarm < 0
+        or measured < 1
+        or seed < 0
+    ):
+        say("Not trained: invalid training settings.")
+        return 1
+    try:
+        with destination(out, overwrite) as work:
+            progress.folder = work
+            try:
+                _train(
+                    course,
+                    drone,
+                    work,
+                    steps,
+                    workers,
+                    swarm,
+                    seed,
+                    say,
+                    measured,
+                    progress,
+                    path,
+                )
+                save_summary(work, progress.data)
+            except BaseException as error:
+                progress.stage("failed", error=str(error))
+                raise
+    except (ValueError, OSError) as error:
+        say(f"Not trained: {error}")
+        return 1
+    minutes = (time.perf_counter() - begin) / 60
+    say(
+        f"Done in {minutes:.1f} min. The policy, with its world: "
+        f"{out / POLICY_FILE}\n"
+        f"  watch it:            python -m tribuna {out}\n"
+        f"  fly it through PX4:  python -m riendas.standin --agent "
+        f"{out / POLICY_FILE}  (and in another window: python -m riendas "
+        f"--agent {out / POLICY_FILE})"
+    )
+    return 0
+
+
+def _train(
+    course, drone, out, steps, workers, swarm, seed, say, measured, progress, path
+):
     stop = StopAfterFinish()
     realism = teacher_lab(drone)
     shape = drone_shape(drone.profile)
@@ -149,12 +199,7 @@ def run(
 
     # The teacher on the drones the policy will be measured on.
     env = CourseEnv(course, n=measured, **effects)
-    try:
-        teacher = AutoTeacher(env)
-    except PlanError as error:  # planned above: only if the planner changed
-        say(f"Not trained: {error}")
-        return 1
-    progress.folder = out
+    teacher = AutoTeacher(env)
     say("Measuring the teacher")
     progress.stage(
         "teacher",
@@ -228,13 +273,3 @@ def run(
     progress.stage(
         "completed", policy=policy, warning=notice, agent_steps=best.info["steps"]
     )
-    minutes = (time.perf_counter() - begin) / 60.0
-    say(
-        f"Done in {minutes:.1f} min. The policy, with its world: "
-        f"{out / POLICY_FILE}\n"
-        f"  watch it:            python -m tribuna {out}\n"
-        f"  fly it through PX4:  python -m riendas.standin --agent "
-        f"{out / POLICY_FILE}  (and in another window: python -m riendas "
-        f"--agent {out / POLICY_FILE})"
-    )
-    return 0
