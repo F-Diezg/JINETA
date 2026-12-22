@@ -13,10 +13,11 @@ def main() -> None:
     from webview.menu import Menu, MenuAction
 
     from estribo.desktop import MENUS, Bridge, Desktop, Workspace
-    from tribuna.server import start
+    from tribuna.server import Source, start
 
     workspace = Workspace()
-    server, base = start(workspace.root / "runs")
+    source = Source(workspace.root / "runs")
+    server, base = start(source)
     url = base + "?desktop"
     try:
 
@@ -47,7 +48,7 @@ def main() -> None:
             min_size=(960, 680),
             background_color="#0b0f15",
         )
-        desktop = Desktop(window, workspace)
+        desktop = Desktop(window, workspace, source)
         window.expose(Bridge(desktop, url).call)
         webview.start(menu=menus)
     finally:

@@ -293,8 +293,18 @@ class Feed:
             return {key: plain(getattr(log, key)) for key in LOG_KEYS}
 
 
+class Source:
+    """Replace the feed as one unit. Each request keeps its original feed."""
+
+    def __init__(self, path: str | Path | Recording):
+        self.feed = Feed(path)
+
+    def select(self, path: str | Path | Recording) -> None:
+        self.feed = Feed(path)
+
+
 def handler_for(
-    feed: Feed, web: Path = WEB, models: Path = MODELS
+    feed: Feed | Source, web: Path = WEB, models: Path = MODELS
 ) -> type[BaseHTTPRequestHandler]:
     """The request handler of a server that serves `feed`, the page in `web`
     and the drones' models in `models`."""
@@ -318,20 +328,21 @@ def handler_for(
             self._send(200, body.encode("utf-8"), CONTENT_TYPES[".json"])
 
         def do_GET(self) -> None:  # the name http.server calls
+            active = feed.feed if isinstance(feed, Source) else feed
             url = urlparse(self.path)
             query = {k: v[0] for k, v in parse_qs(url.query).items()}
             try:
                 if url.path == "/api/poll":
-                    self._json(feed.poll(int(query.get("known", 0))))
+                    self._json(active.poll(int(query.get("known", 0))))
                 elif url.path == "/api/recording":
-                    self._json(feed.recording(int(query["index"])))
+                    self._json(active.recording(int(query["index"])))
                 elif url.path == "/api/course":
                     index, course = int(query["index"]), int(query["course"])
-                    self._json(feed.course(index, course))
+                    self._json(active.course(index, course))
                 elif url.path == "/api/drone":
-                    self._json(feed.drone(int(query["index"])))
+                    self._json(active.drone(int(query["index"])))
                 elif url.path == "/api/log":
-                    self._json(feed.log())
+                    self._json(active.log())
                 elif url.path.startswith("/models/"):
                     self._file(url.path.removeprefix("/models/"), models)
                 else:
@@ -357,13 +368,16 @@ def handler_for(
 
 
 def start(
-    path: str | Path | Recording, port: int = 0, web: Path = WEB
+    path: str | Path | Recording | Source, port: int = 0, web: Path = WEB
 ) -> tuple[ThreadingHTTPServer, str]:
     """Serve a run folder (or a recording file, or a recording made here: a
     preview) on 127.0.0.1 from a background thread, with the page in `web`;
     port 0 takes a free one. Returns the server (`shutdown()` stops it) and
     the page's address."""
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler_for(Feed(path), web))
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", port),
+        handler_for(path if isinstance(path, Source) else Feed(path), web),
+    )
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     host, chosen = server.server_address[:2]

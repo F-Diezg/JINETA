@@ -124,6 +124,7 @@ export default function App() {
   useEffect(() => {
     if (FILMING || other) return;
     const onKey = (event) => {
+      if (event.target?.matches?.("input:not([type=range]), textarea, [contenteditable=true]")) return;
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       const name = VIEW_KEYS[key] ?? (!preview && PLAY_KEYS[key]);
       if (!name || event.ctrlKey || event.altKey || event.metaKey) return;

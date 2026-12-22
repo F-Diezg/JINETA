@@ -2,6 +2,8 @@ import { AppShell, Button, Group, Modal, NavLink, Stack, Text, Title } from "@ma
 import { IconBook, IconChevronRight, IconDrone, IconFileCode, IconFolder, IconHome,
   IconPlayerPlay, IconRoute, IconWaveSine } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import App from "./App.jsx";
+import { view } from "./store.js";
 import "./desktop.css";
 
 const screens = { Home: IconHome, Builder: IconFileCode, Preview: IconRoute,
@@ -85,6 +87,7 @@ export default function Desktop() {
     <Modal opened={!!dialog} onClose={() => setDialog(null)} title={dialog?.[0]} size="lg">
       <Text style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{dialog?.[1]}</Text>
     </Modal>
+    {screen === state.view ? <Viewer key={state.revision} act={act}/> :
     <AppShell navbar={{ width:190, breakpoint:0 }} className="desktop">
       <AppShell.Navbar p="md" bg="#101620">
         <Group mb={36} mt="xs" gap="xs"><IconDrone color="#ff9f1c" size={30}/><Title order={2}>Jineta</Title></Group>
@@ -98,6 +101,20 @@ export default function Desktop() {
         {screen==="Run" && <Button onClick={() => act("open")}>Open run</Button>}
         {screen==="Preview" && <Button onClick={() => act("preview")}>Preview course</Button>}
       </div></AppShell.Main>
-    </AppShell>
+    </AppShell>}
+  </>;
+}
+
+function Viewer({ act }) {
+  useEffect(() => () => {
+    view.set({ course:null, panels:true, charts:false, follow:false, hitbox:false, plan:true });
+  },[]);
+  return <>
+    <App/>
+    <Group className="viewer-links" gap={4}>
+      <Button variant="default" size="xs" onClick={() => act("Home")}>Home</Button>
+      <Button variant="default" size="xs" onClick={() => act("Builder")}>Builder</Button>
+      <Button variant="default" size="xs" onClick={() => act("Training")}>Training</Button>
+    </Group>
   </>;
 }

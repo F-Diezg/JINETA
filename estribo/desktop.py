@@ -5,8 +5,11 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
+from taller.check import read
 from taller.folders import snapshot
 from taller.progress import write_json
+from tribuna.preview import preview
+from tribuna.server import Source
 
 ROOT = Path(__file__).resolve().parents[1]
 SECTIONS = ("Home", "Builder", "Preview", "Training", "Run")
@@ -71,10 +74,14 @@ class Workspace:
 class Desktop:
     """Serialise menu and page commands. Never accept an arbitrary path from JS."""
 
-    def __init__(self, window: Any, workspace: Workspace):
+    def __init__(self, window: Any, workspace: Workspace, source: Source | None = None):
         self.window = window
         self.workspace = workspace
         self.lock = RLock()
+        self.source = source or Source(workspace.root / "runs")
+        self.view = None
+        self.revision = 0
+        self.run = None
 
     def choose(
         self, mode: str, folder: Path, pattern: str = "", name: str = ""
@@ -96,6 +103,8 @@ class Desktop:
         """Only send labels for recent files. Opening uses a checked index."""
         return dict(
             root=str(self.workspace.root),
+            view=self.view,
+            revision=self.revision,
             recent=[
                 dict(kind=k, name=Path(p).name, exists=Path(p).exists())
                 for k, p in self.workspace.recent
@@ -127,6 +136,20 @@ class Desktop:
                     work.root = previous
                     raise
             return {}
+        if action == "preview":
+            course = read(ROOT / "courses/first_course.yaml")[1]
+            drone = read(ROOT / "drones/x500.yaml")[1]
+            return self.show("Preview", preview(course, drone))
+        if action in ("open", "recording"):
+            folder = work.root / "runs"
+            path = (
+                self.choose("FOLDER", folder)
+                if action == "open"
+                else self.choose("OPEN", folder, "Recording (*.json)")
+            )
+            if path:
+                return self._open("run" if action == "open" else "recording", path)
+            return {}
         if action == "recent":
             if type(arg) is not int or not 0 <= arg < len(work.recent):
                 raise ValueError("Unknown recent file")
@@ -142,7 +165,21 @@ class Desktop:
             }
         raise ValueError("This action is unavailable.")
 
+    def show(self, screen, source):
+        """Keep the previous view intact when opening fails."""
+        self.source.select(source)
+        self.revision += 1
+        self.view = screen
+        return dict(screen=screen)
+
     def _open(self, kind, path):
+        if kind in ("recording", "run"):
+            if not (path.is_dir() if kind == "run" else path.is_file()):
+                raise ValueError(f"Cannot open {path}")
+            reply = self.show("Run", path)
+            self.run = path if kind == "run" else None
+            self.workspace.remember(kind, path)
+            return reply
         raise ValueError("Choose a supported file.")
 
 

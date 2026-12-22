@@ -25,16 +25,20 @@ export class Feed {
     this.drones = new Map(); // drone id -> the server's drone (or null while it comes)
     this.version = 0; // goes up when the recordings or the log change
     this.timer = null;
+    this.generation = 0;
   }
 
   start() {
+    const generation = ++this.generation;
     const poll = async () => {
       try {
         const known = this.keys.length;
         let data = await get(`/api/poll?known=${known}`);
+        if (generation !== this.generation) return;
         if (!samePrefix(this.keys, data.keys)) {
           // The run's order changed (a stage appeared before others): read all again.
           data = await get("/api/poll?known=0");
+          if (generation !== this.generation) return;
           this.wholes.clear();
           this.player.reset(data.recordings);
         } else if (data.recordings.length) {
@@ -46,9 +50,12 @@ export class Feed {
         this.positions = data.positions;
         this.stages = data.stages;
         this.errors = data.errors;
-        this.log = await get("/api/log");
+        const log = await get("/api/log");
+        if (generation !== this.generation) return;
+        this.log = log;
         this.lost = false;
       } catch {
+        if (generation !== this.generation) return;
         this.lost = true; // the viewer was closed, or the server is busy
       }
       this.version++;
@@ -58,6 +65,7 @@ export class Feed {
   }
 
   stop() {
+    this.generation++;
     clearTimeout(this.timer);
   }
 

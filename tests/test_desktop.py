@@ -49,7 +49,7 @@ def test_desktop_page(tmp_path, monkeypatch):
     from tribuna.server import start
 
     app = desktop(tmp_path, monkeypatch)
-    server, url = start(tmp_path)
+    server, url = start(app.source)
     try:
         with sync_playwright() as driver:
             browser = driver.chromium.launch(
@@ -67,6 +67,27 @@ def test_desktop_page(tmp_path, monkeypatch):
             page.get_by_role("dialog").get_by_text(
                 "Start in Builder", exact=False
             ).wait_for()
+            page.keyboard.press("Escape")
+            monkeypatch.setattr(app, "choose", lambda *_: tmp_path / "empty")
+            (tmp_path / "empty").mkdir()
+            page.evaluate("""() => {
+                const normal=window.fetch;
+                window.fetch=(url,...args)=>{
+                    const reply=normal(url,...args);
+                    if(!url.includes("poll") || window.release) return reply;
+                    return new Promise(resolve=>{window.release=()=>resolve(reply)});
+                };
+                dispatchEvent(new CustomEvent("jineta",{detail:"preview"}));
+            }""")
+            page.wait_for_function("!!window.release")
+            page.evaluate("dispatchEvent(new CustomEvent('jineta',{detail:'open'}))")
+            page.wait_for_function("window.tribuna?.feed?.source==='run'")
+            page.evaluate("window.release()")
+            page.wait_for_function("window.tribuna.feed.version>=2")
+            assert page.evaluate("window.tribuna.feed.source") == "run"
+            assert page.evaluate("window.tribuna.feed.player.entries.length") == 0
+            page.evaluate("dispatchEvent(new CustomEvent('jineta',{detail:'preview'}))")
+            page.wait_for_function("window.tribuna?.feed?.source==='preview'")
             browser.close()
     finally:
         server.shutdown()
