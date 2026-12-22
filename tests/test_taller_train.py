@@ -56,6 +56,9 @@ def test_a_run_from_two_files(tmp_path):
     run = Run(out)
     run.poll()
     assert [s.name for s in run.stages()] == ["1_teacher", "2_training", "3_policy"]
+    assert run.positions()[-1] == run.log().steps[-1] == 30720
+    assert run.recordings[-1].steps > 30720
+    assert not run.errors
     teacher = run.recordings[0]
     swarm = run.recordings[-1]
     assert teacher.info["teacher"] and swarm.info["swarm"]

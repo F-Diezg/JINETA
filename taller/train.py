@@ -68,6 +68,7 @@ from jineta.picadero.training import (
 )
 from jineta.picadero.world import realism_label
 from taller.check import check, read
+from taller.progress import Progress
 
 STEPS = 737_280  # phase 16's recipe: 24 updates of 96 drones x 320 commands
 MEASURED = 256  # drawn drones the teacher and the policy are measured on
@@ -115,6 +116,8 @@ def run(
     `measured`: the drawn drones the teacher and the policy are measured on
     (256; fewer in the tests)."""
     begin = time.perf_counter()
+    progress = Progress(steps, begin)
+    say("Checking files")
     lines, ok = check([Path(course_file), Path(drone_file)])
     say("\n".join(lines))
     if not ok:
@@ -130,6 +133,7 @@ def run(
     if out.exists() and any(out.iterdir()):
         say(f"Not trained: {out} holds an earlier run (another --out, or delete it).")
         return 1
+    say("Planning the trajectory")
     path, words = plan_words(course, drone)
     say(words)
     if path is None:
@@ -149,6 +153,9 @@ def run(
     except PlanError as error:  # planned above: only if the planner changed
         say(f"Not trained: {error}")
         return 1
+    progress.folder = out
+    say("Measuring the teacher")
+    progress.stage("teacher")
     flown = env.n
     lap = fly(teacher, env, seed=MEASURE_SEED, record=True)
     say(
@@ -162,6 +169,7 @@ def run(
     recording = Recording(0, (course,), shape, tuple(laps), info, (path,))
     write_recording(out / TEACHER / LAPS_FOLDER, f"{0:012d}", recording)
 
+    progress.stage("imitation")
     # The copy, then PPO.
     say(
         f"Learning from it: {steps:,} steps of PPO over {workers} worker(s) "
@@ -169,19 +177,14 @@ def run(
     )
 
     def report(row: dict[str, Any]) -> None:
-        if row.get("eval_status") is None:
-            return
-        lap_time = row.get("eval_lap_time")
-        timed = f" in {lap_time:.2f} s" if lap_time and np.isfinite(lap_time) else ""
-        say(
-            f"  {row['steps'] / 1e6:5.2f} M steps, {row['seconds']:5.0f} s: "
-            f"{row['eval_status']} drawn drones{timed}"
-        )
+        say(progress.update(row))
 
     best, _ = learn(
         course, drone, steps, out / TRAINING, workers=workers, stop=stop,
         seed=seed, report=report,
     )  # fmt: skip
+    say("Final evaluation")
+    progress.stage("evaluation")
     best.save(out / POLICY_FILE)
 
     # The best agent on the same drawn drones, the first `swarm` recorded.
@@ -201,6 +204,7 @@ def run(
             out / POLICY, best, (course,), result.laps, shape,
             {"swarm": True, "flown_in": label}, (path,),
         )  # fmt: skip
+    progress.stage("completed")
     minutes = (time.perf_counter() - begin) / 60.0
     say(
         f"Done in {minutes:.1f} min. The policy, with its world: "

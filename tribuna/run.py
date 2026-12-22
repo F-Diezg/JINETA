@@ -191,6 +191,11 @@ class Run:
 
     def _brought(self, stage: Path, rows: list[dict[str, float]]) -> float:
         """Steps the stage's agent brought from before it (0 if unknown)."""
+        # A final swarm evaluates an existing agent. Its own step count
+        # belongs entirely to earlier work, even if the copy won.
+        for recording, where in zip(self.recordings, self._stage_of, strict=True):
+            if where == stage and recording.info.get("swarm") and not rows:
+                return recording.steps
         by_iteration = {int(r["iteration"]): r["steps"] for r in rows}
         for recording, where in zip(self.recordings, self._stage_of, strict=True):
             iteration = recording.info.get("iteration")

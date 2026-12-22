@@ -693,7 +693,7 @@ too: it imports `jineta`, and nothing imports it.
 | 16 | The automatic teacher: any drone, any course, no hand tuning | ✅ Done |
 | 17 | Final README, demo video, `taller train` | ✅ Done |
 | 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ✅ Done |
-| 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | Planned |
+| 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | Plan agreed |
 | 20 | The drone's thrust as an observation (loose ends 70, 76, 77) | Planned |
 | 21 | The first real drone | Planned |
 
@@ -2967,7 +2967,148 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    Ruff clean. WebView2 on Windows remains for the author's computer.
    README and DESIGN updated. The native menu belongs to phase 19.
 
+**Phase 19 — Jineta as a Windows program.** Plan agreed with the author
+after phase 18 (`b5441a7`). The eleven decisions are in section 6. The
+goal is to open `Jineta.exe`, choose or write a drone and a course, check
+and preview them, train a policy, watch it learn, compare it with its
+teacher and reopen the run, all in one window and offline.
+
+Agreed steps, in order (section 8 applies to each). Mark a step ✅ only
+after checking it. Discuss and record any change to the plan.
+
+1. **Training progress and measurements.** Report the stages of
+   `taller train` and every PPO update, including updates between
+   evaluations. Keep the agent's own step count. Check that the progress
+   and chart use the steps actually run, including when the copy wins
+   and the final measurement adds no training steps. Check old runs too.
+2. **Training settings and results.** Share the presets and defaults
+   between the command line and the app. Compare the teacher and the
+   chosen policy on the same measuring drones. Test the warning when
+   fewer finish and stop, a tie and a run where none finish. Keep the
+   training recipe in `picadero.teacher.learn`.
+3. **Files and runs.** Separate user files from installed resources,
+   keep a permanent run summary, offer a new numbered folder and add
+   `--overwrite`. Test successful replacement, refusals, cancellation
+   and failure without losing an earlier run or mixing recordings.
+4. **The desktop app.** Start `estribo` with a single pywebview window,
+   native menu, Home and navigation in the existing Mantine AppShell.
+   Check the menu actions and recent files, including a file that moved.
+5. **The viewer in the app.** Switch between sources in the same window.
+   Check that a late reply from the previous source cannot change the
+   new view. Keep the standalone viewer, `#/preview`, `#/run`, browser
+   history, live updates and the film at `/?film` working.
+6. **Builder.** Create files from templates, open, edit, save and check
+   YAML, then preview the selected pair. Check error locations, a drone
+   that does not fit, a path the planner refuses and a drone with a
+   relative PX4 parameter file. Typing must leave viewer shortcuts idle.
+7. **The training process.** Start one training independently of the
+   window. Test a second start, worker failure, orderly cancellation
+   and closing the window during training. Keep partial results and
+   check that all workers exit.
+8. **Training in the window.** Configure a run, watch its progress and
+   laps live, stop it or inspect the final comparison. Check that the
+   window stays responsive while viewing another source, the saved
+   report reopens and the exported policy retains its world.
+9. **Windows executable.** Build a portable PyInstaller folder and zip
+   it. Check WebView2, resources, licences, native dialogs, startup and
+   a training with multiple workers on Windows without a development
+   environment. Verify that workers do not open extra windows.
+10. **Validate and close.** On the author's Windows computer, compare
+    4, 8 and 16 workers, settle the automatic choice from the measurements
+    and check the whole workflow, including 64 drones in the live viewer.
+    Record results and limits, update the README and this document
+    (roadmap, conventions, architecture, decisions, state and loose ends)
+    and refresh the Project copy as in section 8.
+
+Outside this phase are a graphical 3D editor, concurrent trainings, a
+queue, exact pause and resume, an installer and automatic updates. Keep
+the physics and learning algorithms unchanged. Thrust as an observation
+belongs to phase 20 and the first real drone to phase 21.
+
 ## 6. Decision log
+
+Phase 19 (Windows app, plan accepted by the author after `b5441a7`).
+These are design decisions. Completion is tracked in section 5.
+
+1. **A separate desktop package, `estribo/`.** It coordinates `taller`
+   and `tribuna` from outside `jineta/`. This keeps the simulator free of
+   window code, the viewer free of flight simulation and both existing
+   command lines usable on their own.
+2. **One English interface.** Keep phase 18's dark theme, icons and
+   Mantine shell. Home offers shortcuts and recent files. Builder edits
+   and checks files. Preview shows the planned flight. Training controls
+   a run. Run plays recordings and shows results. Use the native File,
+   Build, Training, View and Help menus for these actions, controls,
+   the guide, licences and About. A screen address selects a view of
+   the current source, so changing screens need not reopen the file.
+3. **Edit YAML in Builder.** Provide templates, line numbers, syntax
+   highlighting, saving and errors that identify the file and field.
+   Reuse the same checks and preview as the command line. Users can
+   change a gate and see it in 3D without another editor or a second
+   file format.
+4. **Use pywebview's bridge for desktop actions.** The bridge lets the
+   local page call specific Python functions. Python chooses and checks
+   paths and handles opening, saving, checking, starting and stopping.
+   Keep the viewer's HTTP server on loopback and read-only. The ordinary
+   browser retains its viewer capabilities. Keep one active source per
+   viewer and replace its feed when opening another source.
+5. **One active training in its own process.** The window stays usable
+   while the training runs its own workers. Confirm closing during a
+   training, show errors, stop cleanly and retain partial work. A user
+   must be able to tell an interrupted run from a completed one.
+6. **Continuous progress with separate clocks** (87). Show checks, path
+   planning, the teacher's measurement, imitation, PPO and the final
+   measurement. During PPO show updates and steps out of the totals,
+   percentage, elapsed time, estimated time left and latest evaluation.
+   `run_training` already reports each update. At `b5441a7` the command
+   prints only those with an evaluation. Write progress under a dedicated
+   subfolder by replacing a complete temporary file, as recordings do.
+   A JSON file in the root would make `tribuna.run` read the root as a
+   folder of recordings and overlook the stages.
+
+   Reproduced during planning with `test_a_run_from_two_files` on Linux.
+   The copy brought 50,976 steps, PPO ran 30,720 and the copy won.
+   The viewer placed `3_policy` at 81,696 on the run axis. That measurement
+   belongs at 30,720. The chosen agent still has 50,976 steps of its own.
+7. **Standard by default in the app and in `taller train`** (85).
+   One PPO update covers 96 drones × 320 commands = 30,720 steps.
+   Quick keeps 24 updates (737,280 steps), Standard uses 96 (2,949,120),
+   Extended 192 (5,898,240) and Custom lets the user choose. Show the
+   effective total after rounding up to complete updates. On the author's
+   X500 runs on the first course, 90.2 % finished and stopped with the
+   old default and 98.8 % in the longer run, against 97.3 % for the
+   teacher. These runs used different worker counts. Warn whenever the
+   policy finishes and stops fewer drones than its teacher. More steps
+   give no guarantee of a better policy.
+8. **Measure before settling the automatic worker count** (81). Eight
+   is provisional on the author's 8-core, 16-thread machine. Repeat
+   comparable X500 trainings on the first course with 4, 8 and 16
+   workers (24, 12 and 6 drones per worker), keeping steps and settings
+   fixed. Compare elapsed time and viewer responsiveness. The number
+   of workers must divide 96. Set `OPENBLAS_NUM_THREADS=1` before the
+   training starts so linear algebra threads do not compete across workers.
+9. **Protect earlier runs** (87). The app defaults to a configurable
+   `Documents/Jineta/` with `courses/`, `drones/`, `runs/` and `policies/`.
+   Offer Create new run by default (numbered suffix on a name clash),
+   Replace existing run or Cancel. The command line still refuses a
+   non-empty destination unless explicitly given `--overwrite`. Replace
+   only a recognised, inactive Jineta run after validating the inputs.
+   Keep the old run until its replacement is ready. Save settings,
+   results and duration so a comparison can be read again.
+10. **A comparison the user can inspect.** Report how many finish and
+    stop, mean lap time, crashes, crashes after the finish, time-outs
+    and minimum clearance for teacher and policy. Distinguish the 64
+    validation drones used to choose an agent from the 256 measuring
+    drones and the 64 of those recorded by default. Offer Watch results,
+    Open folder and Export policy. Keep the agent's world with it.
+11. **Portable Windows ZIP built with PyInstaller in `onedir` mode.**
+    A folder makes startup and worker problems easier to diagnose.
+    Track the build recipe (Git currently ignores `*.spec`). Include
+    Python, runtime dependencies, compiled page, models, sample files,
+    demo policies and licences. Check WebView2 availability. Running
+    offline should require no separate Python, Node.js or Git install.
+    Before public distribution, verify the Iris model's licence (88).
+    If still unclear, use its shape or a model with a clear licence.
 
 Phase 18 (a new interface and real 3D models; agreed with the author at
 its start, who took Claude's recommendation on every choice):
@@ -6066,10 +6207,10 @@ Phase 6c (Kalman filter):
   repository (`a540ece` includes both). Step 5 checked in Codex's Linux
   workspace with Chromium. The native window on Windows and performance
   on the author's graphics card remain for that computer (47 and 48).
-- Next, agree the steps of phase 19 with the author. A Windows program
-  with a native menu, training progress, output folders and the choice
-  of training defaults (81, 85, 87). Then phase 20, thrust as an
-  observation, and phase 21, the first real drone.
+- Phase 19 planned with the author after `b5441a7`. The ten steps in
+  section 5 and the eleven decisions in section 6 are agreed. Next is
+  step 1, training progress and measurements. The Windows checks and
+  loose ends 81, 85 and 87 remain open until verified.
 
 ## 8. Working with Claude and Codex
 
