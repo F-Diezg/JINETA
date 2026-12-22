@@ -312,6 +312,43 @@ def test_a_course_and_a_drone_for_the_page(serve, tmp_path):
         assert index.size % 3 == 0 and index.min() >= 0 and index.max() < len(points)
 
 
+def _poll_request(handler, *writes):
+    """Run the HTTP handler at the socket boundary, including the header write."""
+    from io import BytesIO
+    from unittest.mock import Mock
+
+    sock = Mock()
+    sock.makefile.return_value = BytesIO(b"GET /api/poll?known=0 HTTP/1.0\r\n\r\n")
+    if writes:
+        sock.sendall.side_effect = writes
+    handler(sock, ("127.0.0.1", 12345), None)
+    return b"".join(call.args[0] for call in sock.sendall.call_args_list)
+
+
+@pytest.mark.parametrize(
+    "error", [ConnectionAbortedError, ConnectionResetError, BrokenPipeError]
+)
+@pytest.mark.parametrize("headers_sent", [False, True])
+def test_viewer_disconnect_during_poll(tmp_path, error, headers_sent):
+    """Closing a page can interrupt either write. The next poll still works."""
+    handler = handler_for(Feed(tmp_path))
+    failure = error(10053, "Viewer closed")
+    if headers_sent:
+        _poll_request(handler, None, failure)
+    else:
+        _poll_request(handler, failure)
+    headers, body = _poll_request(handler).split(b"\r\n\r\n", 1)
+    assert b"200 OK" in headers
+    assert json.loads(body)["keys"] == []
+
+
+def test_unrelated_response_error_still_surfaces(tmp_path):
+    with pytest.raises(OSError, match="unexpected write error"):
+        _poll_request(
+            handler_for(Feed(tmp_path)), None, OSError("unexpected write error")
+        )
+
+
 def test_bad_requests(serve, tmp_path):
     short_training(tmp_path)
     _, get, _ = serve(tmp_path)

@@ -320,8 +320,13 @@ def handler_for(
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.end_headers()
+                self.wfile.write(body)
+            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                # The viewer can close while a poll is in flight. There is
+                # no client left to receive the rest of this response.
+                self.close_connection = True
 
         def _json(self, data: Any) -> None:
             body = json.dumps(data, separators=(",", ":"), allow_nan=False)
