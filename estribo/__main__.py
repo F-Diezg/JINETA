@@ -49,6 +49,7 @@ def main() -> None:
             background_color="#0b0f15",
         )
         desktop = Desktop(window, workspace, source)
+        window.events.closing += desktop.closing
         window.expose(Bridge(desktop, url).call)
         webview.start(menu=menus)
     finally:

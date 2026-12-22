@@ -8,3 +8,14 @@
 .hangar svg { position:absolute; right:3%; width:42%; top:50%; transform:translateY(-50%); z-index:-1; }
 .eyebrow { font:600 12px monospace; letter-spacing:2px; color:#ffad43; }
 .viewer-links { position:fixed; z-index:120; bottom:10px; left:50%; transform:translateX(-50%); }
+.code { display:grid; grid-template-columns:58px 1fr; grid-template-rows:100%; height:clamp(265px,47vh,600px); overflow:hidden;
+  border:1px solid #293648; border-radius:10px; background:#0f151e; }
+.code:focus-within { border-color:#6784a4; }
+.code pre, .code textarea { grid-area:1/2; min-width:0; margin:0; padding:14px; white-space:pre;
+  font:14px/22px Consolas,monospace; color:#f5ddbd; font-variant-ligatures:none; overflow:hidden; }
+.code pre:first-child { grid-column:1; text-align:right; color:#8295af; background:#151e2b; }
+.code b { color:#74c0fc; font-weight:normal; }
+.code i { color:#8eb29b; font-style:normal; }
+.code textarea { border:0; outline:none; resize:none; width:100%; background:transparent; color:transparent;
+  caret-color:white; overflow:auto; }
+.code textarea::selection { background:#ffd48145; color:transparent; }

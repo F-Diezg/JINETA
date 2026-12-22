@@ -5,10 +5,9 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
-from taller.check import read
+from estribo.builder import Builder
 from taller.folders import snapshot
 from taller.progress import write_json
-from tribuna.preview import preview
 from tribuna.server import Source
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,6 +79,7 @@ class Desktop:
         self.lock = RLock()
         self.source = source or Source(workspace.root / "runs")
         self.view = None
+        self.builder = Builder()
         self.revision = 0
         self.run = None
 
@@ -123,7 +123,9 @@ class Desktop:
     def _dispatch(self, action, arg):
         work = self.workspace
         if action == "state":
-            return self.state()
+            return dict(
+                documents={k: d.describe() for k, d in self.builder.docs.items()}
+            )
         if action == "workspace":
             root = self.choose("FOLDER", work.root)
             if root:
@@ -136,10 +138,13 @@ class Desktop:
                     work.root = previous
                     raise
             return {}
-        if action == "preview":
-            course = read(ROOT / "courses/first_course.yaml")[1]
-            drone = read(ROOT / "drones/x500.yaml")[1]
-            return self.show("Preview", preview(course, drone))
+        if action in ("check", "preview"):
+            inspection, recording = self.builder.inspect()
+            if action == "check":
+                return dict(screen="Builder", inspection=inspection)
+            return {**self.show("Preview", recording), "inspection": inspection}
+        if action.endswith(("-course", "-drone")):
+            return self.builder.action(self, action, arg)
         if action in ("open", "recording"):
             folder = work.root / "runs"
             path = (
@@ -165,6 +170,13 @@ class Desktop:
             }
         raise ValueError("This action is unavailable.")
 
+    def closing(self):
+        if any(d.dirty for d in self.builder.docs.values()):
+            return self.window.create_confirmation_dialog(
+                "Exit Jineta", "Discard unsaved Builder edits?"
+            )
+        return True
+
     def show(self, screen, source):
         """Keep the previous view intact when opening fails."""
         self.source.select(source)
@@ -173,6 +185,8 @@ class Desktop:
         return dict(screen=screen)
 
     def _open(self, kind, path):
+        if kind in self.builder.docs:
+            return self.builder.replace(self, kind, path)
         if kind in ("recording", "run"):
             if not (path.is_dir() if kind == "run" else path.is_file()):
                 raise ValueError(f"Cannot open {path}")

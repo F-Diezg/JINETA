@@ -88,6 +88,14 @@ def test_desktop_page(tmp_path, monkeypatch):
             assert page.evaluate("window.tribuna.feed.player.entries.length") == 0
             page.evaluate("dispatchEvent(new CustomEvent('jineta',{detail:'preview'}))")
             page.wait_for_function("window.tribuna?.feed?.source==='preview'")
+            page.get_by_role("button", name="Builder", exact=True).click()
+            field = page.get_by_label("course YAML")
+            field.focus()
+            page.keyboard.press("Control+End")
+            page.keyboard.type("# gth rp")
+            assert field.input_value().endswith("# gth rp")
+            assert not page.locator("canvas").count()
+            page.get_by_text("Course *", exact=True).wait_for()
             browser.close()
     finally:
         server.shutdown()

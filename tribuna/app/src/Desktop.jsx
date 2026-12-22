@@ -2,6 +2,7 @@ import { AppShell, Button, Group, Modal, NavLink, Stack, Text, Title } from "@ma
 import { IconBook, IconChevronRight, IconDrone, IconFileCode, IconFolder, IconHome,
   IconPlayerPlay, IconRoute, IconWaveSine } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import Builder from "./Builder.jsx";
 import App from "./App.jsx";
 import { view } from "./store.js";
 import "./desktop.css";
@@ -60,7 +61,14 @@ export default function Desktop() {
     queue.current = queue.current.then(async () => {
       const result = await window.pywebview.api.call(action === "Licences" ? "licences" : action, arg);
       if (result.error) return setDialog(["Cannot complete action", result.error]);
-      setState(old => ({ ...old, ...result }));
+      setState(old => {
+        const next={ ...old,...result };
+        if (result.document) {
+          next.kind=result.document.kind;
+          next.documents={...old.documents,[next.kind]:result.document};
+        }
+        return next;
+      });
       if (result.text) setDialog([action, result.text]);
       if (result.screen) navigate(result.screen);
     }).catch(error => setDialog(["Desktop connection", String(error)]));
@@ -82,7 +90,7 @@ export default function Desktop() {
       window.removeEventListener("hashchange",change);
     };
   },[]);
-  const props = { state, act };
+  const props = { state, act, setState };
   return <>
     <Modal opened={!!dialog} onClose={() => setDialog(null)} title={dialog?.[0]} size="lg">
       <Text style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{dialog?.[1]}</Text>
@@ -97,6 +105,7 @@ export default function Desktop() {
       </AppShell.Navbar>
       <AppShell.Main><div className="desk">
         <Title mb="xl" order={2}>{screen}</Title>
+        {screen==="Builder" && <Builder {...props}/>}
         {screen==="Home" && <Home {...props}/>}
         {screen==="Run" && <Button onClick={() => act("open")}>Open run</Button>}
         {screen==="Preview" && <Button onClick={() => act("preview")}>Preview course</Button>}

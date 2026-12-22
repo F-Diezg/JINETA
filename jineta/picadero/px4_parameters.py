@@ -192,7 +192,11 @@ def check_geometry(values: dict[str, float], params: MultirotorParams) -> None:
     mine = normalized_mix(effectiveness(params))
     gaps = np.abs(theirs - mine)[:, :3]
     if np.max(gaps) > MIX_TOLERANCE:
-        i, k = np.unravel_index(np.argmax(gaps), gaps.shape)
+        # Symmetric rotors can tie up to linear algebra roundoff. Pick the
+        # first for a stable diagnostic across BLAS implementations. The
+        # rejection above always uses the unrounded maximum.
+        largest = np.isclose(gaps, np.max(gaps), rtol=0, atol=1e-12)
+        i, k = np.unravel_index(np.argmax(largest), gaps.shape)
         axis = ("roll", "pitch", "yaw")[k]
         raise ParameterFileError(
             f"PX4's allocation (CA_ROTORn_PX/PY/KM) mixes {axis} for rotor {i} "
