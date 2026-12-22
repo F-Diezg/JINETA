@@ -1,0 +1,161 @@
+"""Python owns paths. The page asks for named actions and recent file indices."""
+
+import os
+from pathlib import Path
+from threading import RLock
+from typing import Any
+
+from taller.folders import snapshot
+from taller.progress import write_json
+
+ROOT = Path(__file__).resolve().parents[1]
+SECTIONS = ("Home", "Builder", "Preview", "Training", "Run")
+MENUS = {
+    "File": {
+        "New course": "new-course",
+        "New drone": "new-drone",
+        "Open course": "open-course",
+        "Open drone": "open-drone",
+        "Open recording": "recording",
+        "Recent files": "Home",
+        "Choose workspace": "workspace",
+        "Exit": "exit",
+    },
+    "Build": {"Check": "check", "Preview": "preview"},
+    "Training": {
+        "New": "Training",
+        "Start": "start",
+        "Stop": "stop",
+        "Open run": "open",
+    },
+    "View": {name: name for name in SECTIONS},
+    "Help": {
+        "Guide": "Guide",
+        "Controls": "Controls",
+        "Licences": "Licences",
+        "About": "About",
+    },
+}
+
+
+class Workspace:
+    """Remember the user directory and a bounded list of files between sessions."""
+
+    def __init__(self, settings: Path | None = None):
+        self.settings = (
+            settings
+            or Path(os.getenv("LOCALAPPDATA", Path.home() / ".config"))
+            / "Jineta/settings.json"
+        )
+        data = snapshot(self.settings)
+        self.root = Path(data.get("root") or Path.home() / "Documents/Jineta")
+        self.recent = data.get("recent", [])[:10]
+        self.prepare()
+
+    def prepare(self) -> None:
+        """Keep writable files out of the installation."""
+        for child in ("courses", "drones", "runs", "policies"):
+            (self.root / child).mkdir(parents=True, exist_ok=True)
+
+    def remember(self, kind: str, path: Path) -> None:
+        """Most recent first. Store absolute paths across directory changes."""
+        item = [kind, str(path.absolute())]
+        self.recent = [item, *[old for old in self.recent if old != item]][:10]
+        self.save()
+
+    def save(self) -> None:
+        """Persist preferences independently of the bundled files."""
+        write_json(self.settings, dict(root=str(self.root), recent=self.recent))
+
+
+class Desktop:
+    """Serialise menu and page commands. Never accept an arbitrary path from JS."""
+
+    def __init__(self, window: Any, workspace: Workspace):
+        self.window = window
+        self.workspace = workspace
+        self.lock = RLock()
+
+    def choose(
+        self, mode: str, folder: Path, pattern: str = "", name: str = ""
+    ) -> Path | None:
+        """Return a path from the native dialog, or None on cancellation."""
+        from webview import FileDialog
+
+        selected = self.window.create_file_dialog(
+            getattr(FileDialog, mode),
+            directory=str(folder),
+            save_filename=name,
+            file_types=(pattern,) if pattern else (),
+        )
+        if not selected:
+            return None
+        return Path(selected if isinstance(selected, str) else selected[0])
+
+    def state(self) -> dict[str, Any]:
+        """Only send labels for recent files. Opening uses a checked index."""
+        return dict(
+            root=str(self.workspace.root),
+            recent=[
+                dict(kind=k, name=Path(p).name, exists=Path(p).exists())
+                for k, p in self.workspace.recent
+            ],
+        )
+
+    def command(self, action: str, arg: Any = None) -> dict[str, Any]:
+        """A consistent reply for success, a dismissed dialog or an error."""
+        with self.lock:
+            try:
+                reply = self._dispatch(action, arg) or {}
+                return {**self.state(), **reply}
+            except (OSError, ValueError, TypeError, KeyError, IndexError) as error:
+                return {"error": str(error)}
+
+    def _dispatch(self, action, arg):
+        work = self.workspace
+        if action == "state":
+            return self.state()
+        if action == "workspace":
+            root = self.choose("FOLDER", work.root)
+            if root:
+                previous = work.root
+                work.root = root
+                try:
+                    work.prepare()
+                    work.save()
+                except OSError:
+                    work.root = previous
+                    raise
+            return {}
+        if action == "recent":
+            if type(arg) is not int or not 0 <= arg < len(work.recent):
+                raise ValueError("Unknown recent file")
+            kind, name = work.recent[arg]
+            if not Path(name).exists():
+                raise ValueError(f"Moved or missing: {name}")
+            return self._open(kind, Path(name))
+        if action == "licences":
+            return {
+                "text": (ROOT / "LICENSE").read_text(encoding="utf-8")
+                + "\n"
+                + (ROOT / "tribuna/web/LICENSES.txt").read_text(encoding="utf-8")
+            }
+        raise ValueError("This action is unavailable.")
+
+    def _open(self, kind, path):
+        raise ValueError("Choose a supported file.")
+
+
+class Bridge:
+    """Expose just one checked entry point to the bundled desktop page."""
+
+    def __init__(self, desktop: Desktop, url: str):
+        self._desktop = desktop
+        self._url = url
+
+    def call(self, action: str, arg: Any = None) -> dict[str, Any]:
+        """Reject calls after navigation away from the trusted local page."""
+        url = self._desktop.window.get_current_url() or ""
+        if url.split("#")[0] != self._url:
+            return {"error": "Untrusted page."}
+        return self._desktop.command(action, arg)

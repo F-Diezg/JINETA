@@ -9,12 +9,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import App from "./App.jsx";
+import Desktop from "./Desktop.jsx";
 import { theme } from "./theme.js";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <MantineProvider theme={theme} defaultColorScheme="dark" forceColorScheme="dark">
-      <App />
+      {location.search === "?desktop" ? <Desktop /> : <App />}
     </MantineProvider>
   </StrictMode>,
 );

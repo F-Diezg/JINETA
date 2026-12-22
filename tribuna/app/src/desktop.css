@@ -1,0 +1,9 @@
+.desktop main { height:100dvh; overflow:auto; color:#e8edf5; }
+.desktop nav button, .desktop .mantine-NavLink-root { border-radius:8px; margin-bottom:5px; }
+.desk { margin:auto; max-width:1100px; padding:36px 4%; }
+.sheet, .hangar { border:1px solid #293648; border-radius:14px; padding:22px; background:#121a25; }
+.hangar { position:relative; isolation:isolate; padding:36px 4%; overflow:hidden;
+  background:linear-gradient(90deg,#182434 42%,transparent),repeating-linear-gradient(#253042 0 1px,transparent 1px 26px),
+  repeating-linear-gradient(90deg,#253042 0 1px,#151e2b 1px 26px); }
+.hangar svg { position:absolute; right:3%; width:42%; top:50%; transform:translateY(-50%); z-index:-1; }
+.eyebrow { font:600 12px monospace; letter-spacing:2px; color:#ffad43; }
