@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
+from estribo import training
 from estribo.builder import Builder
 from estribo.jobs import Job
 from taller.folders import snapshot
@@ -82,6 +83,7 @@ class Desktop:
         self.view = None
         self.builder = Builder()
         self.job = Job()
+        self.published = None
         self.exiting = False
         self.revision = 0
         self.run = None
@@ -108,6 +110,7 @@ class Desktop:
             root=str(self.workspace.root),
             view=self.view,
             revision=self.revision,
+            hasRun=bool(self.run),
             recent=[
                 dict(kind=k, name=Path(p).name, exists=Path(p).exists())
                 for k, p in self.workspace.recent
@@ -120,7 +123,15 @@ class Desktop:
             try:
                 reply = self._dispatch(action, arg) or {}
                 return {**self.state(), **reply}
-            except (OSError, ValueError, TypeError, KeyError, IndexError) as error:
+            except (
+                OSError,
+                ValueError,
+                TypeError,
+                KeyError,
+                IndexError,
+                RuntimeError,
+                AttributeError,
+            ) as error:
                 return {"error": str(error)}
 
     def _dispatch(self, action, arg):
@@ -129,8 +140,19 @@ class Desktop:
         work = self.workspace
         if action == "state":
             return dict(
-                documents={k: d.describe() for k, d in self.builder.docs.items()}
+                options=training.options(),
+                job=self.job.status(),
+                documents={k: d.describe() for k, d in self.builder.docs.items()},
             )
+        if action == "start":
+            return training.start(self, arg)
+        if action == "stop":
+            self.job.stop()
+            return dict(screen="Training", **training.status(self))
+        if action == "status":
+            return training.status(self)
+        if action in ("watch", "folder", "export", "report"):
+            return training.result_action(self, action, arg)
         if action == "workspace":
             root = self.choose("FOLDER", work.root)
             if root:
@@ -212,6 +234,7 @@ class Desktop:
                 raise ValueError(f"Cannot open {path}")
             reply = self.show("Run", path)
             self.run = path if kind == "run" else None
+            reply["report"] = training.report(path) if self.run else None
             self.workspace.remember(kind, path)
             return reply
         raise ValueError("Choose a supported file.")

@@ -2,6 +2,7 @@ import { AppShell, Button, Group, Modal, NavLink, Stack, Text, Title } from "@ma
 import { IconBook, IconChevronRight, IconDrone, IconFileCode, IconFolder, IconHome,
   IconPlayerPlay, IconRoute, IconWaveSine } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import Training, { defaults } from "./Training.jsx";
 import Builder from "./Builder.jsx";
 import App from "./App.jsx";
 import { view } from "./store.js";
@@ -56,6 +57,7 @@ export default function Desktop() {
   const [dialog,setDialog] = useState(null);
   const queue = useRef(Promise.resolve());
   function act(action, arg = null) {
+    if (action==="start") arg=state.settings??defaults;
     if (screens[action]) return navigate(action);
     if (help[action]) return setDialog([action,help[action]]);
     queue.current = queue.current.then(async () => {
@@ -90,12 +92,23 @@ export default function Desktop() {
       window.removeEventListener("hashchange",change);
     };
   },[]);
+  useEffect(()=>{
+    if(!state.job?.active) return;
+    let cancelled=false, timer;
+    function poll() {
+      command.current("status").finally(()=>{
+        if(!cancelled) timer=setTimeout(poll,750);
+      });
+    }
+    timer=setTimeout(poll,500);
+    return ()=>{cancelled=true; clearTimeout(timer);};
+  },[state.job?.active]);
   const props = { state, act, setState };
   return <>
     <Modal opened={!!dialog} onClose={() => setDialog(null)} title={dialog?.[0]} size="lg">
       <Text style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{dialog?.[1]}</Text>
     </Modal>
-    {screen === state.view ? <Viewer key={state.revision} act={act}/> :
+    {screen === state.view ? <Viewer key={state.revision} {...props}/> :
     <AppShell navbar={{ width:190, breakpoint:0 }} className="desktop">
       <AppShell.Navbar p="md" bg="#101620">
         <Group mb={36} mt="xs" gap="xs"><IconDrone color="#ff9f1c" size={30}/><Title order={2}>Jineta</Title></Group>
@@ -105,6 +118,7 @@ export default function Desktop() {
       </AppShell.Navbar>
       <AppShell.Main><div className="desk">
         <Title mb="xl" order={2}>{screen}</Title>
+        {screen==="Training" && <Training {...props}/>}
         {screen==="Builder" && <Builder {...props}/>}
         {screen==="Home" && <Home {...props}/>}
         {screen==="Run" && <Button onClick={() => act("open")}>Open run</Button>}
@@ -114,16 +128,22 @@ export default function Desktop() {
   </>;
 }
 
-function Viewer({ act }) {
+function Viewer({ act,state }) {
   useEffect(() => () => {
     view.set({ course:null, panels:true, charts:false, follow:false, hitbox:false, plan:true });
   },[]);
   return <>
-    <App/>
+    <App desktop/>
     <Group className="viewer-links" gap={4}>
       <Button variant="default" size="xs" onClick={() => act("Home")}>Home</Button>
       <Button variant="default" size="xs" onClick={() => act("Builder")}>Builder</Button>
       <Button variant="default" size="xs" onClick={() => act("Training")}>Training</Button>
+      <Button variant="default" size="xs" onClick={()=>act("Controls")}>Keys</Button>
+      {state.job?.active && <Text size="xs" c="orange" bg="#101620" p={5}>
+        {state.job.stage==="ppo" ? "PPO "+state.job.updates+"/"+state.job.total_updates : state.job.stage}
+      </Text>}
+      {state.view==="Run" && state.hasRun &&
+        <Button variant="default" size="xs" onClick={()=>act("report","opened")}>Report</Button>}
     </Group>
   </>;
 }

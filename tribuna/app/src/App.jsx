@@ -102,7 +102,7 @@ function OtherSource({ source }) {
   );
 }
 
-export default function App() {
+export default function App({ desktop = false }) {
   const feed = useMemo(() => new Feed(), []);
   const engine = useMemo(() => new Engine(feed), [feed]);
   const act = useMemo(() => {
@@ -169,7 +169,7 @@ export default function App() {
             {charts && (
               <Charts feed={feed} snapshot={snapshot} onPick={(index) => act("goTo", index)} />
             )}
-            {panels && <Help preview={preview} />}
+            {panels && !desktop && <Help preview={preview} />}
             {snapshot.total === 0 && <Waiting />}
           </>
         )}

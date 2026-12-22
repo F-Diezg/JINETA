@@ -16,6 +16,7 @@ def _train(channel, stop, settings):
 
     def say(line):
         messages.append(line)
+        del messages[:-4]
         if line in ("Checking files", "Planning the trajectory"):
             channel.send(dict(stage=line))
 
@@ -100,6 +101,9 @@ class Job:
                 process.close()
                 self.process = None
                 self.data["active"] = False
+            elif self.data["stage"] == "completed":
+                # A snapshot can arrive before the folder swap and child exit.
+                self.data["stage"] = "publishing"
             elif self.signal.is_set():
                 self.data["stage"] = "stopping"
         return self.data.copy()
