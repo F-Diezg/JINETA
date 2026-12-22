@@ -50,7 +50,12 @@ def main() -> None:
         )
         desktop = Desktop(window, workspace, source)
         window.events.closing += desktop.closing
-        window.expose(Bridge(desktop, url).call)
+        bridge = Bridge(desktop, url)
+
+        def call(action, arg=None):
+            return bridge.call(action, arg)
+
+        window.expose(call)
         try:
             webview.start(menu=menus)
         finally:
@@ -61,4 +66,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    from estribo.runtime import launch
+
+    launch()

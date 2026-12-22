@@ -194,6 +194,12 @@ class Desktop:
                 "text": (ROOT / "LICENSE").read_text(encoding="utf-8")
                 + "\n"
                 + (ROOT / "tribuna/web/LICENSES.txt").read_text(encoding="utf-8")
+                + (ROOT / "tribuna/models/LICENSE-x500.txt").read_text(encoding="utf-8")
+                + (
+                    (ROOT / "THIRD-PARTY.txt").read_text(encoding="utf-8")
+                    if (ROOT / "THIRD-PARTY.txt").is_file()
+                    else ""
+                )
             }
         raise ValueError("This action is unavailable.")
 
@@ -249,7 +255,7 @@ class Bridge:
 
     def call(self, action: str, arg: Any = None) -> dict[str, Any]:
         """Reject calls after navigation away from the trusted local page."""
-        url = self._desktop.window.get_current_url() or ""
+        url = str(self._desktop.window.get_current_url() or "")
         if url.split("#")[0] != self._url:
             return {"error": "Untrusted page."}
         return self._desktop.command(action, arg)
