@@ -25,9 +25,8 @@ must not hold an earlier run (the viewer would play both). Then:
     python -m riendas.standin --agent <out>/policy.npz   # PX4 played by Jineta ...
     python -m riendas --agent <out>/policy.npz           # ... and the policy through it
 
-The default `--steps` (737 280: 24 updates of PPO) is the recipe measured in
-phase 16, a few minutes with 8 workers; 3 M steps flew the X500 on the first
-course better (98.8 % of the drawn drones against 92.2 %, phase 16).
+Standard uses 96 PPO updates (2,949,120 steps). Use --preset Quick for
+24 updates, --preset Extended for 192 or --steps for a custom budget.
 """
 
 import os
@@ -69,8 +68,9 @@ from jineta.picadero.training import (
 from jineta.picadero.world import realism_label
 from taller.check import check, read
 from taller.progress import Progress
+from taller.results import PRESETS, measure, warning
 
-STEPS = 737_280  # phase 16's recipe: 24 updates of 96 drones x 320 commands
+STEPS = PRESETS["Standard"]
 MEASURED = 256  # drawn drones the teacher and the policy are measured on
 SWARM = 64  # of them, recorded to be watched
 TEACHER, TRAINING, POLICY = "1_teacher", "2_training", "3_policy"
@@ -81,7 +81,8 @@ def default_workers(drones: int = DEMONSTRATORS, cores: int | None = None) -> in
     """The most processes that share `drones` evenly and fit the cores (a
     training splits its drones evenly over its workers)."""
     if cores is None:
-        cores = os.cpu_count() or 1
+        # Provisional ceiling pending the Windows comparison (DESIGN 81).
+        cores = min(os.cpu_count() or 1, 8)
     return max(w for w in range(1, max(cores, 1) + 1) if drones % w == 0)
 
 
@@ -155,7 +156,18 @@ def run(
         return 1
     progress.folder = out
     say("Measuring the teacher")
-    progress.stage("teacher")
+    progress.stage(
+        "teacher",
+        course=course.name,
+        drone=drone.name,
+        workers=workers,
+        seed=seed,
+        requested=steps,
+        measured=measured,
+        recorded=min(measured, swarm),
+        measurement_seed=MEASURE_SEED,
+        validation_size=64,
+    )
     flown = env.n
     lap = fly(teacher, env, seed=MEASURE_SEED, record=True)
     say(
@@ -169,7 +181,10 @@ def run(
     recording = Recording(0, (course,), shape, tuple(laps), info, (path,))
     write_recording(out / TEACHER / LAPS_FOLDER, f"{0:012d}", recording)
 
-    progress.stage("imitation")
+    reference = measure(
+        lap["status"], lap["lap_time"], lap["crossed"], lap["clearance"]
+    )
+    progress.stage("imitation", teacher=reference)
     # The copy, then PPO.
     say(
         f"Learning from it: {steps:,} steps of PPO over {workers} worker(s) "
@@ -204,7 +219,15 @@ def run(
             out / POLICY, best, (course,), result.laps, shape,
             {"swarm": True, "flown_in": label}, (path,),
         )  # fmt: skip
-    progress.stage("completed")
+    policy = measure(
+        result.statuses, result.lap_times, result.crossed, result.clearances
+    )
+    notice = warning(reference, policy)
+    if notice:
+        say(notice)
+    progress.stage(
+        "completed", policy=policy, warning=notice, agent_steps=best.info["steps"]
+    )
     minutes = (time.perf_counter() - begin) / 60.0
     say(
         f"Done in {minutes:.1f} min. The policy, with its world: "

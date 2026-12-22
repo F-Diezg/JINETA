@@ -12,13 +12,19 @@ plans, learns from the automatic teacher and measures, or says why not.
 """
 
 import argparse
+import math
+import os
 import sys
 from pathlib import Path
+
+if __name__ == "__main__":
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"
 
 from jineta.picadero.teacher import DEMONSTRATORS
 from taller import train
 from taller.check import check, template
-from taller.train import STEPS, SWARM
+from taller.results import PRESETS
+from taller.train import SWARM
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -38,12 +44,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     training.add_argument("course", type=Path, help="a course file")
     training.add_argument("drone", type=Path, help="a drone file")
-    training.add_argument(
-        "--steps", type=float, default=STEPS, help="of PPO after the copy"
-    )
-    training.add_argument(
-        "--workers", type=int, help="processes (default: as many as the cores)"
-    )
+    budget = training.add_mutually_exclusive_group()
+    budget.add_argument("--steps", type=float, help="custom PPO steps after imitation")
+    budget.add_argument("--preset", choices=list(PRESETS), default="Standard")
+    training.add_argument("--workers", type=int, help="processes (automatic: up to 8)")
     training.add_argument(
         "--swarm", type=int, default=SWARM, help="drawn drones recorded to watch"
     )
@@ -52,7 +56,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "train":
-        if args.steps < 1 or args.swarm < 0:
+        if args.steps is None:
+            args.steps = PRESETS[args.preset]
+        if args.seed < 0:
+            parser.error("--seed must be non-negative")
+        if not math.isfinite(args.steps) or args.steps < 1 or args.swarm < 0:
             parser.error("--steps must be >= 1 and --swarm >= 0")
         if args.workers is not None and (
             args.workers < 1 or DEMONSTRATORS % args.workers
