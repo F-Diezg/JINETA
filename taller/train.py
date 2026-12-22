@@ -101,6 +101,10 @@ def measured_words(label: str, status, times, crossed, n: int) -> str:
     return line + (f" ({extra})" if extra else "")
 
 
+class Cancelled(Exception):
+    """Stop at a stage boundary, unwinding the workers and destination."""
+
+
 def run(
     course_file: Path,
     drone_file: Path,
@@ -112,6 +116,8 @@ def run(
     say: Callable[[str], Any] = print,
     measured: int = MEASURED,
     overwrite: bool = False,
+    stopped: Callable[[], bool] | None = None,
+    on_folder: Callable[[Path], None] | None = None,
 ) -> int:
     """Everything above; returns 0, or 1 when a file is wrong, the course is
     refused or `out` holds an earlier run (each said, nothing trained).
@@ -119,7 +125,14 @@ def run(
     (256; fewer in the tests)."""
     begin = time.perf_counter()
     progress = Progress(steps, begin)
-    say("Checking files")
+    output = say
+
+    def emit(message):
+        if stopped and stopped():
+            raise Cancelled
+        output(message)
+
+    emit("Checking files")
     lines, ok = check([Path(course_file), Path(drone_file)])
     say("\n".join(lines))
     if not ok:
@@ -135,7 +148,7 @@ def run(
     if not overwrite and out.is_dir() and any(out.iterdir()):
         say(f"Not trained: {out} holds an earlier run (use --out or --overwrite).")
         return 1
-    say("Planning the trajectory")
+    emit("Planning the trajectory")
     path, words = plan_words(course, drone)
     say(words)
     if path is None:
@@ -155,6 +168,8 @@ def run(
     try:
         with destination(out, overwrite) as work:
             progress.folder = work
+            if on_folder:
+                on_folder(work)
             try:
                 _train(
                     course,
@@ -164,12 +179,15 @@ def run(
                     workers,
                     swarm,
                     seed,
-                    say,
+                    emit,
                     measured,
                     progress,
                     path,
                 )
                 save_summary(work, progress.data)
+            except Cancelled:
+                progress.stage("cancelled")
+                raise
             except BaseException as error:
                 progress.stage("failed", error=str(error))
                 raise
@@ -245,7 +263,6 @@ def _train(
     )  # fmt: skip
     say("Final evaluation")
     progress.stage("evaluation")
-    best.save(out / POLICY_FILE)
 
     # The best agent on the same drawn drones, the first `swarm` recorded.
     result = evaluate_drawn(
@@ -270,6 +287,7 @@ def _train(
     notice = warning(reference, policy)
     if notice:
         say(notice)
+    best.save(out / POLICY_FILE)
     progress.stage(
         "completed", policy=policy, warning=notice, agent_steps=best.info["steps"]
     )

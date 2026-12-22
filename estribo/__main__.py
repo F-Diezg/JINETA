@@ -51,7 +51,10 @@ def main() -> None:
         desktop = Desktop(window, workspace, source)
         window.events.closing += desktop.closing
         window.expose(Bridge(desktop, url).call)
-        webview.start(menu=menus)
+        try:
+            webview.start(menu=menus)
+        finally:
+            desktop.job.shutdown()
     finally:
         server.shutdown()
         server.server_close()

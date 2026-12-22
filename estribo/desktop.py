@@ -6,6 +6,7 @@ from threading import RLock
 from typing import Any
 
 from estribo.builder import Builder
+from estribo.jobs import Job
 from taller.folders import snapshot
 from taller.progress import write_json
 from tribuna.server import Source
@@ -80,6 +81,8 @@ class Desktop:
         self.source = source or Source(workspace.root / "runs")
         self.view = None
         self.builder = Builder()
+        self.job = Job()
+        self.exiting = False
         self.revision = 0
         self.run = None
 
@@ -121,6 +124,8 @@ class Desktop:
                 return {"error": str(error)}
 
     def _dispatch(self, action, arg):
+        if self.exiting:
+            raise ValueError("Closing Jineta.")
         work = self.workspace
         if action == "state":
             return dict(
@@ -171,11 +176,26 @@ class Desktop:
         raise ValueError("This action is unavailable.")
 
     def closing(self):
-        if any(d.dirty for d in self.builder.docs.values()):
-            return self.window.create_confirmation_dialog(
-                "Exit Jineta", "Discard unsaved Builder edits?"
-            )
-        return True
+        # A dialog can already be waiting for the GUI thread.
+        if not self.lock.acquire(blocking=False):
+            return False
+        try:
+            dirty = any(d.dirty for d in self.builder.docs.values())
+            running = self.job.status()["active"]
+            prompt = []
+            if dirty:
+                prompt.append("Discard unsaved Builder edits?")
+            if running:
+                prompt.append("Stop training after the current stage or update?")
+            if prompt and not self.window.create_confirmation_dialog(
+                "Exit Jineta", " ".join(prompt)
+            ):
+                return False
+            self.exiting = True
+            self.job.stop()
+            return True
+        finally:
+            self.lock.release()
 
     def show(self, screen, source):
         """Keep the previous view intact when opening fails."""
