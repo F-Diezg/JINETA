@@ -19,6 +19,19 @@ engineering), built phase by phase with every physics module tested against
 known results; [`DESIGN.md`](DESIGN.md) is its full record: conventions,
 roadmap, every decision and what is still open.
 
+## Windows desktop
+
+Run `python -m estribo` from the environment below, or extract the entire
+portable ZIP and open `Jineta.exe`. The app uses the Windows WebView2
+Runtime. See [building and checking the portable edition](docs/WINDOWS.md).
+
+In **Builder**, edit a copy of the included course and drone or open
+your YAML files. Save, check the pair and preview the teacher's path.
+**Training** starts one independent job. Choose Custom and request 1 step
+for a short check. That runs one full update of 30,720 steps. Watch live,
+return to Training to stop at a safe boundary, or open a saved run and
+select **Report**. Export keeps the policy's course, drone and realism.
+
 ## Try it
 
 Windows, Linux or macOS, Python 3.13, from the repository's folder:
@@ -33,9 +46,23 @@ python -m tribuna runs/X500_first_course
 
 `taller train` checks the two files, plans the automatic teacher's path (or
 says why it cannot), lets the teacher fly 256 drawn drones, teaches a policy
-from it, refines it with reinforcement learning (PPO) for 737 280 steps over
-all the cores, measures it on the same 256 drones and records 64 of them. It
-takes minutes, not hours (`--steps 3e6` gives the better policy below).
+from it, refines it with reinforcement learning (PPO), measures it on the
+same 256 drones and records 64. A warning flags fewer successful stops.
+The 64 validation drones used to select the policy are a separate set.
+
+| Budget | Updates | PPO steps |
+| --- | ---: | ---: |
+| Quick | 24 | 737,280 |
+| Standard (default) | 96 | 2,949,120 |
+| Extended | 192 | 5,898,240 |
+
+Use `--preset Quick` or `--steps N` for a custom count rounded up to
+complete updates. Automatic workers divide 96 and are provisionally
+capped at eight. The CLI refuses a non-empty destination by default.
+`--overwrite` requires a recognised, inactive run. The old run stays
+in place until success, then moves to a unique sibling backup. The
+desktop creates numbered folders by default. Progress and the saved
+comparison are in the run's `jineta/` subdirectory.
 `tribuna` then plays it all in 3D: the teacher, the training, the swarm.
 
 The policy it leaves (`runs/X500_first_course/policy.npz`) keeps its world:
@@ -183,14 +210,15 @@ jineta/picadero/  training: environment, classical baseline, the automatic
                   evaluation, realism, drone files, recordings
 tribuna/          viewer sources (app/), compiled page (web/), drone models,
                   local server and film
-tools/            conversion of PX4's Gazebo models to .glb
+estribo/          desktop window, YAML files, training process and reports
+tools/            portable build, worker benchmark and 3D model conversion
 riendas/          from a policy to PX4: pilot, MAVLink offboard, stand-in,
                   SITL guide, PX4's logs
 taller/           the builder: files checked and started, `taller train`
 courses/, drones/ course and drone files (YAML)
 policies/         trained policies (.npz), each with its world
 examples/         runnable scripts (python -m examples.<name>)
-tests/            1383 tests, including the viewer in a browser
+tests/            simulator, desktop and browser tests
 docs/demo/        the demo video and its loop
 ```
 

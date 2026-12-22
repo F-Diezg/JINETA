@@ -123,7 +123,8 @@ makes the teacher's copy safer, not faster (loose end 76: a policy cannot
 tell which drone it flies). **The viewer (phase 18)** now draws the X500
 and Iris from their Gazebo models. The new page plays recordings and
 previews courses at separate addresses in one Mantine AppShell. The demo
-was filmed again. Next come the Windows program with a menu (19), the
+was filmed again. Phase 19 adds the desktop app and portable build.
+Windows acceptance and timings remain open. Next come the
 drone's thrust as an observation for faster policies (20) and a real drone
 (21).
 
@@ -138,10 +139,14 @@ code should be clear and every concept explained before it is used.
 - Python **3.13** in a `.venv` virtual environment
 - The author's computer has 8 physical cores, 16 logical ones (two threads
   per core): `os.cpu_count()` counts the logical ones, so `taller train`
-  starts 16 workers there (loose end 81). A training spreads its environment over
+  uses at most eight by default pending measurements (loose end 81). A training spreads its environment over
   several with `--workers` (phase 12, `picadero.parallel`); start it after
   `$env:OPENBLAS_NUM_THREADS = 1` (otherwise NumPy's threads compete for the
   cores). Several trainings can also run at once, one per PowerShell window.
+- Desktop development uses `python -m estribo`. Build the Windows ZIP
+  on Windows with `requirements-build.txt` and `python -m tools.build_windows`.
+  See `docs/WINDOWS.md` for the acceptance checks. The browser benchmark
+  needs Playwright and Edge or Chrome. Use `python -m tools.benchmark_windows`.
 - Editor: VS Code (extensions: Python, Pylance, Ruff, GitLens)
 - Dependencies: `numpy`, `scipy`, `pyyaml`, `matplotlib`, `pytest`, `pytest-xdist`,
   `ruff`, `gymnasium` (1.4.0, phase 11; only the adapter and its tests use
@@ -547,7 +552,19 @@ code should be clear and every concept explained before it is used.
   The command line opens a run at `#/run` and a course at `#/preview`.
   Only the browser sees the part after `#`. Keep the server URL returned
   by `start` bare so that the API and `/?film` still work. One server
-  serves one source. Only Python chooses the files.
+  serves one active source. Only Python chooses the files.
+- **Desktop (phase 19).** Use `?desktop` for the shell. Hash navigation
+  stays within the page. Only the exact local desktop URL gets native
+  commands through the bridge. Replace the feed on a source change.
+  Keep drafts across screens and require saved YAML for checks and training.
+  User files live in a configurable workspace, preferences in LocalAppData.
+  Each training owns a sibling reservation and a spawned process. Check
+  for cancellation at stage boundaries and PPO updates. Treat completion
+  separately from having written a recording or having a policy file.
+  A completed run has a permanent `jineta/summary.json`. Live training uses
+  atomic `jineta/progress.json` snapshots. Keep JSON metadata out of the
+  run root so the viewer can discover the stages. Count PPO updates on
+  the run axis and retain the saved agent's own step count separately.
 - **The builder (`taller`, phase 15):** outside `jineta/`; `check` reads
   files as a training does and says what they make or what is wrong and
   where (exit code 1); `new` copies the first course or the Iris as a
@@ -626,7 +643,10 @@ jineta/
 │                   #   drones' 3D models), preview (a course and a drone
 │                   #   before they fly, with the teacher's path), film (the
 │                   #   viewer filmed, phase 17)
-├── tools/          # drone_models (the 3D models from PX4's Gazebo models,
+├── estribo/        # native shell, Builder documents, training controller,
+│                   #   job lifetime and portable runtime checks
+├── tools/          # portable build and live worker benchmark,
+│                   #   drone_models (the 3D models from PX4's Gazebo models,
 │                   #   phase 18; trimesh, not in requirements.txt)
 ├── riendas/        # from a policy to PX4 (phase 14): observation (what
 │                   #   the policy sees, for one drone), pilot (a policy flying
@@ -659,13 +679,14 @@ are never imported by the engine: `escuadron` imports `core`, `campo` and
 works on stacks); `doma` imports only NumPy; `picadero` imports all of them and
 nothing in `jineta` imports `picadero`. `tribuna` sits outside `jineta/`: it
 imports `jineta` (to read recordings and courses, and for quaternions), never
-runs the physics, and nothing imports it but `examples.demo`; only its
+runs the physics, and is used by demos and the desktop. Within it, only its
 `__main__.py` imports pywebview (and only to open the window), only its
 `film.py` Playwright (and only to film); its preview plans the teacher's
 path (`picadero.plan` and `schedule`: geometry, no flight). `riendas` (phase 14) also sits
 outside: it imports `jineta`, and nothing in `jineta` or `tribuna` imports it;
 only its `mavlink.py` imports pymavlink. `taller` (phase 15) sits outside
-too: it imports `jineta`, and nothing imports it.
+too. It imports `jineta`. The desktop coordinates `taller` and `tribuna`.
+The engine, viewer and command-line trainer have no desktop dependency.
 
 ## 5. Roadmap
 
@@ -693,7 +714,7 @@ too: it imports `jineta`, and nothing imports it.
 | 16 | The automatic teacher: any drone, any course, no hand tuning | ✅ Done |
 | 17 | Final README, demo video, `taller train` | ✅ Done |
 | 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ✅ Done |
-| 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | Plan agreed |
+| 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | Implemented, Windows checks pending |
 | 20 | The drone's thrust as an observation (loose ends 70, 76, 77) | Planned |
 | 21 | The first real drone | Planned |
 
@@ -2975,37 +2996,39 @@ teacher and reopen the run, all in one window and offline.
 
 Agreed steps, in order (section 8 applies to each). Mark a step ✅ only
 after checking it. Discuss and record any change to the plan.
+Checks below refer to the development environment. The native menu in
+step 4 and the Windows work in steps 9 and 10 need the target PC.
 
-1. **Training progress and measurements.** Report the stages of
+1. ✅ **Training progress and measurements.** Report the stages of
    `taller train` and every PPO update, including updates between
    evaluations. Keep the agent's own step count. Check that the progress
    and chart use the steps actually run, including when the copy wins
    and the final measurement adds no training steps. Check old runs too.
-2. **Training settings and results.** Share the presets and defaults
+2. ✅ **Training settings and results.** Share the presets and defaults
    between the command line and the app. Compare the teacher and the
    chosen policy on the same measuring drones. Test the warning when
    fewer finish and stop, a tie and a run where none finish. Keep the
    training recipe in `picadero.teacher.learn`.
-3. **Files and runs.** Separate user files from installed resources,
+3. ✅ **Files and runs.** Separate user files from installed resources,
    keep a permanent run summary, offer a new numbered folder and add
    `--overwrite`. Test successful replacement, refusals, cancellation
    and failure without losing an earlier run or mixing recordings.
 4. **The desktop app.** Start `estribo` with a single pywebview window,
    native menu, Home and navigation in the existing Mantine AppShell.
    Check the menu actions and recent files, including a file that moved.
-5. **The viewer in the app.** Switch between sources in the same window.
+5. ✅ **The viewer in the app.** Switch between sources in the same window.
    Check that a late reply from the previous source cannot change the
    new view. Keep the standalone viewer, `#/preview`, `#/run`, browser
    history, live updates and the film at `/?film` working.
-6. **Builder.** Create files from templates, open, edit, save and check
+6. ✅ **Builder.** Create files from templates, open, edit, save and check
    YAML, then preview the selected pair. Check error locations, a drone
    that does not fit, a path the planner refuses and a drone with a
    relative PX4 parameter file. Typing must leave viewer shortcuts idle.
-7. **The training process.** Start one training independently of the
+7. ✅ **The training process.** Start one training independently of the
    window. Test a second start, worker failure, orderly cancellation
    and closing the window during training. Keep partial results and
    check that all workers exit.
-8. **Training in the window.** Configure a run, watch its progress and
+8. ✅ **Training in the window.** Configure a run, watch its progress and
    laps live, stop it or inspect the final comparison. Check that the
    window stays responsive while viewing another source, the saved
    report reopens and the exported policy retains its world.
@@ -3029,6 +3052,18 @@ belongs to phase 20 and the first real drone to phase 21.
 
 Phase 19 (Windows app, plan accepted by the author after `b5441a7`).
 These are design decisions. Completion is tracked in section 5.
+
+Implementation notes. The author requested one ZIP and a focused test
+selection per step, then one full suite before a single push. The script
+runs in the author's checkout. A replacement keeps a unique backup and a
+failed attempt keeps partial results. The portable build omits the Iris
+mesh pending confirmation of redistribution rights. A benchmark counts
+visible browser frame intervals while training, with native interaction
+checked separately. During validation two symmetric rotors differed by
+2.22e-16 in an existing PX4 rejection message. Builder now reports the
+first tied rotor within 1e-12, after the unchanged rejection test. This
+only stabilises the diagnostic. A completed progress snapshot can precede
+the last rename. The desktop waits for child exit before reporting success.
 
 1. **A separate desktop package, `estribo/`.** It coordinates `taller`
    and `tribuna` from outside `jineta/`. This keeps the simulator free of
@@ -6115,7 +6150,9 @@ Phase 6c (Kalman filter):
   80. The survey's speed with its courses in parallel is not measured on
       the author's computer (in Claude's workspace two courses on two
       workers took the time of one); PPO's courses still go one at a time.
-  81. `taller train`'s default (737 280 steps of PPO over every core) is
+  81. Open. Compare 4, 8 and 16 workers twice on the target PC using
+      `tools.benchmark_windows`. Eight is the provisional ceiling.
+      Phase 17's default (737 280 steps of PPO over every core) was
       phase 16's recipe. Measured on the author's computer (December 2026,
       after phase 17; X500, first course, the defaults): 5 min 28 s with
       16 workers (`os.cpu_count()` counts logical cores: 8 physical, two
@@ -6135,20 +6172,17 @@ Phase 6c (Kalman filter):
       (`docs/demo/`); GitHub plays a GIF in the README but not an MP4 from
       the repository (a video uploaded to an issue or release would play
       inline).
-  85. `taller train`'s default makes a policy worse than its teacher on
-      the first course with the X500 (90.2 % against 97.3 %, loose end
-      81); phase 16's 2.95 M steps gave 98.8 %. To decide (phase 19): a
-      default of ~3 M steps (four times as long, ~22 min there if time
-      grows with the steps: not measured), or a warning when the policy
-      finishes fewer drones than its teacher, or both.
+  85. Both changes implemented. Standard uses 2,949,120 steps and
+      both interfaces warn when fewer measuring drones finish and stop.
+      The longer run's result on the author's machine remains to be checked.
   86. (Closed in phase 18, step 3.) The viewer keeps the summary in
       sight and scrolls the list of laps. Checked with 64 drones.
-  87. `taller train` says its progress once per stage, not continuously,
-      and refuses an existing run folder with no way to write over it
-      (`--overwrite`): both for phase 19, when the app starts trainings.
+  87. Progress on every update and explicit replacement implemented.
+      Linux tests cover refusal, rollback, backups and the final run axis.
+      Check Windows file sharing during live replacement on the target PC.
   88. The Iris's 3D model (PX4-SITL_gazebo-classic, `models/iris`) comes
       from a repository with no licence file; its `package.xml` says BSD.
-      Used with that noted; to replace if its licence is ever questioned.
+      The portable build omits iris.glb and uses the shape until verified.
   89. The Iris's 3D model's legs reach 11 mm below the bottom of its
       Gazebo collision box, which is its landing gear in Jineta (the X500's
       pads, 2 mm below): standing on the floor it is drawn 1 cm into it.
@@ -6207,10 +6241,22 @@ Phase 6c (Kalman filter):
   repository (`a540ece` includes both). Step 5 checked in Codex's Linux
   workspace with Chromium. The native window on Windows and performance
   on the author's graphics card remain for that computer (47 and 48).
-- Phase 19 planned with the author after `b5441a7`. The ten steps in
-  section 5 and the eleven decisions in section 6 are agreed. Next is
-  step 1, training progress and measurements. The Windows checks and
-  loose ends 81, 85 and 87 remain open until verified.
+- Phase 19 after `b5441a7`. The ten step packages are prepared. Linux
+  checks covered a real two-worker X500 run, cancellation, the Chromium
+  desktop page connected to Python with a test bridge, and the portable
+  recipe's Linux equivalent including a spawned worker. One update of
+  30,720 steps selected a 50,976-step copy. The policy finished and stopped
+  202 of 256 against 249 for the teacher. This checks the warning and
+  accounting only. Final Linux run on Python 3.13.5 with Chromium,
+  Playwright and Node.js: 1,403 tests passed in 683.84 s on two pytest
+  workers, no skips. Ruff check and formatting passed. The portable
+  Linux ZIP also passed its child-process check after extraction to
+  a directory with spaces. A PowerShell 7 rehearsal on a disposable
+  local clone verified all ten Git trees, failure stops and retries.
+  It used simulated test exits and push, with real Ruff and local Git.
+  The Windows executable, native integration, full offline
+  workflow and target-machine benchmark still need acceptance. Attach
+  timings.csv and record the choice here before closing the phase.
 
 ## 8. Working with Claude and Codex
 
