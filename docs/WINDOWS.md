@@ -99,4 +99,7 @@ Report both times per worker count, frame rates, long frame intervals,
 finish counts, CPU, GPU and any input lag. Check that the comparisons
 agree before interpreting differences. Prefer the quickest repeatable
 setting that keeps the viewer responsive. Repeat close results before
-changing the provisional automatic ceiling of eight.
+changing the automatic limit of four (`taller.train.MOST_WORKERS`).
+
+To see where the time of one update goes, simulating or learning, without
+the viewer, run `python -m tools.where_time_goes` (a few minutes).

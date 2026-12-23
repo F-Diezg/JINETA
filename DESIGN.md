@@ -139,8 +139,8 @@ code should be clear and every concept explained before it is used.
 - Python **3.13** in a `.venv` virtual environment
 - The author's computer has 8 physical cores, 16 logical ones (two threads
   per core): `os.cpu_count()` counts the logical ones, so `taller train`
-  uses at most eight by default pending measurements (loose end 81). A training spreads its environment over
-  several with `--workers` (phase 12, `picadero.parallel`); start it after
+  uses at most four by default: more were not faster (loose end 81). A
+  training spreads its environment over several with `--workers` (phase 12, `picadero.parallel`); start it after
   `$env:OPENBLAS_NUM_THREADS = 1` (otherwise NumPy's threads compete for the
   cores). Several trainings can also run at once, one per PowerShell window.
 - Desktop development uses `python -m estribo`. Build the Windows ZIP
@@ -3140,7 +3140,8 @@ another system call (`msvcrt.locking`), first run by the author's tests.
    policy finishes and stops fewer drones than its teacher. More steps
    give no guarantee of a better policy.
 8. **Measure before settling the automatic worker count** (81). Eight
-   is provisional on the author's 8-core, 16-thread machine. Repeat
+   was provisional on the author's 8-core, 16-thread machine (four since
+   the measurements of December 2026: loose end 81). Repeat
    comparable X500 trainings on the first course with 4, 8 and 16
    workers (24, 12 and 6 drones per worker), keeping steps and settings
    fixed. Compare elapsed time and viewer responsiveness. The number
@@ -6174,8 +6175,24 @@ Phase 6c (Kalman filter):
   80. The survey's speed with its courses in parallel is not measured on
       the author's computer (in Claude's workspace two courses on two
       workers took the time of one); PPO's courses still go one at a time.
-  81. Open. Compare 4, 8 and 16 workers twice on the target PC using
-      `tools.benchmark_windows`. Eight is the provisional ceiling.
+  81. (Closed in phase 19.) At most four workers by default
+      (`taller.train.MOST_WORKERS`). Measured on the author's computer (Intel
+      family 6 model 165, 8 cores, 16 threads; Windows 11), X500, first course:
+      - `tools.benchmark_windows` (Quick, the viewer drawing 64 X500s; two
+        rounds): 4 workers 360 and 350 s, 8 workers 361 and 351 s, 16
+        workers 464 and 442 s; viewer 55 and 60, 49 and 58, 42 and 52
+        pictures a second. The policies finished 239, 244 and 231 of 256
+        drones (teacher 249), the same in both rounds: another number of
+        workers draws other drones, like another seed, so this does not
+        rank them.
+      - `tools.where_time_goes` (no viewer), one PPO update, simulating +
+        learning: 1 worker 4.21 + 1.33 s, 2 3.91 + 1.23, 4 3.72 + 1.23,
+        8 5.92 + 1.21, 16 7.13 + 1.19.
+      Sharing 96 drones among processes hardly helps: a step of 12 drones
+      costs nearly what one of 96 does (loose end 90). With the viewer an
+      update took 9.2 s with 4 workers, against 4.95 s without it: watching
+      (or Windows slowing a background process: not told apart) nearly
+      doubles the time (loose end 91). Before that:
       Phase 17's default (737 280 steps of PPO over every core) was
       phase 16's recipe. Measured on the author's computer (December 2026,
       after phase 17; X500, first course, the defaults): 5 min 28 s with
@@ -6212,6 +6229,16 @@ Phase 6c (Kalman filter):
       pads, 2 mm below): standing on the floor it is drawn 1 cm into it.
       Gazebo's own model has the same difference; the model is not moved,
       as it must sit on the physics' centre of mass.
+  90. The simulation is ~75 % of a training update and does not speed up
+      with processes at 96 drones. The batch engine does more drone-steps
+      a second with more drones (section 6, phase 10's table), so more
+      drones with fewer steps each could train the same amount sooner. It
+      changes the learning recipe: to try with its own measurements, not in
+      phase 19.
+  91. Training while the 3D viewer plays takes almost twice as long on the
+      author's computer. Find out whether it is the drawing or Windows'
+      power throttling of background processes; if it is the drawing, the
+      live view could draw fewer pictures a second.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's

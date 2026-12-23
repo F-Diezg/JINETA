@@ -57,8 +57,8 @@ The 64 validation drones used to select the policy are a separate set.
 | Extended | 192 | 5,898,240 |
 
 Use `--preset Quick` or `--steps N` for a custom count rounded up to
-complete updates. Automatic workers divide 96 and are provisionally
-capped at eight. The CLI refuses a non-empty destination by default.
+complete updates. Automatic workers divide 96 and are at most
+four: more did not train faster on the author's 8-core computer. The CLI refuses a non-empty destination by default.
 `--overwrite` requires a recognised, inactive run. The old run stays
 in place until success, then moves to a unique sibling backup. The
 desktop creates numbered folders by default. Progress and the saved

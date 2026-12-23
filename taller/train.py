@@ -77,12 +77,17 @@ TEACHER, TRAINING, POLICY = "1_teacher", "2_training", "3_policy"
 POLICY_FILE = "policy.npz"
 
 
+# More workers do not train faster: a step of 12 drones costs nearly what one of
+# 96 does, so each extra process adds messages and removes little work. Measured
+# on the author's computer (8 cores; DESIGN.md, loose end 81): 4 is the fastest.
+MOST_WORKERS = 4
+
+
 def default_workers(drones: int = DEMONSTRATORS, cores: int | None = None) -> int:
     """The most processes that share `drones` evenly and fit the cores (a
     training splits its drones evenly over its workers)."""
     if cores is None:
-        # Provisional ceiling pending the Windows comparison (DESIGN 81).
-        cores = min(os.cpu_count() or 1, 8)
+        cores = min(os.cpu_count() or 1, MOST_WORKERS)
     return max(w for w in range(1, max(cores, 1) + 1) if drones % w == 0)
 
 

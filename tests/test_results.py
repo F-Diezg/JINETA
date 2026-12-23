@@ -38,5 +38,6 @@ def test_presets(monkeypatch):
         main(["train", "course", "drone", *option])
         assert calls[-1][3] == n
     assert train.STEPS == 2949120
-    monkeypatch.setattr(train.os, "cpu_count", lambda: 16)
-    assert train.default_workers() == 8
+    for cores, workers in [(16, 4), (4, 4), (3, 3), (2, 2), (None, 1)]:
+        monkeypatch.setattr(train.os, "cpu_count", lambda n=cores: n)
+        assert train.default_workers() == workers
