@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 18):** the physics engine is built and validated
+**Where it stands (end of phase 19):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -123,8 +123,11 @@ makes the teacher's copy safer, not faster (loose end 76: a policy cannot
 tell which drone it flies). **The viewer (phase 18)** now draws the X500
 and Iris from their Gazebo models. The new page plays recordings and
 previews courses at separate addresses in one Mantine AppShell. The demo
-was filmed again. Phase 19 adds the desktop app and portable build.
-Windows acceptance and timings remain open. Next come the
+was filmed again. **Jineta is a Windows program (phase 19):** `Jineta.exe`
+opens one window to write or choose a course and a drone, check them, see
+them in 3D, train a policy, watch it, compare it with its teacher and export
+it. A Quick training (737 280 steps) takes 3 min 37 s on the author's
+computer. Next come the
 drone's thrust as an observation for faster policies (20) and a real drone
 (21).
 
@@ -714,7 +717,7 @@ The engine, viewer and command-line trainer have no desktop dependency.
 | 16 | The automatic teacher: any drone, any course, no hand tuning | ✅ Done |
 | 17 | Final README, demo video, `taller train` | ✅ Done |
 | 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ✅ Done |
-| 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | Implemented, Windows checks pending |
+| 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | ✅ Done |
 | 20 | The drone's thrust as an observation (loose ends 70, 76, 77) | Planned |
 | 21 | The first real drone | Planned |
 
@@ -2988,7 +2991,7 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    Ruff clean. WebView2 on Windows remains for the author's computer.
    README and DESIGN updated. The native menu belongs to phase 19.
 
-**Phase 19 — Jineta as a Windows program.** Plan agreed with the author
+**Phase 19 — done. Jineta as a Windows program.** Plan agreed with the author
 after phase 18 (`b5441a7`). The eleven decisions are in section 6. The
 goal is to open `Jineta.exe`, choose or write a drone and a course, check
 and preview them, train a policy, watch it learn, compare it with its
@@ -3013,7 +3016,7 @@ step 4 and the Windows work in steps 9 and 10 need the target PC.
    keep a permanent run summary, offer a new numbered folder and add
    `--overwrite`. Test successful replacement, refusals, cancellation
    and failure without losing an earlier run or mixing recordings.
-4. **The desktop app.** Start `estribo` with a single pywebview window,
+4. ✅ **The desktop app.** Start `estribo` with a single pywebview window,
    native menu, Home and navigation in the existing Mantine AppShell.
    Check the menu actions and recent files, including a file that moved.
 5. ✅ **The viewer in the app.** Switch between sources in the same window.
@@ -3032,16 +3035,23 @@ step 4 and the Windows work in steps 9 and 10 need the target PC.
    laps live, stop it or inspect the final comparison. Check that the
    window stays responsive while viewing another source, the saved
    report reopens and the exported policy retains its world.
-9. **Windows executable.** Build a portable PyInstaller folder and zip
+9. ✅ **Windows executable.** Build a portable PyInstaller folder and zip
    it. Check WebView2, resources, licences, native dialogs, startup and
    a training with multiple workers on Windows without a development
-   environment. Verify that workers do not open extra windows.
-10. **Validate and close.** On the author's Windows computer, compare
+   environment. Verify that workers do not open extra windows. (Built and
+   used on the author's computer, which has Python; one without it: loose
+   end 92.)
+10. ✅ **Validate and close.** On the author's Windows computer, compare
     4, 8 and 16 workers, settle the automatic choice from the measurements
     and check the whole workflow, including 64 drones in the live viewer.
     Record results and limits, update the README and this document
     (roadmap, conventions, architecture, decisions, state and loose ends)
     and refresh the Project copy as in section 8.
+
+Tests: 1427 in Claude's workspace, ruff clean (1383 at its start). The ten
+steps were written by another assistant (ChatGPT) and reviewed by Claude;
+the review's changes and measurements are in section 6. What was not tried
+on Windows is loose end 92.
 
 Outside this phase are a graphical 3D editor, concurrent trainings, a
 queue, exact pause and resume, an installer and automatic updates. Keep
@@ -6222,12 +6232,14 @@ Phase 6c (Kalman filter):
       inline).
   85. Both changes implemented. Standard uses 2,949,120 steps and
       both interfaces warn when fewer measuring drones finish and stop.
-      The longer run's result on the author's machine remains to be checked.
+      Quick on the author's computer (seed 0, 4 workers): 239 of 256
+      against the teacher's 249, and the warning shown. The result of a
+      Standard run there remains to be checked.
   86. (Closed in phase 18, step 3.) The viewer keeps the summary in
       sight and scrolls the list of laps. Checked with 64 drones.
   87. Progress on every update and explicit replacement implemented.
       Linux tests cover refusal, rollback, backups and the final run axis.
-      Check Windows file sharing during live replacement on the target PC.
+      Replacing a run on Windows while the viewer has it open: loose end 92.
   88. The Iris's 3D model (PX4-SITL_gazebo-classic, `models/iris`) comes
       from a repository with no licence file; its `package.xml` says BSD.
       The portable build omits iris.glb and uses the shape until verified.
@@ -6242,14 +6254,20 @@ Phase 6c (Kalman filter):
       drones with fewer steps each could train the same amount sooner. It
       changes the learning recipe: to try with its own measurements, not in
       phase 19.
-  91. On the author's computer an update takes about 5 s in
-      `tools.where_time_goes` (its terminal in front) and 7.4 to 8.9 s in
-      the app, with the 3D view closed too: the drawing is not the reason.
-      Suspected: Windows 11 slows programs behind other windows. Every
-      training process now asks it not to (`parallel.full_speed`,
-      SetProcessInformation). Not measured yet: `python -m
-      tools.where_time_goes --background`, and a Quick run in the app. If
-      neither improves, take `full_speed` out.
+  91. (Closed in phase 19.) Trainings ran slower in the app than in a
+      terminal in front: with the same X500, course and 4 workers, 7.4 to
+      8.9 s an update with the 3D view closed, 8.5 to 9.4 s in the benchmark
+      with it open. Every training process now asks Windows for full speed
+      (`parallel.full_speed`): 5.3 to 5.7 s, a Quick run in 217 s (350 and
+      360 in the benchmark), its log equal number for number except the
+      times. One run, so how much comes from the request is not proven: in
+      `tools.where_time_goes --background` it gained 3 to 11 % (112, 121,
+      124 products a second against 125, 128, 127).
+  92. Not tried on Windows in phase 19 (each has its tests on Linux):
+      `Jineta.exe` on a computer without Python and offline; editing and
+      saving in Builder with the native dialogs; replacing a run, also with
+      the viewer on it; closing the window while training; a recent file
+      that moved. `docs/WINDOWS.md` lists the steps.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -6316,9 +6334,14 @@ Phase 6c (Kalman filter):
   a directory with spaces. A PowerShell 7 rehearsal on a disposable
   local clone verified all ten Git trees, failure stops and retries.
   It used simulated test exits and push, with real Ruff and local Git.
-  The Windows executable, native integration, full offline
-  workflow and target-machine benchmark still need acceptance. Attach
-  timings.csv and record the choice here before closing the phase.
+- Phase 19 closed on the author's computer (December 2026): the portable
+  build made and used there, a training started, watched, stopped, reopened
+  and exported from the app, and the workers chosen from his measurements
+  (loose ends 81, 91; open: 92).
+- Next (section 5): phase 20, the drone's thrust as an observation (loose
+  ends 70, 76, 77); 21, the first real drone (`riendas/FIRST_FLIGHTS.md`).
+  New chat in the Project: "Seguimos con Jineta, fase 20: el empuje como
+  observación".
 
 ## 8. Working with Claude and Codex
 
