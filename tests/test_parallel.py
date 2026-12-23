@@ -6,6 +6,7 @@ workers."""
 
 import csv
 import dataclasses
+import sys
 from functools import partial
 
 import numpy as np
@@ -22,6 +23,7 @@ from jineta.picadero.parallel import (
     ParallelEnv,
     SerialEnv,
     WorkerError,
+    full_speed,
     make_parallel,
     worker_seed,
 )
@@ -29,6 +31,14 @@ from jineta.picadero.training import train
 
 COURSE = load_course(COURSE_FILE)
 SHORT = dataclasses.replace(COURSE, time_limit=1.0)
+
+
+def test_full_speed_is_accepted_by_windows():
+    """Windows takes both requests; elsewhere there is nothing to ask."""
+    windows = sys.platform == "win32"
+    assert full_speed() is windows
+    assert full_speed(on=False) is windows
+    assert full_speed() is windows
 
 
 def scripted_actions(steps: int, n: int, seed: int = 0) -> np.ndarray:

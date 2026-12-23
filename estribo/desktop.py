@@ -107,6 +107,8 @@ class Desktop:
             view=self.view,
             revision=self.revision,
             hasRun=bool(self.run),
+            # Read again each time: a run opened while it trained goes on.
+            report=training.report(self.run) if self.run else None,
             recent=[
                 dict(kind=k, name=Path(p).name, exists=Path(p).exists())
                 for k, p in self.workspace.recent
@@ -236,7 +238,6 @@ class Desktop:
                 raise ValueError(f"Cannot open {path}")
             reply = self.show("Run", path)
             self.run = path if kind == "run" else None
-            reply["report"] = training.report(path) if self.run else None
             self.workspace.remember(kind, path)
             return reply
         raise ValueError("Choose a supported file.")

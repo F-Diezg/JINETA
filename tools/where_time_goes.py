@@ -6,11 +6,18 @@ For several worker counts it trains two PPO updates in a temporary folder and
 times the simulation (collect) and the learning (update) apart. It also times
 a matrix product and a message to another process and back. Changes nothing
 in the repository; takes a few minutes.
+
+    python -m tools.where_time_goes --background
+
+Windows can slow down programs behind other windows. This repeats the same
+work with that left to Windows and refused in turn (`parallel.full_speed`).
+Click on another window as soon as it starts.
 """
 
 import multiprocessing as mp
 import os
 import platform
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -40,10 +47,38 @@ def ping(rounds=2000):
     return 1000 * took / rounds
 
 
+def work(seconds=6.0):
+    """How many network-sized products a second this process does now."""
+    import numpy as np
+
+    a = np.random.default_rng(0).normal(size=(4096, 128))
+    b = np.random.default_rng(1).normal(size=(128, 128))
+    begin, done = time.perf_counter(), 0
+    while time.perf_counter() - begin < seconds:
+        np.tanh(a @ b)
+        done += 1
+    return done / (time.perf_counter() - begin)
+
+
+def background():
+    from jineta.picadero.parallel import full_speed
+
+    print("Click on another window now and leave it in front.", flush=True)
+    time.sleep(8)
+    print("\n                 products a second", flush=True)
+    for _ in range(3):
+        for on, words in ((False, "left to Windows"), (True, "full speed")):
+            full_speed(on)
+            time.sleep(1)
+            print(f"{words:16s} {work():8.1f}", flush=True)
+
+
 def main():
     os.environ["OPENBLAS_NUM_THREADS"] = "1"  # before NumPy loads
     import numpy as np
 
+    if "--background" in sys.argv:
+        return background()
     from jineta.doma.ppo import PPO
     from taller.train import run
 

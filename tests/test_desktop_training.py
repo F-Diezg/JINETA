@@ -3,6 +3,8 @@
 import pytest
 
 from estribo.training import options
+from taller.folders import SUMMARY, lock_path
+from taller.progress import PROGRESS, write_json
 from tests.test_desktop import desktop
 from tests.test_film import _browser
 from tests.test_folders import complete
@@ -29,6 +31,27 @@ def test_only_publish_after_exit(tmp_path):
     job.process.is_alive = lambda: False
     assert job.status()["stage"] == "completed"
     assert not job.status()["active"]
+
+
+def test_the_report_of_a_run_opened_while_it_trained(tmp_path, monkeypatch):
+    """Opened half way, finished later: its report is the finished one, not
+    the one of the moment it was opened."""
+    app = desktop(tmp_path, monkeypatch)
+    folder = tmp_path / "run"
+    complete(folder)
+    write_json(folder / PROGRESS, {"stage": "imitation"})
+    lock_path(folder).touch()
+    app.workspace.remember("run", folder)
+    assert app.command("recent", 0)["report"]["stage"] == "imitation"
+    write_json(folder / SUMMARY, {"stage": "completed", "measured": 256})
+    lock_path(folder).unlink()
+    report = app.command("status")["report"]
+    assert report["stage"] == "completed" and report["measured"] == 256
+    recording = folder / "one.json"
+    recording.touch()
+    monkeypatch.setattr(app, "choose", lambda *_: recording)
+    monkeypatch.setattr(app.source, "select", lambda _: None)
+    assert app.command("recording")["report"] is None  # not a run
 
 
 def test_new_and_replace(tmp_path, monkeypatch):

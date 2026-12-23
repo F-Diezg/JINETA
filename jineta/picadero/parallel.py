@@ -40,6 +40,7 @@ with `seed` itself, so a training with one worker is the training of before.
 """
 
 import multiprocessing as mp
+import sys
 import traceback
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -122,9 +123,51 @@ class SerialEnv:
         self.close()
 
 
+def full_speed(on: bool = True) -> bool:
+    """Ask Windows not to slow this process down when its window is behind
+    others or it has none (Windows 11 runs such programs at a lower speed to
+    save power: "power throttling"); `on=False` leaves it to Windows again.
+    Each process asks for itself. Returns whether Windows accepted; elsewhere
+    there is nothing to ask (False)."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    # SetProcessInformation, processthreadsapi.h: a control bit with its state
+    # bit at 0 turns the throttling off; no control bit, Windows decides.
+    class ThrottlingState(ctypes.Structure):
+        _fields_ = [
+            ("Version", wintypes.ULONG),
+            ("ControlMask", wintypes.ULONG),
+            ("StateMask", wintypes.ULONG),
+        ]
+
+    execution_speed, power_throttling = 0x1, 4
+    state = ThrottlingState(1, execution_speed if on else 0, 0)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.SetProcessInformation.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+    ]
+    kernel.SetProcessInformation.restype = wintypes.BOOL
+    return bool(
+        kernel.SetProcessInformation(
+            kernel.GetCurrentProcess(),
+            power_throttling,
+            ctypes.byref(state),
+            ctypes.sizeof(state),
+        )
+    )
+
+
 def _worker(connection: Any, make_env: EnvFactory, index: int) -> None:
     """The loop of a worker process: build its part, then answer commands until
     told to close. Every answer is ("ok", result) or ("error", traceback)."""
+    full_speed()
     try:
         env = make_env(index)
         connection.send(("ok", (env.n, env.observation_space, env.action_space)))

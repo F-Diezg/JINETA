@@ -3085,6 +3085,14 @@ refused. Changed:
 - The build writes `LICENSES.txt` with one kind of line end, so building on
   another computer leaves Git clean.
 
+- **A training tried in the app** (the author's PC, the portable build,
+  X500, first course): one update with 4 workers in 64 s; the 64 laps
+  watched live; the report equal to the saved one; the exported policy the
+  same bytes; the same name again numbered `_002`; Stop kept the partial
+  results within 2 s; no extra windows. A fault found: a run opened while
+  it trained kept showing the state of that moment ("Copying teacher")
+  after it ended. The report is now read again on every reply.
+
 Eleven new mistakes on these parts, all caught; 1418 tests in Claude's
 workspace. On Windows the lock uses
 another system call (`msvcrt.locking`), first run by the author's tests.
@@ -6189,10 +6197,9 @@ Phase 6c (Kalman filter):
         learning: 1 worker 4.21 + 1.33 s, 2 3.91 + 1.23, 4 3.72 + 1.23,
         8 5.92 + 1.21, 16 7.13 + 1.19.
       Sharing 96 drones among processes hardly helps: a step of 12 drones
-      costs nearly what one of 96 does (loose end 90). With the viewer an
-      update took 9.2 s with 4 workers, against 4.95 s without it: watching
-      (or Windows slowing a background process: not told apart) nearly
-      doubles the time (loose end 91). Before that:
+      costs nearly what one of 96 does (loose end 90). In the benchmark an
+      update took 9.2 s with 4 workers against 4.95 s in this script (loose
+      end 91). Before that:
       Phase 17's default (737 280 steps of PPO over every core) was
       phase 16's recipe. Measured on the author's computer (December 2026,
       after phase 17; X500, first course, the defaults): 5 min 28 s with
@@ -6235,10 +6242,14 @@ Phase 6c (Kalman filter):
       drones with fewer steps each could train the same amount sooner. It
       changes the learning recipe: to try with its own measurements, not in
       phase 19.
-  91. Training while the 3D viewer plays takes almost twice as long on the
-      author's computer. Find out whether it is the drawing or Windows'
-      power throttling of background processes; if it is the drawing, the
-      live view could draw fewer pictures a second.
+  91. On the author's computer an update takes about 5 s in
+      `tools.where_time_goes` (its terminal in front) and 7.4 to 8.9 s in
+      the app, with the 3D view closed too: the drawing is not the reason.
+      Suspected: Windows 11 slows programs behind other windows. Every
+      training process now asks it not to (`parallel.full_speed`,
+      SetProcessInformation). Not measured yet: `python -m
+      tools.where_time_goes --background`, and a Quick run in the app. If
+      neither improves, take `full_speed` out.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's

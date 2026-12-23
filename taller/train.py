@@ -42,6 +42,7 @@ from jineta.escuadron.referee import FINISHED
 from jineta.picadero.drone import Drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
+from jineta.picadero.parallel import full_speed
 from jineta.picadero.recording import (
     Recording,
     drone_shape,
@@ -128,6 +129,7 @@ def run(
     refused or `out` holds an earlier run (each said, nothing trained).
     `measured`: the drawn drones the teacher and the policy are measured on
     (256; fewer in the tests)."""
+    full_speed()  # a training usually runs behind other windows
     begin = time.perf_counter()
     progress = Progress(steps, begin)
     output = say
