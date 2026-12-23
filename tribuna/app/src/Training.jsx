@@ -33,6 +33,7 @@ function Comparison({data}) {
 
 const stages={starting:"Starting",teacher:"Measuring teacher",imitation:"Copying teacher",ppo:"PPO",
   stopping:"Stopping after the current stage or update",evaluation:"Final measurement",
+  publishing:"Saving the run",
   completed:"Completed",failed:"Failed",cancelled:"Cancelled · partial results",interrupted:"Interrupted"};
 function Result({data,act,which}) {
   const percent=data.total ? data.steps/data.total*100 : 0;

@@ -68,7 +68,10 @@ before public distribution.
    Wait for all Jineta processes to exit. If the OS kills a trainer, a
    sibling .jineta-lock can remain. Check for active processes and use a
    fresh name while investigating. Never delete an active reservation.
-6. Move a recent YAML and try opening it. Expect a clear error. Reopen
+6. Open Jineta.exe again with the window open. Expect a message that it
+   is already open and no second window. Close the first one and check
+   that Jineta opens again.
+7. Move a recent YAML and try opening it. Expect a clear error. Reopen
    the previous run. Record any problems with native dialogs, rendering,
    missing files or additional windows.
 

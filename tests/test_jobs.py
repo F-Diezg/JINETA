@@ -111,6 +111,17 @@ def test_closed_pipe_without_confirmation_is_not_success(tmp_path, code):
     assert "unexpectedly" in result["error"]
 
 
+def test_completed_then_a_bad_exit_is_a_failure():
+    """The trainer said completed, then died before exiting cleanly."""
+    job = ending_job(9)
+    job.channel.poll.side_effect = [True, False, False]
+    job.channel.recv.return_value = dict(stage="completed")
+    assert job.status()["stage"] == "publishing"
+    result = job.status()
+    assert not result["active"] and result["stage"] == "failed"
+    assert "(9)" in result["error"]
+
+
 def test_unrelated_channel_errors_are_visible():
     job = ending_job()
     job.channel.poll.side_effect = PermissionError("test error")

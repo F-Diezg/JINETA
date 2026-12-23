@@ -1,7 +1,43 @@
 """Early startup checks shared by the source and portable editions."""
 
 import multiprocessing
+import os
 import sys
+from contextlib import contextmanager
+from pathlib import Path
+
+
+def preferences() -> Path:
+    """This user's settings folder, outside the installation."""
+    return Path(os.getenv("LOCALAPPDATA", Path.home() / ".config")) / "Jineta"
+
+
+@contextmanager
+def single_instance(path: Path):
+    """Hold a lock on `path` while the window is open. A second Jineta would
+    overwrite the first one's recent files, so it refuses to start. The
+    system frees the lock when the process ends, even after a crash: the
+    file staying there means nothing."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = os.open(path, os.O_RDWR | os.O_CREAT)
+    try:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(handle, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise RuntimeError(
+                "Jineta is already open. Use that window. If you have just "
+                "closed it, wait for its training to stop and try again."
+            ) from None
+        yield
+    finally:
+        os.close(handle)
 
 
 def check_browser():
@@ -60,8 +96,6 @@ def self_test():
 
 def launch():
     multiprocessing.freeze_support()
-    import os
-
     os.environ["OPENBLAS_NUM_THREADS"] = "1"
     try:
         check_browser()
@@ -70,7 +104,8 @@ def launch():
         else:
             from estribo.__main__ import main
 
-            main()
+            with single_instance(preferences() / "window.lock"):
+                main()
     except Exception as error:
         if sys.platform == "win32" and "--self-test" not in sys.argv:
             import ctypes

@@ -3065,6 +3065,30 @@ first tied rotor within 1e-12, after the unchanged rejection test. This
 only stabilises the diagnostic. A completed progress snapshot can precede
 the last rename. The desktop waits for child exit before reporting success.
 
+Review of phase 19 (Claude, after `5d86c8b`). The ten steps were read and
+run again: 1412 tests on Linux. On the author's PC the built `Jineta.exe`
+was looked at (home, Builder's check, the 3D preview, the native menus, the
+native Open dialog, licences, the Training and Run screens); no training was
+started there. The code did what this section says. Twelve deliberate
+mistakes found parts no test watched; they are now tested: the earlier run
+put back when the folder swap fails, a folder that is not Jineta's refused
+before training, an incomplete replacement not published, "completed"
+followed by a bad exit reported as a failure, a negative recent index
+refused. Changed:
+- **One window per user.** The author had opened two by accident. Both
+  write the same recent files, so the last one to save wins. A second
+  Jineta now says so and closes (`estribo.runtime.single_instance`: a lock
+  on `window.lock` in the settings folder, freed by the system when the
+  process ends, even after a crash). `--self-test` needs no lock.
+- The dialogs' close button has a name for screen readers, Controls lists
+  the C key, and the folder swap is shown as "Saving the run".
+- The build writes `LICENSES.txt` with one kind of line end, so building on
+  another computer leaves Git clean.
+
+Eleven new mistakes on these parts, all caught; 1418 tests in Claude's
+workspace. On Windows the lock uses
+another system call (`msvcrt.locking`), first run by the author's tests.
+
 1. **A separate desktop package, `estribo/`.** It coordinates `taller`
    and `tribuna` from outside `jineta/`. This keeps the simulator free of
    window code, the viewer free of flight simulation and both existing

@@ -46,6 +46,10 @@ function buildRecord() {
   return {
     name: "jineta-build-record",
     closeBundle() {
+      // Some packages' licences come with Windows line ends: one kind for all,
+      // so a rebuild on another computer changes nothing in Git.
+      const licences = join(OUT, "LICENSES.txt");
+      writeFileSync(licences, readFileSync(licences, "utf8").replaceAll("\r\n", "\n"));
       const files = {};
       for (const path of [...sources(), ...OUTSIDE].sort()) files[path] = digest(path);
       const record = { note: "written by `npm run build`; see vite.config.js", files };

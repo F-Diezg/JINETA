@@ -1,6 +1,5 @@
 """Python owns paths. The page asks for named actions and recent file indices."""
 
-import os
 from pathlib import Path
 from threading import RLock
 from typing import Any
@@ -8,6 +7,7 @@ from typing import Any
 from estribo import training
 from estribo.builder import Builder
 from estribo.jobs import Job
+from estribo.runtime import preferences
 from taller.folders import snapshot
 from taller.progress import write_json
 from tribuna.server import Source
@@ -46,11 +46,7 @@ class Workspace:
     """Remember the user directory and a bounded list of files between sessions."""
 
     def __init__(self, settings: Path | None = None):
-        self.settings = (
-            settings
-            or Path(os.getenv("LOCALAPPDATA", Path.home() / ".config"))
-            / "Jineta/settings.json"
-        )
+        self.settings = settings or preferences() / "settings.json"
         data = snapshot(self.settings)
         self.root = Path(data.get("root") or Path.home() / "Documents/Jineta")
         self.recent = data.get("recent", [])[:10]

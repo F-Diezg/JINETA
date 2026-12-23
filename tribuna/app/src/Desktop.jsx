@@ -12,7 +12,7 @@ const screens = { Home: IconHome, Builder: IconFileCode, Preview: IconRoute,
   Training: IconWaveSine, Run: IconPlayerPlay };
 const help = {
   Guide: "Start in Builder. Choose a drone and a course or edit a copy of the samples. Save your changes, then check the pair and inspect the planned path in Preview. In Training, choose a budget and start a run. Open the run to watch laps and compare the final policy with the teacher.",
-  Controls: "Drag to orbit · Scroll to zoom · R to frame the room · G to follow · H for collision spheres · T for the plan · P for panels. In Run, press Space to pause, arrows to change recording, K or L to change speed, Home or End to jump.",
+  Controls: "Drag to orbit · Scroll to zoom · R to frame the room · G to follow · H for collision spheres · T for the plan · P for panels. In Run, press Space to pause, arrows to change recording, C for the next course, K or L to change speed, Home or End to jump.",
   About: "Jineta · Indoor drone simulator\nBuild courses, train a policy and replay flights locally.\n© 2026 F-Diezg · MIT",
 };
 const current = () => Object.keys(screens).find(k => "#/" + k.toLowerCase() === location.hash) || "Home";
@@ -105,7 +105,8 @@ export default function Desktop() {
   },[state.job?.active]);
   const props = { state, act, setState };
   return <>
-    <Modal opened={!!dialog} onClose={() => setDialog(null)} title={dialog?.[0]} size="lg">
+    <Modal opened={!!dialog} onClose={() => setDialog(null)} title={dialog?.[0]} size="lg"
+      closeButtonProps={{"aria-label":"Close"}}>
       <Text style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{dialog?.[1]}</Text>
     </Modal>
     {screen === state.view ? <Viewer key={state.revision} {...props}/> :

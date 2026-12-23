@@ -6,8 +6,8 @@
     "package.json": "4955d1c8450948b93c25ef1bf02e0d122c6049be8c9df0fbd38fc0993eb4ff94",
     "src/App.jsx": "5f8fa79e9e7ac9a9df77ccf13bf6522237c6a2238beb1872755b6deae1c8e1d2",
     "src/Builder.jsx": "a276a8ceaed1d18cdf2c44c2a457382ecf175859171f1f6ffd50cc48fd45bcab",
-    "src/Desktop.jsx": "9aa7247b50dd2229083bb34b540b80cd27e44cf5ac881174e668408ca9f66bbc",
-    "src/Training.jsx": "edbd2bdf4d8bf981db5a5ef435779d1770be5c0bc10653c8e9461e1cda865c93",
+    "src/Desktop.jsx": "2d7fb7cd8aa23d495e6b063c458ab6d6f9f71116f48a7db548837a23851e0e8f",
+    "src/Training.jsx": "802cf4c494b36b38358d153f2c5e73743e9b0dc52c79ece82e66afd6bddb7360",
     "src/api.js": "501b44b3624d9a8b102c63a27668fc3fed1fdf87fac34add5c58be2846385b98",
     "src/desktop.css": "3e22f7f179ce0c1ae3cd44a9529abdaa6cd9784f04cc6fa3544d77739e956271",
     "src/engine.js": "4edd25913f43cb4c1c322dc823a39033f2f937e5ce3b6d8b1dd4c4248a3d52f9",
@@ -21,6 +21,6 @@
     "src/store.js": "722b693d8659b7e5ed5f11cccf6dc71678c9cea1195f7ed80ac0013ddc4c1b0e",
     "src/style.css": "d7ecf5e00790e028cd693c76d800e8357cd4682079c8db4b3d9cb98db71c1e9b",
     "src/theme.js": "6241f442940af54157da83c7e4d02e5855ae2f3a9708843ff77e676fff417f0b",
-    "vite.config.js": "0b2792ccabb5e2d8c61adc9d784e88b14f50f50bd11d3808ac3768be4a98295d"
+    "vite.config.js": "bb6038de341de146c6f1c844632f4910eaaf14426f4c9fbd2c0df02d0d37eaf5"
   }
 }
