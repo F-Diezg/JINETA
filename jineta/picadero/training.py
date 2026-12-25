@@ -712,6 +712,7 @@ def train(
         "nearest": nearest,
         "realism": realism_label(realism, stop),
         "stop": stop is not None,
+        "hover_thrust": realism.hover_thrust_error is not None,
         **world_info(World(course, drone, realism, stop, nearest)),
     }
     return run_training(

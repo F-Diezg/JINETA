@@ -718,7 +718,7 @@ The engine, viewer and command-line trainer have no desktop dependency.
 | 17 | Final README, demo video, `taller train` | ✅ Done |
 | 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ✅ Done |
 | 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | ✅ Done |
-| 20 | The drone's thrust as an observation (loose ends 70, 76, 77) | Planned |
+| 20 | The drone's thrust as an observation (loose ends 70, 76, 77) | In progress |
 | 21 | The first real drone | Planned |
 
 Each phase's step plan is drawn up with the author at its start and written here.
@@ -3057,6 +3057,71 @@ Outside this phase are a graphical 3D editor, concurrent trainings, a
 queue, exact pause and resume, an installer and automatic updates. Keep
 the physics and learning algorithms unchanged. Thrust as an observation
 belongs to phase 20 and the first real drone to phase 21.
+
+**Phase 20 — in progress: the drone's thrust as an observation.** Plan agreed
+with the author (December 2026; he took Claude's recommendation on every
+choice; section 6). A policy cannot tell which drone it flies, so every drone
+flies the weakest one's lap (loose ends 70, 76, 77). It gets its drone's hover
+thrust (the normalised thrust that holds it up: mass, propellers and battery in
+one number), and the teacher times the path for each drawn drone.
+
+Measured before the plan, in Claude's workspace (the X500 and the Iris on the
+first course, the stop included, 256 drawn drones, seed 12345, the teacher
+alone; scripts not kept):
+- PX4's estimate does not reach a companion computer: no MAVLink stream sends
+  `hover_thrust_estimate` (read in PX4 1.14.4, 1.15.4, 1.16.0, 1.16.1, 1.17.0
+  and main at 6b9e70c), nor is it among the topics PX4 gives ROS 2 by default.
+  And it would come late: PX4 estimates only above 1 m and calls it valid after
+  2 s, in a lap of 5-6 s. `riendas` measures it, before the lap.
+- Timed at each drone's own limit the teacher crashes: 0-16 % of the X500s
+  and 2-79 % of the Iris finish (96 drones of one thrust each). The strong
+  drones are safe today because they have thrust left to correct with.
+- With a reserve of the thrust kept from the schedule, no drone slower than
+  today, and the thrust known with +-3 %:
+  | | X500 | lap | strongest third | Iris | lap |
+  |---|---|---|---|---|---|
+  | today | 97.3 % | 6.84 s | 6.62 s | 93.8 % | 5.92 s |
+  | 20 % | 95.7 % | 6.58 s | 6.17 s | 93.4 % | 5.80 s |
+  | 15 % | 93.4 % | 6.23 s | 5.59 s | 91.8 % | 5.62 s |
+  | 12 % | 87.5 % | 6.01 s | 5.35 s | 91.8 % | 5.51 s |
+
+What success is (agreed before building), against the policy of phase 16
+(`policies/teacher_x500_first.npz`) on the same 1024 drawn drones: at most 1
+point fewer that finish and stop; at least 0.4 s less on average and 0.8 s in
+the strongest third; a strong drone told it is weak slows down (or the policy
+does not use the number); the Iris and the random courses at most 2 points
+worse on average; the thrust measured through the stand-in within 3 %.
+
+Plan of steps (each: tests green, ruff clean, commit + push):
+1. ✅ **The observation**: `Realism(hover_thrust_error=0.03)` puts the drone's
+   hover thrust last in what the policy sees, as measured before the lap: the
+   true one (`CourseEnv.hover_thrust`, from the drone's drawn mass, thrust
+   coefficient and rotor speed) with an error drawn uniformly in +-3 % every
+   episode and held during it. None (the default) is every environment as
+   before. An agent keeps it (its world, and `hover_thrust` in its info), and
+   `riendas.observation` builds the same numbers. The error is drawn after
+   everything else, so the drones drawn from a seed are the same with it. The
+   five policies of `policies/` fly 12 drones each bit for bit as at
+   `2640aee`. Tests (15): a drawn drone given its hover thrust neither climbs
+   nor sinks; the X500's by hand; the draws; the observation; an agent's
+   world, also one written before. 19 mistakes, 19 caught.
+2. **The family of schedules**: one path timed for a few thrusts from the
+   weakest to the strongest, and any drone's schedule mixed from its two
+   neighbours in v^2.
+3. **The teacher for each drone**: its own schedule, with a reserve, and its
+   own thrust in the loops, both from the measured number (the teacher knows
+   no more than its student sees).
+4. **Training and measuring**: `taller train` and the app with it by default
+   (an option trains as before), results by thirds of thrust, short trainings.
+5. **`riendas` measures the hover thrust** in a hover of its own before the
+   lap; a policy that needs it refuses to fly without it.
+6. **PX4 and the documents**: against PX4's own estimate in SITL if it builds
+   here; the README, the first flights' protocol, the measuring script.
+7. **Close the phase**, once the author's long trainings are seen.
+
+Outside the phase: loose end 90 (more drones with fewer steps: two changes at
+once could not be told apart), a new demo video, a graphical option in the app
+beyond what the training needs.
 
 ## 6. Decision log
 

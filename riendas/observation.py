@@ -14,6 +14,8 @@ the policy is handed:
   - the nearest surfaces: `nearest` in the agent's info (0: none);
   - the finish flag: `stop` in the agent's info (phase 11's agents predate
     it: no flag);
+  - the hover thrust: `hover_thrust` in the agent's info (phase 20; agents
+    from before do not see it);
   - float32, as the environment hands its observations to the policy (the
     same numbers, not just close ones).
 `observer_for` builds the observer from the agent with the environment's own
@@ -39,9 +41,9 @@ def observer_for(
     course: Course, agent: Agent, lookahead: int = DEFAULT_LOOKAHEAD
 ) -> Observer:
     """The observer an agent was trained with, for a course: its nearest
-    surfaces and finish flag from its info. Raises ValueError if the observer's
-    size is not the agent's, or if the agent was trained on another named
-    course (agents of random courses fly any)."""
+    surfaces, finish flag and hover thrust from its info. Raises ValueError if
+    the observer's size is not the agent's, or if the agent was trained on
+    another named course (agents of random courses fly any)."""
     trained_on = agent.info.get("course")
     if trained_on not in (None, RANDOM_COURSES, course.name):
         raise ValueError(
@@ -52,11 +54,13 @@ def observer_for(
         lookahead,
         int(agent.info.get("nearest", 0)),
         bool(agent.info.get("stop", False)),
+        bool(agent.info.get("hover_thrust", False)),
     )
     if observer.size != agent.normalizer.size:
         raise ValueError(
             f"the agent sees {agent.normalizer.size} numbers, this observer "
-            f"{observer.size}: another lookahead, nearest or stop flag"
+            f"{observer.size}: another lookahead, nearest, stop flag "
+            "or hover thrust"
         )
     return observer
 
@@ -66,10 +70,15 @@ def observe(
     state: npt.ArrayLike,
     next_gate: int,
     previous_action: npt.ArrayLike,
+    hover_thrust: float | None = None,
 ) -> np.ndarray:
     """One drone's observation (size,) float32, as the environment hands it
     to the policy: from its state (at least the rigid body's 13 numbers), its
-    next gate (-1 after the finish) and its previous action (4,)."""
+    next gate (-1 after the finish), its previous action (4,) and, for a policy
+    that sees it, its measured hover thrust."""
     states = np.asarray(state, dtype=float)[None, :13]
     actions = np.asarray(previous_action, dtype=float)[None, :]
-    return observer(states, np.array([next_gate]), actions)[0].astype(np.float32)
+    thrust = None if hover_thrust is None else np.array([hover_thrust])
+    return observer(states, np.array([next_gate]), actions, thrust)[0].astype(
+        np.float32
+    )

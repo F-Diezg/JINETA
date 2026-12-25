@@ -27,6 +27,15 @@ or which way it faces (only on where things are from the drone's point of view):
       vector to the closest point of each, in body axes, the
       closest first                                              3 per surface
     1 once every gate is crossed, 0 before (optional, phase 12) 1
+    the drone's hover thrust, as measured (optional, phase 20)   1
+
+The hover thrust. Which drone it flies: the normalised thrust (PX4's: 1 is
+every rotor at full thrust) that holds the drone up, mass, propellers and
+battery in one number (`jinete.px4.hover_thrust`). A drone that hovers at 0.55
+has much thrust left to turn and climb with; one at 0.80 has little. Without it
+a policy sees the same numbers whatever drone it flies, so it must fly every
+one as the weakest. It is measured before the lap and stays the same during it
+(`Realism.hover_thrust_error`, `riendas`).
 
 The surroundings. On a course the policy has flown many times it can learn where
 the walls and obstacles are; on a course it has never seen it has to see them.
@@ -271,12 +280,15 @@ class Observer:
     """Builds the observation of n drones flying through `gates` (in order),
     looking `lookahead` gates ahead, and seeing the nearest surfaces if given
     `surroundings`; with `finish_flag` one more number, 1 once every gate is
-    crossed (phase 12: the drone must then stop) and 0 before."""
+    crossed (phase 12: the drone must then stop) and 0 before; with
+    `hover_thrust` the drone's measured hover thrust after everything else
+    (phase 20)."""
 
     gates: Sequence[Gate]
     lookahead: int = 2
     surroundings: Surroundings | None = None
     finish_flag: bool = False
+    hover_thrust: bool = False
 
     def __post_init__(self) -> None:
         gates = tuple(self.gates)
@@ -293,9 +305,10 @@ class Observer:
     def size(self) -> int:
         around = 0 if self.surroundings is None else self.surroundings.size
         flag = 1 if self.finish_flag else 0
+        thrust = 1 if self.hover_thrust else 0
         return (
             3 + 9 + 3 + 3 * OPENING_POINTS * self.lookahead + ACTION_SIZE + around
-            + flag
+            + flag + thrust
         )  # fmt: skip
 
     @property
@@ -316,9 +329,13 @@ class Observer:
         states: np.ndarray,
         next_gate: npt.ArrayLike,
         previous_action: npt.ArrayLike,
+        hover_thrust: npt.ArrayLike | None = None,
     ) -> np.ndarray:
         """Observations (n, size) float64 for the states (n, 13), each drone's next
-        gate (n,) (-1 after the finish) and its previous action (n, 4)."""
+        gate (n,) (-1 after the finish), its previous action (n, 4) and, for an
+        observer with `hover_thrust`, its measured hover thrust (n,)."""
+        if self.hover_thrust and hover_thrust is None:
+            raise ValueError("this observer needs the drones' hover thrust")
         n = len(states)
         rotation = quaternion.to_matrix(states[:, 6:10])  # (n, 3, 3) BODY -> NED
         to_body = np.swapaxes(rotation, 1, 2)
@@ -337,16 +354,23 @@ class Observer:
             parts.append(self.surroundings(states[:, 0:3], to_body))
         if self.finish_flag:
             parts.append((np.asarray(next_gate) < 0).astype(float))
+        if self.hover_thrust:
+            parts.append(np.asarray(hover_thrust, dtype=float))
         return np.column_stack(parts)
 
 
 def course_observer(
-    course: Course, lookahead: int = 2, nearest: int = 0, finish_flag: bool = False
+    course: Course,
+    lookahead: int = 2,
+    nearest: int = 0,
+    finish_flag: bool = False,
+    hover_thrust: bool = False,
 ) -> Observer:
     """The observer of a course: its gates, looking `lookahead` ahead; with
     `nearest` > 0 the nearest surfaces among the room's faces, then the
     obstacles, then the gates' frames (in that order: it decides ties); with
-    `finish_flag` the flag after the last gate. `CourseEnv` builds its observer
+    `finish_flag` the flag after the last gate; with `hover_thrust` the drone's
+    measured hover thrust. `CourseEnv` builds its observer
     with it, and so does a pilot flying a trained policy (phase 14), so that
     the two cannot drift apart."""
     surroundings = None
@@ -354,4 +378,4 @@ def course_observer(
         surroundings = Surroundings(
             course.room, (*course.obstacles, *course.gates), nearest
         )
-    return Observer(course.gates, lookahead, surroundings, finish_flag)
+    return Observer(course.gates, lookahead, surroundings, finish_flag, hover_thrust)

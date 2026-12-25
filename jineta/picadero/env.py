@@ -35,7 +35,11 @@ restarts). The reward and the referee always judge the true flight. With an
 `autopilot` the rate loop is PX4's (phase 14b): the policy's commands go to
 PX4's loop, at the same 100 Hz (PX4's own rate barely changes its response:
 `jinete.px4`), its gyro noisy with the sensors' noise, its K drawn per drone
-with the randomisation.
+with the randomisation. With a `hover_thrust_error` the observation ends with the
+drone's hover thrust as measured before the lap (phase 20): `hover_thrust` is
+each drone's true one, `measured_hover_thrust` what its policy sees, drawn at
+the start of every episode after everything else (so the drones drawn from a
+seed at `reset` are the same with it and without it).
 
 `info` (arrays, one entry per drone; meaningful where `done = terminated |
 truncated`):
@@ -75,8 +79,10 @@ from jineta.escuadron.px4 import BatchPX4RatePilot
 from jineta.escuadron.referee import CRASHED, FINISHED, FLYING, TIMEOUT, batch_referee
 from jineta.escuadron.simulation import BatchFlight
 from jineta.jinete.contact import resting_height
+from jineta.jinete.multirotor import MultirotorParams
 from jineta.jinete.profiles import MULTIROTOR_PROFILES, MultirotorProfile
 from jineta.jinete.proximity import GroundEffect
+from jineta.jinete.px4 import hover_thrust
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.realism import Realism
 from jineta.picadero.reward import Reward, RewardWeights, episode_end
@@ -87,6 +93,18 @@ from jineta.picadero.spaces import (
     autopilot_envelope,
     course_observer,
 )
+
+
+def hover_thrusts(
+    params: MultirotorParams, values: dict[str, np.ndarray]
+) -> np.ndarray:
+    """The hover thrusts (k,) of k drawn drones (`Randomization.draw`'s values
+    around `params`): the profile's, times each drone's mass and over its
+    thrust (coefficient x speed^2) relative to the profile's."""
+    thrust = (values["thrust_coefficient"] / params.thrust_coefficient) * (
+        values["max_rotor_speed"] / params.max_rotor_speed
+    ) ** 2
+    return hover_thrust(params) * (values["mass"] / params.mass) / thrust
 
 
 @dataclass
@@ -142,7 +160,11 @@ class CourseEnv:
         if self.limits is None:
             self.limits = autopilot_envelope(params, gains)
         self.observer = course_observer(
-            self.course, self.lookahead, self.nearest, self.stop is not None
+            self.course,
+            self.lookahead,
+            self.nearest,
+            self.stop is not None,
+            self.realism.hover_thrust_error is not None,
         )
         self.reward = Reward(self.course.gates, self.weights, self.dt)
         self.vehicles = BatchMultirotor(
@@ -182,6 +204,9 @@ class CourseEnv:
         self.estimator = None
         if self.realism.sensors is not None:
             self.estimator = BatchEstimator(self.realism.sensors, self.n, self.dt)
+        # Every drone's hover thrust, and what was measured of it (phase 20).
+        self.hover_thrust = np.full(self.n, hover_thrust(params))
+        self.measured_hover_thrust = self.hover_thrust.copy()
         # Commands on their way to the rate loop (latency): a ring with a slot
         # for each of the last `ring` physics steps; drone i's command arrives
         # delays[i] steps after it was sent.
@@ -365,6 +390,7 @@ class CourseEnv:
             )
             self.vehicles.set_parameters(drones, **values)
             self.delays[drones] = np.round(latency / self.dt).astype(int)
+            self.hover_thrust[drones] = hover_thrusts(self.vehicles.params, values)
             if isinstance(self.pilot, BatchPX4RatePilot):
                 self.pilot.rate_loop.k_factor[drones] = randomization.draw_rate_loop(
                     self.np_random, int(np.sum(drones))
@@ -373,6 +399,14 @@ class CourseEnv:
         self.pending_rates[:, drones] = 0.0
         if self.estimator is not None:
             self.estimator.reset(drones, self.start, self.np_random)
+        error = self.realism.hover_thrust_error
+        if error is not None:
+            drawn = 0.0
+            if error > 0.0:
+                drawn = self.np_random.uniform(-error, error, int(np.sum(drones)))
+            self.measured_hover_thrust[drones] = self.hover_thrust[drones] * (
+                1.0 + drawn
+            )
         self.previous_action[drones] = 0.0
         self.episode_return[drones] = 0.0
         self.episode_steps[drones] = 0
@@ -384,6 +418,9 @@ class CourseEnv:
             self.flight.states if self.estimator is None else self.estimator.estimate
         )
         observation = self.observer(
-            states, self.flight.referee.next_gate, self.previous_action
+            states,
+            self.flight.referee.next_gate,
+            self.previous_action,
+            self.measured_hover_thrust,
         )
         return observation.astype(np.float32)

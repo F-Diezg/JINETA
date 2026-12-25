@@ -56,8 +56,10 @@ class World:
 
     def nominal(self) -> "World":
         """The same world with the drone's own numbers: nothing drawn (its
-        nominal latency kept)."""
-        return replace(self, realism=replace(self.realism, randomization=None))
+        nominal latency kept; a hover thrust the policy sees, exact)."""
+        exact = None if self.realism.hover_thrust_error is None else 0.0
+        realism = replace(self.realism, randomization=None, hover_thrust_error=exact)
+        return replace(self, realism=realism)
 
 
 def realism_for(drone: Drone, realism: Realism) -> Realism:
@@ -89,11 +91,15 @@ def realism_to_dict(realism: Realism) -> dict[str, Any]:
         if ranges is None
         else {name: list(value) for name, value in _numbers(ranges).items()},
         "autopilot": None if realism.autopilot is None else realism.autopilot.to_px4(),
+        "hover_thrust_error": realism.hover_thrust_error,
     }
 
 
 def realism_from_dict(data: dict[str, Any]) -> Realism:
+    """The realism of `realism_to_dict`. One from before phase 20 says nothing
+    of the hover thrust: its policy does not see it."""
     ranges = data["randomization"]
+    error = data.get("hover_thrust_error")
     return Realism(
         motor_lag=bool(data["motor_lag"]),
         ground_effect=bool(data["ground_effect"]),
@@ -105,6 +111,7 @@ def realism_from_dict(data: dict[str, Any]) -> Realism:
         autopilot=None
         if data["autopilot"] is None
         else PX4RateParams.from_px4(data["autopilot"]),
+        hover_thrust_error=None if error is None else float(error),
     )
 
 
@@ -174,6 +181,7 @@ def realism_label(realism: Realism, stop: StopAfterFinish | None = None) -> str:
             (f"latency {1000 * realism.latency:.0f} ms", realism.latency > 0.0),
             (_randomised(realism), realism.randomization is not None),
             ("PX4 rate loop", realism.autopilot is not None),
+            ("hover thrust seen", realism.hover_thrust_error is not None),
             ("stop", stop is not None),
         )
         if on

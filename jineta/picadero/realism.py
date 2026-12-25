@@ -27,6 +27,12 @@ flies exactly as before phase 12, and each effect can be measured on its own.
   step 7). With sensors, PX4's loop reads a gyro with their noise; with a
   randomisation, each drone's loop gets its own factor on PX4's K
   (`Randomization.rate_loop`).
+- hover_thrust_error: the policy sees the hover thrust of the drone it flies
+  (phase 20; `spaces`), measured once before the lap with an error of at most
+  this share of it (0.03: every episode an error drawn uniformly in +-3 %);
+  None: it does not see it, as before phase 20. On the real drone `riendas`
+  measures it: PX4 estimates it too, but sends it neither over MAVLink nor,
+  by default, to ROS 2.
 
 `LAB` switches every effect but the randomisation on with the values of a
 motion-capture lab
@@ -58,10 +64,14 @@ class Realism:
     latency: float = 0.0
     randomization: Randomization | None = None
     autopilot: PX4RateParams | None = None
+    hover_thrust_error: float | None = None
 
     def __post_init__(self) -> None:
         if not self.latency >= 0.0:
             raise ValueError("latency must be >= 0")
+        error = self.hover_thrust_error
+        if error is not None and not 0.0 <= error < 1.0:
+            raise ValueError("hover_thrust_error must be in [0, 1)")
 
     def latency_steps(self, dt: float) -> int:
         """The latency in whole physics steps."""
