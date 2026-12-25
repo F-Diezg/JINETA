@@ -147,6 +147,9 @@ class BatchVelocityController:
     # error less 2 / kp times the acceleration the limits took off (PX4's
     # mc_pos_control: tracking anti-reset windup, Rundqwist 1990).
     anti_windup: bool = False
+    # The mass each drone's commands are for (n,) [kg]; the profile's by default.
+    # (Phase 20: the automatic teacher that knows each drone's hover thrust.)
+    masses: np.ndarray | None = None
     integral: np.ndarray = field(init=False)  # (n, 3) [m/s^2]
 
     def __post_init__(self) -> None:
@@ -154,6 +157,8 @@ class BatchVelocityController:
             raise ValueError("dt must be > 0")
         if self.n < 1:
             raise ValueError("n (number of drones) must be >= 1")
+        if self.masses is None:
+            self.masses = np.full(self.n, self.params.mass)
         self.integral = np.zeros((self.n, 3))
 
     def reset(self, drones: Drones = None) -> None:
@@ -187,7 +192,8 @@ class BatchVelocityController:
         if feedforward is not None:
             acceleration = acceleration + feedforward
 
-        wanted = self.params.mass * (acceleration - np.array([0.0, 0.0, GRAVITY]))
+        masses = self.masses[:, None]
+        wanted = masses * (acceleration - np.array([0.0, 0.0, GRAVITY]))
         thrust_ned = self._limit(wanted)
         if self.anti_windup:
             total = len(self.params.rotors) * self.params.max_rotor_thrust
@@ -199,7 +205,7 @@ class BatchVelocityController:
             )
             error[held, 2] = 0.0
             asked = acceleration[:, 0:2]
-            produced = thrust_ned[:, 0:2] / self.params.mass
+            produced = thrust_ned[:, 0:2] / masses
             cut = np.sum(asked * asked, axis=1) > np.sum(produced * produced, axis=1)
             error[cut, 0:2] -= (2.0 / self.gains.kp[0:2]) * (asked - produced)[cut]
             self.integral = np.clip(

@@ -3120,9 +3120,47 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    weakest's: none is slower than before. Tests (13). 19 mistakes: 18 caught;
    the strongest drones given their weaker neighbour's schedule survived, and
    the comparison with the exact schedule now covers them.
-3. **The teacher for each drone**: its own schedule, with a reserve, and its
-   own thrust in the loops, both from the measured number (the teacher knows
-   no more than its student sees).
+3. ✅ **The teacher for each drone** (`AutoTeacher` where the environment
+   shows the hover thrust): from the measured number alone, each drone's own
+   schedule and the mass its loops work with. Without the hover thrust, or
+   with one schedule given, it is phase 16's bit for bit (48 drones of each
+   file). Measured in Claude's workspace, the teacher alone, the stop
+   included, 1024 drawn drones (seed 777), +-3 % of error:
+   | | finish and stop | lap | weakest, middle, strongest third |
+   |---|---|---|---|
+   | X500, before | 96.2 % | 6.82 s | 7.11, 6.78, 6.60 s |
+   | X500, 15 % | 95.4 % | 6.23 s | 7.08, 6.19, 5.51 s |
+   | X500, 17.5 % | 96.0 % | 6.41 s | 7.11, 6.51, 5.71 s |
+   | X500, 20 % | 95.8 % | 6.58 s | 7.10, 6.72, 5.98 s |
+   | Iris, before | 93.6 % | 5.89 s | 6.02, 5.88, 5.77 s |
+   | Iris, 15 % | 99.4 % | 5.65 s | 6.07, 5.61, 5.27 s |
+   | Iris, 17.5 % | 99.3 % | 5.73 s | 6.08, 5.76, 5.36 s |
+   | Iris, 20 % | 99.5 % | 5.82 s | 6.08, 5.87, 5.50 s |
+
+   And on 21 courses, the first and the survey's 20 random ones (128 drawn
+   drones each, seed 12345; mean share that finishes and stops, mean lap):
+   | | before | 15 % | 17.5 % | 20 % |
+   |---|---|---|---|---|
+   | X500 | 95.7 %, 6.30 s | 91.7 %, 5.74 s | 94.6 %, 5.94 s | 96.4 %, 6.14 s |
+   | Iris | 91.2 %, 5.43 s | 89.7 %, 5.14 s | 90.7 %, 5.26 s | 91.6 %, 5.36 s |
+
+   15 % was enough on the first course and not on the others, so the reserve is
+   17.5 %, inside what was agreed: within 2 points of before on both drones.
+
+   Two things found by flying it:
+   - a fault of phase 16's teacher: a drone that braked early after the finish
+     found itself short of its place of rest with a schedule still moving,
+     sped up again and hit the wall behind the last gate (63 of the 1024 Iris
+     before, 49 X500s at 15 %). Past the finish it now never speeds up: it
+     brakes from the speed it has to the same place (0 of either). The teacher
+     of before keeps the fault, to stay the one the earlier numbers are of
+     (loose end 93);
+   - a weak drone asked for all the thrust it needs keeps up with a schedule
+     that leaves it no reserve: 59 % of the weakest eighth of the X500s
+     finished, against 75 % asked for the average drone's. The mass is never
+     more than the average's: the weak fly as before (73 %).
+   Tests (8). 21 mistakes: 19 caught; the drag past the finish and the
+   anti-windup's mass survived and got their tests.
 4. **Training and measuring**: `taller train` and the app with it by default
    (an option trains as before), results by thirds of thrust, short trainings.
 5. **`riendas` measures the hover thrust** in a hover of its own before the

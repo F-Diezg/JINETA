@@ -49,6 +49,26 @@ realism's ranges.
     down too), the body's along the velocity.
   - The nose points along the path (the heading of its tangent where it is
     not steep; the first such heading on the climb from the start).
+
+Each drone at its own pace (phase 20). When the environment shows the drones'
+hover thrust (`Realism.hover_thrust_error`), the teacher times the path for each
+drone (`schedule.ScheduleFamily`) and asks for its own thrust, both from the
+measured number and not from the true one: a teacher should know no more than its
+student sees, or two drones that look the same to the policy would be flown
+differently and it could only learn something between the two. With h the hover
+thrust, the drone's largest thrust per unit mass is high g / h (high: the top of
+the thrust range); its schedule is the one for all of it but the reserve
+(`schedule.RESERVE`), and the mass its loops work with is the one the profile's
+rotors would hold up at h, never more than the drawn drones' on average: a drone
+weaker than the average flies as before phase 20, a little behind its schedule.
+(Asked for all it needs it keeps up with a schedule that leaves it no reserve:
+of the weakest eighth of 1024 drawn X500s 59 % finished against 75 %.)
+
+After the finish such a drone never speeds up again: slower than its schedule
+there, it brakes from the speed it has to the same place of rest, at the
+schedule's braking times (v / v_schedule)^2 (v^2 = 2 a d). Without it, a drone
+that braked early found itself short of the end with a schedule still moving,
+sped up again and hit the wall behind the last gate.
 """
 
 import math
@@ -65,6 +85,7 @@ from jineta.doma.policy import Agent
 from jineta.doma.ppo import PPOSettings
 from jineta.escuadron import quaternion
 from jineta.escuadron.control import BatchAttitudeController, BatchVelocityController
+from jineta.jinete.px4 import thrust_newtons
 from jineta.picadero.drone import Drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
@@ -72,12 +93,21 @@ from jineta.picadero.imitation import imitate
 from jineta.picadero.plan import plan_path
 from jineta.picadero.randomization import NONE, Randomization
 from jineta.picadero.realism import RANDOMISED_PX4_LAB, Realism
-from jineta.picadero.schedule import Budget, Schedule, teacher_schedule
+from jineta.picadero.schedule import (
+    RESERVE,
+    Budget,
+    Schedule,
+    ScheduleFamily,
+    scheduled_thrust,
+    teacher_family,
+    teacher_schedule,
+)
 from jineta.picadero.training import TRAINING_MARGIN, TRAINING_WEIGHTS, train
 from jineta.picadero.world import realism_for
 
 WINDOW = 1.0  # m of path searched ahead for a drone's progress
 STEEP = 0.5  # a tangent with less horizontal part than this sets no heading
+APART = 1e4  # s between two drones' clocks laid one after the other (`_Paces`)
 
 
 def _mean(ranges: Randomization, name: str) -> float:
@@ -120,24 +150,76 @@ def headings(tangents: np.ndarray, start_yaw: float) -> np.ndarray:
     return np.unwrap(yaw[index])
 
 
+class _Paces:
+    """The schedules of n drones, each its own (phase 20), read at the drones'
+    places on the path; a drone gets a new one when it restarts."""
+
+    def __init__(self, family: ScheduleFamily, n: int, lead: float) -> None:
+        path = family.plan.path
+        self.family, self.lead = family, lead
+        self.tangents, self.curvatures = path.tangents, path.curvatures
+        self.points = len(path.s)
+        self.squared = np.zeros((n, self.points))
+        self.along = np.zeros((n, self.points))
+        # Every drone's clock along the path, one drone's after another's
+        # (`APART` between them), so one search finds all of them.
+        self.clock = np.zeros((n, self.points))
+        self.kick = np.zeros(n, dtype=int)
+
+    def assign(self, drones: np.ndarray, thrust: np.ndarray) -> None:
+        """Time these drones (a mask) for these thrusts per unit mass [m/s^2]."""
+        rows = np.flatnonzero(drones)
+        timed = self.family.mix(thrust)
+        self.squared[rows], self.along[rows] = timed.squared, timed.along
+        self.clock[rows] = timed.time + APART * rows[:, None]
+        self.kick[rows] = np.sum(timed.time < self.lead, axis=1)
+
+    def speed(self, i: np.ndarray) -> np.ndarray:
+        """Every drone's scheduled speed at its point i (n,) [m/s]."""
+        return np.sqrt(self.squared[np.arange(len(i)), i])
+
+    def ahead(self, i: np.ndarray) -> np.ndarray:
+        """The points the drones are due at a lead after their points i (n,)."""
+        rows = np.arange(len(i))
+        due = np.searchsorted(self.clock.ravel(), self.clock[rows, i] + self.lead)
+        return np.minimum(due - rows * self.points, self.points - 1)
+
+    def acceleration(self, i: np.ndarray) -> np.ndarray:
+        """Their scheduled accelerations at the points i (n, 3) NED [m/s^2]."""
+        rows = np.arange(len(i))
+        return (
+            self.along[rows, i][:, None] * self.tangents[i]
+            + self.squared[rows, i][:, None] * self.curvatures[i]
+        )
+
+
 class AutoTeacher:
     """The automatic teacher flying a `CourseEnv` (see the module). A drone
     whose episode has just restarted (`episode_steps` 0) starts its progress
     and its loops again. `ranges` are what it knows of the drones it flies
     (the environment's draws by default), `schedule` is planned for them
-    unless given."""
+    unless given. Where the environment shows the drones' hover thrust, every
+    drone flies its own schedule, `reserve` of its thrust left to correct with,
+    unless one `schedule` is given for all; `schedule` is then the weakest's."""
 
     def __init__(
         self,
         env: CourseEnv,
         schedule: Schedule | None = None,
         ranges: Randomization | None = None,
+        reserve: float = RESERVE,
     ) -> None:
         if ranges is None:
             ranges = env.realism.randomization or NONE
+        self.knows_thrust = env.realism.hover_thrust_error is not None
+        family = None
         if schedule is None:
             plan = plan_path(env.course, env.profile)
-            schedule = teacher_schedule(plan, Budget.drawn(env.profile, ranges))
+            if self.knows_thrust:
+                family = teacher_family(plan, env.profile, ranges, reserve)
+                schedule = family.schedules[0]
+            else:
+                schedule = teacher_schedule(plan, Budget.drawn(env.profile, ranges))
         self.env = env
         self.schedule = schedule
         params, gains, _, _ = env.profile
@@ -156,6 +238,9 @@ class AutoTeacher:
         self.attitude = BatchAttitudeController(gains.attitude)
         self.lead = 1.0 / float(gains.attitude.kp[0])
         self.kick = int(np.searchsorted(schedule.time, self.lead))
+        self.reserve = reserve
+        self.paces = None if family is None else _Paces(family, env.n, self.lead)
+        self.finish = int(np.searchsorted(path.s, schedule.plan.finish_s))
         # The drag along the velocity at speed v, d(v) = rotor v + body v^2,
         # for the profile's numbers times their mean factors.
         rotors = len(params.rotors)
@@ -184,25 +269,54 @@ class AutoTeacher:
         nearest = np.argmin(np.einsum("nwk,nwk->nw", gaps, gaps), axis=1)
         self.progress = ahead[np.arange(len(states)), nearest]
         i = self.progress
-        schedule = self.schedule
-        flying = schedule.speed[np.maximum(i, self.kick)]
+        schedule, paces = self.schedule, self.paces
+        if paces is None:
+            flying = schedule.speed[np.maximum(i, self.kick)]
+        else:
+            flying = paces.speed(np.maximum(i, paces.kick))
+        if paces is None:
+            lead = np.minimum(
+                np.searchsorted(schedule.time, schedule.time[i] + self.lead), last
+            )
+            due, planned_speed = schedule.acceleration[lead], schedule.speed[lead]
+        else:
+            lead = paces.ahead(i)
+            due, planned_speed = paces.acceleration(lead), paces.speed(lead)
+            # Past the finish, never faster than it goes (see the module).
+            along = np.einsum("nk,nk->n", states[:, 3:6], self.tangents[i])
+            share = np.clip(along / np.maximum(flying, 1e-6), 0.0, 1.0)
+            share = np.where(i >= self.finish, share, 1.0)
+            flying = share * flying
+            due = (share * share)[:, None] * due
+            planned_speed = share * planned_speed
         velocity = flying[:, None] * self.tangents[i] + self.kp * (
             self.points[i] - states[:, 0:3]
-        )
-        lead = np.minimum(
-            np.searchsorted(schedule.time, schedule.time[i] + self.lead), last
         )
         # The drag at the schedule's velocity there (at its own, a drone too
         # fast would be pushed faster), as the model has it: the rotors' on
         # the part of the velocity in their plane (tilted, it pushes up or
         # down too), the body's along the velocity.
-        planned = schedule.speed[lead][:, None] * self.tangents[lead]
+        planned = planned_speed[:, None] * self.tangents[lead]
         axis = quaternion.to_matrix(states[:, 6:10])[:, :, 2]
         in_plane = planned - np.einsum("nk,nk->n", planned, axis)[:, None] * axis
         speed = np.linalg.norm(planned, axis=1)
         drag = self.rotor_drag * in_plane + (self.body_drag * speed)[:, None] * planned
-        feedforward = schedule.acceleration[lead] + drag
+        feedforward = due + drag
         return velocity, self.yaw[i], feedforward
+
+    def _meet(self, drones: np.ndarray) -> None:
+        """New drones (a mask), known by their measured hover thrust: the mass
+        their loops work with, and their schedules."""
+        env = self.env
+        params, gains, _, _ = env.profile
+        hover = env.measured_hover_thrust[drones]
+        self.velocity.masses[drones] = np.minimum(
+            thrust_newtons(hover, params) / GRAVITY, self.velocity.params.mass
+        )
+        if self.paces is not None:
+            largest = gains.velocity.thrust_range[1] * GRAVITY / hover
+            weakest = self.schedule.budget.thrust_high
+            self.paces.assign(drones, scheduled_thrust(largest, weakest, self.reserve))
 
     def act(self, observations=None, rng=None) -> np.ndarray:
         env = self.env
@@ -210,6 +324,8 @@ class AutoTeacher:
         if np.any(restarted):
             self.progress[restarted] = 0
             self.velocity.reset(restarted)
+            if self.knows_thrust:
+                self._meet(restarted)
         states = env.flight.states if env.estimator is None else env.estimator.estimate
         velocity, yaw, feedforward = self.commands(states)
         attitude, thrust = self.velocity.update(velocity, yaw, states, feedforward)
