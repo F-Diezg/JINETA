@@ -46,10 +46,31 @@ speed to the limit curve would not: its slope is not always a possible u;
 this is the reachability form of the method, Pham and Pham 2018). The time to
 each point follows from the speed: dt = ds / v, the mean of the two ends of
 each step (exact for a constant u).
+
+A family of schedules (phase 20, `ScheduleFamily`). When the drone's own thrust
+is known, each drone can be timed for its own. Solving a schedule takes a third
+of a second, too long for every drawn drone, so the path is timed for a few
+thrusts from the weakest to the strongest and a drone's schedule is mixed from
+its two neighbours', in x = v^2 and u, with the same weights at every point.
+Mixing v^2 (not v) keeps the mixture a schedule:
+  - x still changes by 2 u ds from one point to the next: that relation is
+    linear in x and u, so what holds for both neighbours holds for the mixture;
+  - the thrust it asks, u t + x k - g and the drag, lies between its
+    neighbours', and the ball, the half-space and the cone are convex: with a
+    thrust between two thrusts, mixed with the same weights, it is inside the
+    budget of that thrust. (The rotors' drag goes with v, not v^2: what that
+    adds is less than 0.01 m/s^2, tested.)
+It is a little slower than the drone's own fastest schedule, never faster.
+
+The reserve (`RESERVE`). A drone timed at its own limit has no thrust left to
+correct with, and crashes (measured: 0-16 % of the X500s finish the first
+course). The schedule is given all but a share of the drone's thrust
+(`scheduled_thrust`), and never less than the weakest drawn drone's: no drone is
+slower than when all flew the weakest's schedule.
 """
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -359,6 +380,139 @@ class Schedule:
 
     def speed_at(self, s: np.ndarray) -> np.ndarray:
         return np.interp(s, self.plan.path.s, self.speed)
+
+
+# The share of its thrust a drone's own schedule leaves for correcting (phase 20).
+# Agreed with the author to be from 15 % to 20 %. On 21 courses (the first and
+# 20 random ones, 128 drawn X500s each) the teacher finishes 91.7 % at 15 %, 94.6
+# % at 17.5 % and 96.4 % at 20 %, against 95.7 % with every drone at the weakest's
+# pace, in 5.74, 5.94, 6.14 and 6.30 s: the fastest within 2 points.
+RESERVE = 0.175
+LEVELS = 5  # thrusts a family is solved for (the mixture within 0.5 % of the exact)
+
+
+def thrust_span(profile: MultirotorProfile, ranges: Randomization) -> np.ndarray:
+    """The largest thrusts per unit mass (at the top of the thrust range) of the
+    weakest and the strongest drone drawn from `ranges` [m/s^2] (2,)."""
+    p, r = profile.params, ranges
+    top = len(p.rotors) * p.thrust_coefficient * p.max_rotor_speed**2 / p.mass
+    top *= profile.gains.velocity.thrust_range[1]
+    return np.array(
+        [
+            top * r.thrust_coefficient[i] * r.max_rotor_speed[i] ** 2 / r.mass[1 - i]
+            for i in (0, 1)
+        ]
+    )
+
+
+def scheduled_thrust(
+    thrust: np.ndarray, weakest: float, reserve: float = RESERVE
+) -> np.ndarray:
+    """The thrust per unit mass a drone is timed for, from the largest it has
+    (n,) [m/s^2]: all but the reserve, at least the weakest drawn drone's."""
+    return np.maximum((1.0 - reserve) * np.asarray(thrust, dtype=float), weakest)
+
+
+@dataclass(frozen=True)
+class DroneSchedules:
+    """The schedules of n drones along one path (`ScheduleFamily.mix`), on the
+    path's table (k points): `squared` (n, k) the speeds squared [m^2/s^2],
+    `along` (n, k) the speeding up [m/s^2] and `time` (n, k) [s]."""
+
+    plan: CoursePath
+    squared: np.ndarray
+    along: np.ndarray
+    time: np.ndarray
+
+    @property
+    def speed(self) -> np.ndarray:
+        return np.sqrt(self.squared)
+
+    @property
+    def finish_times(self) -> np.ndarray:
+        """Every drone's scheduled lap time (n,) [s]."""
+        s = self.plan.path.s
+        return np.array([np.interp(self.plan.finish_s, s, t) for t in self.time])
+
+
+@dataclass(frozen=True)
+class ScheduleFamily:
+    """One path timed for several thrusts, the weakest first (see the module):
+    `mix` gives any drone between them its own schedule."""
+
+    schedules: tuple[Schedule, ...]
+    thrusts: np.ndarray = field(init=False, repr=False)
+    squared: np.ndarray = field(init=False, repr=False)
+    along: np.ndarray = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        schedules = tuple(self.schedules)
+        if not schedules:
+            raise ValueError("a family needs at least one schedule")
+        if any(s.plan is not schedules[0].plan for s in schedules):
+            raise ValueError("the schedules of a family follow one path")
+        thrusts = np.array([s.budget.thrust_high for s in schedules])
+        if np.any(np.diff(thrusts) <= 0.0):
+            raise ValueError("the thrusts of a family must grow")
+        object.__setattr__(self, "schedules", schedules)
+        for name, value in (
+            ("thrusts", thrusts),
+            ("squared", np.array([s.speed**2 for s in schedules])),
+            ("along", np.array([s.along for s in schedules])),
+        ):
+            value.flags.writeable = False
+            object.__setattr__(self, name, value)
+
+    @property
+    def plan(self) -> CoursePath:
+        return self.schedules[0].plan
+
+    def mix(self, thrust: np.ndarray) -> DroneSchedules:
+        """The schedules of drones timed for these thrusts per unit mass (n,)
+        [m/s^2]; one outside the family gets its weakest or strongest."""
+        levels = np.arange(len(self.thrusts), dtype=float)
+        place = np.interp(np.asarray(thrust, dtype=float), self.thrusts, levels)
+        low = np.floor(place).astype(int)
+        high = np.minimum(low + 1, len(self.thrusts) - 1)
+        w = (place - low)[:, None]
+        squared = (1.0 - w) * self.squared[low] + w * self.squared[high]
+        along = (1.0 - w) * self.along[low] + w * self.along[high]
+        speed = np.sqrt(squared)
+        both = speed[:, 1:] + speed[:, :-1]
+        steps = 2.0 * np.diff(self.plan.path.s) / np.where(both > 0.0, both, np.inf)
+        time = np.zeros_like(squared)
+        np.cumsum(steps, axis=1, out=time[:, 1:])
+        return DroneSchedules(self.plan, squared, along, time)
+
+
+def teacher_family(
+    plan: CoursePath,
+    profile: MultirotorProfile,
+    ranges: Randomization,
+    reserve: float = RESERVE,
+    levels: int = LEVELS,
+) -> ScheduleFamily:
+    """The automatic teacher's schedules for the drones drawn from `ranges`,
+    from the weakest's (`teacher_schedule`) to the strongest's less the reserve,
+    evenly spaced. Only the thrust changes between them: the drag, the tilt
+    and the least thrust stay the worst of the ranges, since nothing tells the
+    drones apart in them. One schedule alone when the reserve leaves even the
+    strongest no more than the weakest has."""
+    if not 0.0 <= reserve < 1.0:
+        raise ValueError("reserve must be in [0, 1)")
+    if levels < 2:
+        raise ValueError("levels must be >= 2")
+    budget = Budget.drawn(profile, ranges)
+    weakest = budget.thrust_high
+    top = float(scheduled_thrust(thrust_span(profile, ranges)[1], weakest, reserve))
+    if top <= weakest * (1.0 + 1e-9):
+        return ScheduleFamily((teacher_schedule(plan, budget),))
+    return ScheduleFamily(
+        tuple(
+            teacher_schedule(plan, replace(budget, thrust_high=float(thrust)))
+            for thrust in np.linspace(weakest, top, levels)
+        )
+    )
 
 
 def teacher_schedule(plan: CoursePath, budget: Budget) -> Schedule:

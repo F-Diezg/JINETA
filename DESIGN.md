@@ -3105,9 +3105,21 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    `2640aee`. Tests (15): a drawn drone given its hover thrust neither climbs
    nor sinks; the X500's by hand; the draws; the observation; an agent's
    world, also one written before. 19 mistakes, 19 caught.
-2. **The family of schedules**: one path timed for a few thrusts from the
-   weakest to the strongest, and any drone's schedule mixed from its two
-   neighbours in v^2.
+2. ✅ **The family of schedules** (`schedule.ScheduleFamily`,
+   `teacher_family`, `DroneSchedules`, `scheduled_thrust`, `thrust_span`,
+   `RESERVE` 0.175): the path timed for 5 thrusts evenly spaced from the
+   weakest drawn drone's to the strongest's less the reserve (about 2 s in
+   all), and any drone's schedule mixed from its two neighbours', in v^2 and
+   the speeding up with the same weights: v^2 changes by 2 u ds, a linear
+   relation, so the mixture is a schedule too, and the thrust's limits are
+   convex, so it stays inside them. Measured on the first course and two
+   random ones, both drones, 12 thrusts each: at most 0.5 % slower than the
+   drone's own fastest schedule, never faster (with 7 thrusts, at most 0.0014
+   m/s^2 outside its budget: the rotors' drag goes with v, not v^2). A drone
+   is timed for all but the reserve of its thrust, never for less than the
+   weakest's: none is slower than before. Tests (13). 19 mistakes: 18 caught;
+   the strongest drones given their weaker neighbour's schedule survived, and
+   the comparison with the exact schedule now covers them.
 3. **The teacher for each drone**: its own schedule, with a reserve, and its
    own thrust in the loops, both from the measured number (the teacher knows
    no more than its student sees).
