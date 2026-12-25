@@ -39,6 +39,14 @@ before it worked.
    them is not one the policy was trained for.
 3. Hover by hand (Position mode) at 1 m: the estimate steady, PX4's hover
    thrust settled.
+   Then, for a policy that flies by its drone's thrust (phase 20):
+   `python -m riendas --agent <policy.npz> --hover`. It climbs to 1.5 m above the
+   start, hovers, lands and says the hover thrust and the command that flies the
+   lap with it. Compare it with PX4's own in the flight log
+   (`hover_thrust_estimate`): in SITL they agree within 0.2 %. Measure again with
+   every battery, and just before the lap: told 5 % wrong, a policy loses up to 1
+   drone in 8; told 10 % wrong, from a quarter to three quarters of them. Put the drone back on
+   the start: it lands within centimetres, not on the spot.
 4. `python -m riendas.steps` on the drone, small steps (0.5 rad/s), compared
    with SITL.
 5. The policy at a slower course: gates wide, room around them, lap time

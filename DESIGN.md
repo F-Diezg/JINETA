@@ -3194,8 +3194,22 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    those that do are slower: the number is used, and has to be right. Tried and
    not kept: a crash twice as dear, 99.3 % with one seed and 96.7 % with the next.
    Tests (10). 18 mistakes, 18 caught. The page rebuilt (`npm run build`).
-5. **`riendas` measures the hover thrust** in a hover of its own before the
-   lap; a policy that needs it refuses to fly without it.
+5. ✅ **`riendas` measures the hover thrust** (`riendas/hover.py`:
+   `HoverThrustEstimator`, `HoverPilot`, `hover_range`, `check_hover_thrust`;
+   `python -m riendas --hover`, then `--hover-thrust N` with the lap). A flight of
+   its own: the drone climbs to 1.5 m above the start with its own loops, settles 2
+   s, hovers 4 s and lands. Measured twice from the thrust sent and the vertical
+   velocity: PX4's own filter (the same numbers as PX4's C++, compiled, over 400
+   steps, to 1e-6) and the balance of momentum, which has nothing to tune and is
+   the number given; 2 % apart and there is no measure. A policy that sees the
+   hover thrust is refused without it, or with one outside what it was trained for
+   (0.520 to 0.832 the X500's). Through the stand-in with the lab on (PX4's loop,
+   sensors, 20 ms), both drones, from the strongest to the weakest: 0.16-0.25 %
+   low (what the floor still pushes at 1.5 m). The stand-in plays a weaker or a
+   stronger drone with `--hover-thrust` (its mass changed). Tests (22). 23
+   mistakes: 18 caught; the range's error, the filter's sign, the balance's change
+   of speed, the start again after a push and the gentle climb survived and got
+   their tests.
 6. **PX4 and the documents**: against PX4's own estimate in SITL if it builds
    here; the README, the first flights' protocol, the measuring script.
 7. **Close the phase**, once the author's long trainings are seen.

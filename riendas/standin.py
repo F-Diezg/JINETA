@@ -40,6 +40,11 @@ start, the timing, and the latency from a sample to the command that
 answers it (each command carries its sample's time, `Link.setpoint`), which
 it keeps in `latencies`.
 
+It can play a weaker or a stronger drone than the profile's (`hover_thrust`,
+phase 20): the same drone with the mass that gives it that hover thrust. What is
+sent to it stays normalised by the profile, as PX4 keeps its parameters whatever
+the drone carries; `riendas.hover` has to find out.
+
 Its time moves with `advance(dt)`: a test passes it as the flight's sleep and
 both run as fast as the computer can, step by step (`lockstep`, deterministic);
 `run()` follows the wall clock, for a flight from another program
@@ -56,6 +61,7 @@ import numpy as np
 from jineta.atalaya.estimator import MOCAP_LAB, BatchEstimator, Sensors
 from jineta.campo.course import Course, load_course
 from jineta.core import quaternion
+from jineta.core.environment import GRAVITY
 from jineta.core.integrators import rk4_step
 from jineta.core.rigid_body import normalize_attitude
 from jineta.doma.policy import Agent
@@ -104,6 +110,7 @@ class StandIn:
     sensors: Sensors | None = None
     latency: float = 0.0
     seed: int = 0
+    hover_thrust: float | None = None
     time: float = field(default=0.0, init=False)
     armed: bool = field(default=False, init=False)
     mode: tuple[int, int] = field(
@@ -121,6 +128,11 @@ class StandIn:
             self.address, source_system=1, source_component=1, dialect="common"
         )
         windows_safe(self.connection)
+        if self.hover_thrust is not None:
+            if not 0.0 < self.hover_thrust < 1.0:
+                raise ValueError("hover_thrust must be between 0 and 1")
+            carried = float(thrust_newtons(self.hover_thrust, params)) / GRAVITY
+            params = replace(params, mass=carried)
         self.vehicle = Multirotor(
             params,
             contact=GroundContact(gear),
@@ -430,6 +442,11 @@ def main() -> None:
         action="store_true",
         help="the lab of phase 12: motor lag, ground effect, sensors, 20 ms in all",
     )
+    parser.add_argument(
+        "--hover-thrust",
+        type=float,
+        help="play a drone that hovers at this share of its thrust (its mass changed)",
+    )
     parser.add_argument("--seconds", type=float, default=np.inf)
     args = parser.parse_args()
     lab = args.lab
@@ -442,7 +459,9 @@ def main() -> None:
         world = agent_world(Agent.load(args.agent), args.course)
         if args.drone:
             world = replace(world, drone=load_drone(args.drone))
-        stand_in = stand_in_for(world.nominal(), args.address)
+        stand_in = stand_in_for(
+            world.nominal(), args.address, hover_thrust=args.hover_thrust
+        )
     else:
         drone = load_drone(args.drone) if args.drone else IRIS_DRONE
         stand_in = StandIn(
@@ -454,6 +473,7 @@ def main() -> None:
             px4=drone.px4 if args.px4_loop else None,
             sensors=MOCAP_LAB if args.sensors or lab else None,
             latency=args.latency if args.latency > 0.0 or not lab else 0.02,
+            hover_thrust=args.hover_thrust,
         )
     effects = [
         name
@@ -469,6 +489,9 @@ def main() -> None:
     print(f"Jineta as PX4, sending to {args.address}; Ctrl+C to stop")
     print(f"  {stand_in.course.name}")
     print(f"  {', '.join(effects) if effects else 'no lab effects'}")
+    if args.hover_thrust is not None:
+        mass = stand_in.vehicle.params.mass
+        print(f"  a drone of {mass:.3f} kg: it hovers at {args.hover_thrust:.3f}")
     try:
         stand_in.run(args.seconds)
     finally:

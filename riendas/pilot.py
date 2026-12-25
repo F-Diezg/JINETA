@@ -39,6 +39,10 @@ motors: the hitbox touched something, or the drone is upside down), or "land"
 (the samples stopped arriving: the pilot no longer knows where the drone is).
 What each means on PX4 is the transport's business (step 4).
 
+A policy that flies by its drone's hover thrust (phase 20) is given the one
+measured before the lap (`hover_thrust`, `riendas.hover`), the same all along the
+lap as in training; without it the pilot refuses to fly it.
+
 `lap()` gives the flight as a recording's lap (the samples the policy acted
 on, and the one that ended the lap), so `tribuna` can show it.
 """
@@ -116,6 +120,7 @@ class Pilot:
     stop: StopAfterFinish = field(default_factory=StopAfterFinish)
     margin: float = 0.0
     lookahead: int = DEFAULT_LOOKAHEAD
+    hover_thrust: float | None = None
     status: str = field(default="waiting", init=False)
     reason: str = field(default="", init=False)
     ending: str = field(default="", init=False)
@@ -131,6 +136,11 @@ class Pilot:
             self.limits = autopilot_envelope(params, gains)
         self.observer = observer_for(self.course, self.agent, self.lookahead)
         self.stops = self.observer.finish_flag
+        if self.observer.hover_thrust and self.hover_thrust is None:
+            raise ValueError(
+                "this policy flies by its drone's hover thrust: measure it first "
+                "(riendas.hover)"
+            )
         self.referee: Referee = self.course.referee(
             hitbox.centers, hitbox.radii + self.margin, gear.points
         )
@@ -185,7 +195,11 @@ class Pilot:
             self.clearance = min(self.clearance, float(np.min(margins)))
         self._record(clock, state)
         observation = observe(
-            self.observer, state, self.next_gate, self.previous_action
+            self.observer,
+            state,
+            self.next_gate,
+            self.previous_action,
+            self.hover_thrust,
         )
         action = self.agent.act(observation[None, :])[0]
         action = np.clip(action, -1.0, 1.0)
