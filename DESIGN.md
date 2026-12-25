@@ -3210,8 +3210,26 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    mistakes: 18 caught; the range's error, the filter's sign, the balance's change
    of speed, the start again after a push and the gentle climb survived and got
    their tests.
-6. **PX4 and the documents**: against PX4's own estimate in SITL if it builds
-   here; the README, the first flights' protocol, the measuring script.
+6. ✅ **PX4 and the documents**: PX4 SITL built in Claude's workspace (main at
+   241baa58, SIH as the X500, its mass changed for a weaker and a stronger
+   drone). The hover, flown through PX4 itself, against what PX4 estimated in its
+   log over the same seconds:
+   | SIH's mass | true | `riendas` | PX4's log |
+   |---|---|---|---|
+   | 1.950 kg | 0.5592 | 0.559 | 0.559 |
+   | 2.064 kg | 0.5920 | 0.592 | 0.591 |
+   | 2.450 kg | 0.7026 | 0.703 | 0.702 |
+   | 2.750 kg | 0.7887 | 0.789 | 0.788 |
+
+   And the lap: a policy trained in Claude's workspace (Standard, seed 0), given
+   the measure, **finished and stopped 9 of 9 through PX4**, each drone at its pace
+   (1.95 kg 5.0-5.1 s, 2.06 kg 5.2-5.3 s, 2.45 kg 6.3 s, never closer than 12.3
+   cm; another one, with 15 % of reserve, 6 of 6): the first policies of the
+   project to fly the whole course through PX4.
+   Phase 16's touched a gate 3 of 3 times there. `examples.thrust_report`
+   measures a policy against one of before on the same drones (the measure agreed,
+   and what it does when told a wrong thrust); its tests (4). README,
+   `riendas/SITL.md`, `riendas/FIRST_FLIGHTS.md`.
 7. **Close the phase**, once the author's long trainings are seen.
 
 Outside the phase: loose end 90 (more drones with fewer steps: two changes at
@@ -3219,6 +3237,29 @@ once could not be told apart), a new demo video, a graphical option in the app
 beyond what the training needs.
 
 ## 6. Decision log
+
+Phase 20 (the drone's thrust as an observation; agreed with the author at its
+start, who took Claude's recommendation on every choice, and asked for every step
+in one delivery):
+- **Each drone is timed for 82.5 % of its thrust** (`RESERVE`). Agreed: start at a
+  reserve of 15 %, and up to 20 % without asking if the safety did not come back.
+  15 % was enough on the first course, and lost 4 points on 21 courses with the
+  X500's teacher; 17.5 % loses 1.1, within the 2 agreed.
+- **No drone is slower than before**: the weakest drawn drone's schedule is the
+  floor of every drone's.
+- **At most a point of safety is given for speed**, against phase 16's policy on
+  the same 1024 drones (`examples.thrust_report`).
+- **The hover thrust is measured in a flight of its own**, once per battery, not
+  in the lap: PX4 does not send its estimate, and it would come late. The same
+  number stays all the lap, in training too.
+- **The teacher knows the measured number, not the true one**: what its student
+  cannot see it must not use.
+- **On by default** in `taller train` and the app; `--no-thrust` trains as before,
+  to compare.
+- **Only one thing changes at a time**: loose end 90 waits; the demo video and the
+  policies of before stay.
+- **PPO's recipe stays**: a dearer crash looked like a cure with one seed and was
+  worse with the next. No recipe is changed on one training of each.
 
 Phase 19 (Windows app, plan accepted by the author after `b5441a7`).
 These are design decisions. Completion is tracked in section 5.

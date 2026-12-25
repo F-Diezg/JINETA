@@ -65,11 +65,21 @@ desktop creates numbered folders by default. Progress and the saved
 comparison are in the run's `jineta/` subdirectory.
 `tribuna` then plays it all in 3D: the teacher, the training, the swarm.
 
-The policy it leaves (`runs/X500_first_course/policy.npz`) keeps its world:
-`python -m riendas.standin --agent <policy.npz>` and, in another window,
-`python -m riendas --agent <policy.npz>` fly it over MAVLink through a
-stand-in of PX4 made of Jineta, as it would be flown through PX4 itself
-(`riendas/SITL.md`: PX4 software-in-the-loop in WSL2).
+Every drone flies at its own pace: the policy is told how much of its thrust
+its drone needs to hover (its **hover thrust**), so a strong drone flies faster
+than a weak one. `--no-thrust` trains as before, all at the weakest's pace.
+
+The policy it leaves (`runs/X500_first_course/policy.npz`) keeps its world.
+Fly it over MAVLink through a stand-in of PX4 made of Jineta, as it would be
+flown through PX4 itself (`riendas/SITL.md`: PX4 software-in-the-loop in
+WSL2). The stand-in runs in one window; in another, a hover that measures the
+drone and then the lap:
+
+```powershell
+python -m riendas.standin --agent <policy.npz>          # one window
+python -m riendas --agent <policy.npz> --hover          # the other: says the number
+python -m riendas --agent <policy.npz> --hover-thrust 0.592
+```
 
 ## Your drone, your course
 
@@ -119,7 +129,7 @@ flowchart LR
   C[course file] --> K{taller check}
   D[drone file] --> K
   K --> P[path through the gates<br/>clear by the drone's reach]
-  P --> S[schedule for the weakest<br/>drone the file can draw]
+  P --> S[schedules from the weakest<br/>to the strongest drawn drone]
   S --> T[teacher: the drone's own<br/>loops, PX4's gains]
   T -->|96 drawn drones| I[policy copies it]
   I --> R[PPO refines it<br/>randomised lab, PX4's rate loop]
@@ -141,7 +151,8 @@ flowchart LR
   estimate) and latency.
 - **The automatic teacher** (`jineta/picadero/plan.py`, `schedule.py`,
   `teacher.py`): a smooth path through the gates' centres, repaired or refused
-  by name; timed for the weakest drone the drone file's ranges allow (thrust,
+  by name; timed for each drone by its thrust, 17.5 % of it kept to correct with,
+  and never slower than the weakest drone the drone file's ranges allow (thrust,
   tilt, drag, how fast it can tilt); flown with the drone's own loops; coming
   to rest after the finish.
 - **Learning** (`jineta/doma`): PPO written in NumPy in this project (neural
@@ -154,7 +165,9 @@ flowchart LR
   three.js. `python -m examples.demo` filmed the video above.
 - **Towards the real drone** (`riendas`): the policy flies from its
   autopilot's estimate over MAVLink (offboard mode, thrust normalised as PX4's
-  allocation means it, safety checks), against PX4 SITL or the stand-in.
+  allocation means it, safety checks), against PX4 SITL or the stand-in. It
+  measures the drone's hover thrust before the lap, within 0.2 % of PX4's own
+  estimate in SITL, which PX4 does not send.
 
 ## Results
 
@@ -183,10 +196,11 @@ classical controller with the same limits.
 - **No real drone has flown it yet.** The X500's numbers are PX4's Gazebo
   model's, not a measured X500 (`riendas/FIRST_FLIGHTS.md` says how to
   measure one and fly it safely).
-- **PPO makes the policy safer than its teacher, not faster.** A policy cannot
-  tell which of the drawn drones it flies, so the lap every drone survives is
-  the weakest drone's. Telling it (PX4's hover thrust estimate as an input) is
-  the next step to make it faster (`DESIGN.md`, loose ends 70, 76, 77).
+- **The policies in `policies/` fly every drone at the weakest one's pace.** New
+  trainings tell the policy its drone's thrust, and the strong ones fly faster
+  (`DESIGN.md`, phase 20); the results above are from before.
+- **The same training with another seed is about a point safer or less safe**
+  (loose end 94), and the weakest drones have almost no thrust to correct with.
 - **One policy per course.** A new course is trained again (minutes); a policy
   for any course needs far more training than this (loose end 40).
 - Training repeats exactly only on the same computer (rounding), the ceiling
@@ -237,6 +251,7 @@ python -m examples.policy_course                   # phase 11's policy, 3.23 s
 python -m examples.train_course                    # train it from scratch
 python -m examples.train_realism --drone drones/x500.yaml --px4-loop --teacher --refine 2949120 --drones 96 --workers 4 --out runs/x500_teacher
 python -m examples.teacher_survey --courses 20 --train 6 --workers 8   # the 21 courses
+python -m examples.thrust_report <policy.npz>      # a policy that knows its thrust against one that does not
 python -m examples.sensitivity --agent policies/teacher_x500_first.npz # which drones it fails
 python -m examples.record_agent policies/teacher_x500_first.npz        # record any agent ...
 python -m tribuna runs/replays/teacher_x500_first                      # ... and watch it

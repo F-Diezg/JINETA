@@ -46,11 +46,17 @@ The Windows and WSL2 parts are the author's to check.
    It sets SIH's drone, PX4's allocation and PX4's rate loop to the Iris
    (`drones/iris.yaml`; another drone: `--drone drones/<file>.yaml`) and
    confirms the 61 parameters; PX4 keeps them. Stop PX4 and start it again
-   (step 1), so SIH starts with them.
+   (step 1), so SIH starts with them. (Type `param save` in `pxh>` before
+   stopping it: stopped too soon, PX4 forgets them and flies its own 1 kg drone.)
 3. Windows: `python -m riendas --align`, with `--agent <file.npz>` for another
    policy. `--align` puts PX4's frame (it starts where PX4 booted, x to the
    north) on the course's at the start of the lap. The lap is recorded:
    `python -m tribuna runs/riendas/<folder>`.
+4. A policy that flies by its drone's thrust (phase 20) needs its hover thrust
+   first: `python -m riendas --align --agent <file.npz> --hover`, which says the
+   number and the command for the lap; restart PX4 between the two, so the drone
+   is back on its start. A heavier drone: `param set SIH_MASS 2.45`, `param save`
+   in `pxh>`, and PX4 started again (the X500's own is 2.0643 kg).
 
 PX4 sends to UDP 14540 on its own computer; with mirrored networking that is
 Windows' too. Without it, run `python -m riendas` inside Ubuntu instead (the
