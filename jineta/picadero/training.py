@@ -125,6 +125,34 @@ def after_finish(counts: dict[str, int], n: int) -> str:
     return "; ".join(parts)
 
 
+def thirds(
+    hover_thrust: np.ndarray, status: np.ndarray, lap_time: np.ndarray
+) -> list[dict[str, Any]]:
+    """How the weakest, the middle and the strongest third of the drones flew
+    (phase 20), by their true hover thrusts (n,): of each, how many (`n`),
+    how many finished, their mean lap time (`seconds`, None if none did) and
+    the least and most thrust-to-weight ratio in it (1 / hover thrust). The
+    drones' numbers are the policy's to tell apart, so a mean over all of them
+    hides whether the strong ones fly faster."""
+    done = np.asarray(status) == FINISHED
+    order = np.argsort(-np.asarray(hover_thrust), kind="stable")
+    result = []
+    for part in np.array_split(order, 3):
+        times = np.asarray(lap_time)[part][done[part]]
+        ratios = 1.0 / np.asarray(hover_thrust)[part]
+        result.append(
+            {
+                "n": len(part),
+                "finished": len(times),
+                "seconds": float(np.mean(times)) if len(times) else None,
+                "thrust_to_weight": [float(min(ratios)), float(max(ratios))]
+                if len(part)
+                else None,
+            }
+        )
+    return result
+
+
 @dataclass
 class Evaluation:
     """How an agent flies a course.
@@ -167,7 +195,8 @@ def fly(
     that crossed the last gate), whether each crossed the last gate (n,:
     `crossed`, also a lap that then crashed or did not stop with a stop rule),
     clearances (n,: the closest approach to a wall, the ceiling, an obstacle
-    or a frame before the lap's last step) and, if `record`:
+    or a frame before the lap's last step), the drones' true hover thrusts
+    (n,; `hover_thrust`, phase 20) and, if `record`:
 
         states        drone 0's states after every environment step until its
                       lap ended (steps + 1, state size)
@@ -185,6 +214,7 @@ def fly(
     """
     observations, _ = env.reset(seed=seed)
     n = env.n
+    hover_thrust = env.hover_thrust.copy()
     status = np.full(n, -1)
     lap_time = np.full(n, np.nan)
     gates = np.zeros(n, dtype=int)
@@ -233,6 +263,7 @@ def fly(
         "gates": gates,
         "crossed": crossed,
         "clearance": clearance,
+        "hover_thrust": hover_thrust,
     }
     if record:
         result["states"] = np.array(states)
@@ -307,6 +338,7 @@ class DrawnEvaluation:
     statuses, crossed: per drone, how its lap ended (codes of
         `escuadron.referee`) and whether it crossed the last gate (`endings`
         counts them).
+    hover_thrust: per drone, its true one (`thirds` splits the drones by it).
     """
 
     success_rate: float
@@ -317,6 +349,7 @@ class DrawnEvaluation:
     laps: tuple[Lap, ...] = field(default=(), repr=False)
     statuses: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
     crossed: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
+    hover_thrust: np.ndarray = field(default_factory=lambda: np.zeros(0), repr=False)
 
     def endings(self) -> dict[str, int]:
         """How the n laps ended (`endings`)."""
@@ -353,6 +386,7 @@ def evaluate_drawn(
         laps=laps,
         statuses=lap["status"],
         crossed=lap["crossed"],
+        hover_thrust=lap["hover_thrust"],
     )
 
 

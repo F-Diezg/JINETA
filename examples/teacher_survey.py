@@ -31,6 +31,9 @@ copy itself (`copy.npz`, in its world: `record_agent` and `riendas` fly
 it). `python -m tribuna <out>/X500_random3` plays them in that order. The
 CSV also says how many drawn drones crossed the finish and then crashed
 stopping.
+
+Phase 20: the policies see their drone's hover thrust and every drone flies at
+its own pace; with `--no-thrust`, all at the weakest's, as before.
 """
 
 import argparse
@@ -53,7 +56,7 @@ from jineta.picadero.drone import Drone, load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.plan import PlanError
-from jineta.picadero.realism import RANDOMISED_PX4_LAB, Realism
+from jineta.picadero.realism import Realism
 from jineta.picadero.recording import (
     Recording,
     drone_shape,
@@ -66,6 +69,7 @@ from jineta.picadero.teacher import (
     AutoTeacher,
     learn,
     teach,
+    teacher_lab,
 )
 from jineta.picadero.training import (
     LAPS_FOLDER,
@@ -75,7 +79,7 @@ from jineta.picadero.training import (
     fly,
     save_recording,
 )
-from jineta.picadero.world import World, realism_for, realism_label, world_info
+from jineta.picadero.world import World, realism_label, world_info
 
 DRONES = ("drones/iris.yaml", "drones/x500.yaml")
 GOOD = 0.95  # the share of drawn drones a course is judged by
@@ -114,11 +118,12 @@ class Job:
     seed: int
     stop: bool
     laps: int
+    thrust: bool = True
 
 
 def world_of(job: Job) -> tuple[Drone, Realism, StopAfterFinish | None]:
     drone = load_drone(job.drone_file)
-    return drone, realism_for(drone, RANDOMISED_PX4_LAB), STOP if job.stop else None
+    return drone, teacher_lab(drone, job.thrust), STOP if job.stop else None
 
 
 def recorded(result: dict, count: int, label: str) -> tuple:
@@ -166,7 +171,9 @@ def teach_one(job: Job) -> dict:
         row.update(refused=str(error), seconds=round(time.perf_counter() - begin))
         return row
     agent.info.update(world_info(World(job.course, drone, realism, stop)))
-    agent.info.update(course=job.course.name, drone=drone.name, stop=job.stop)
+    agent.info.update(
+        course=job.course.name, drone=drone.name, stop=job.stop, hover_thrust=job.thrust
+    )
     job.folder.mkdir(parents=True, exist_ok=True)
     agent.save(job.folder / COPY_AGENT)
     copy = evaluate_drawn(
@@ -257,6 +264,9 @@ def main() -> None:
         "--laps", type=int, default=RECORDED_LAPS, help="recorded per course (0: none)"
     )
     parser.add_argument("--no-stop", action="store_true", help="laps end at the gate")
+    parser.add_argument(
+        "--no-thrust", action="store_true", help="every drone at the weakest's pace"
+    )
     parser.add_argument("--out", default="runs/teacher_survey")
     args = parser.parse_args()
     if args.courses < 0 or args.drones < 1 or args.train < 0 or args.laps < 0:
@@ -271,7 +281,7 @@ def main() -> None:
     jobs = [
         Job(
             str(drone_file), name, course, out_dir / f"{drone}_{name}",
-            args.drones, args.seed, not args.no_stop, args.laps,
+            args.drones, args.seed, not args.no_stop, args.laps, not args.no_thrust,
         )
         for drone_file in args.drone or DRONES
         for drone in [load_drone(drone_file).name]

@@ -382,11 +382,19 @@ DEMONSTRATORS = 96  # drones the teacher flies for its copy
 # judges with seed 0): `train_realism`'s 256 since phase 12.
 MEASURE_SEED = 12345
 TEACHER_SEED = 17  # the demonstrations' draws: the training's seed plus this
+# The largest error of the hover thrust a policy is told (phase 20), as a share of
+# it: the measuring hover's own error is much smaller, but the thrust of a real
+# drone changes after it (the battery sags); to be measured on the real drone.
+HOVER_THRUST_ERROR = 0.03
 
 
-def teacher_lab(drone: Drone) -> Realism:
-    """The world a drone learns in: its randomised lab over PX4's rate loop."""
-    return realism_for(drone, RANDOMISED_PX4_LAB)
+def teacher_lab(drone: Drone, thrust: bool = True) -> Realism:
+    """The world a drone learns in: its randomised lab over PX4's rate loop, its
+    measured hover thrust shown (phase 20: its teacher then flies each drone at
+    its own pace) unless `thrust` is False (as before: every drone at the
+    weakest's)."""
+    lab = realism_for(drone, RANDOMISED_PX4_LAB)
+    return replace(lab, hover_thrust_error=HOVER_THRUST_ERROR if thrust else None)
 
 
 def learn(

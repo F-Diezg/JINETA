@@ -38,6 +38,7 @@ def start(app, arg):
     name = arg["name"].strip() or default_out(course, read(drone)[1]).name
     out = app.workspace.root / "runs" / safe_name(name)
     replace = arg["replace"] is True
+    thrust = arg.get("thrust", True) is not False  # each drone at its own pace
     if replace:
         if not recognised(out) or lock_path(out).exists():
             raise ValueError("Only a completed, inactive Jineta run can be replaced.")
@@ -55,6 +56,7 @@ def start(app, arg):
         workers=workers,
         seed=seed,
         overwrite=replace,
+        thrust=thrust,
     )
     app.published = None
     return dict(screen="Training", job=app.job.status())

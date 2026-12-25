@@ -25,6 +25,11 @@ can replace a completed run only with --overwrite. Then:
     python -m riendas.standin --agent <out>/policy.npz   # PX4 played by Jineta ...
     python -m riendas --agent <out>/policy.npz           # ... and the policy through it
 
+Each drone at its own pace (phase 20): the policy sees its drone's hover thrust,
+measured before the lap, and the teacher times the path for each drone, so a
+strong one flies faster than a weak one. `riendas` measures the real drone's.
+With --no-thrust every drone flies the weakest's lap, as before phase 20.
+
 Standard uses 96 PPO updates (2,949,120 steps). Use --preset Quick for
 24 updates, --preset Extended for 192 or --steps for a custom budget.
 """
@@ -69,7 +74,7 @@ from jineta.picadero.world import realism_label
 from taller.check import check, read
 from taller.folders import destination, safe_name, save_summary
 from taller.progress import Progress
-from taller.results import PRESETS, measure, warning
+from taller.results import PRESETS, measure, thirds_words, warning
 
 STEPS = PRESETS["Standard"]
 MEASURED = 256  # drawn drones the teacher and the policy are measured on
@@ -124,11 +129,13 @@ def run(
     overwrite: bool = False,
     stopped: Callable[[], bool] | None = None,
     on_folder: Callable[[Path], None] | None = None,
+    thrust: bool = True,
 ) -> int:
     """Everything above; returns 0, or 1 when a file is wrong, the course is
     refused or `out` holds an earlier run (each said, nothing trained).
     `measured`: the drawn drones the teacher and the policy are measured on
-    (256; fewer in the tests)."""
+    (256; fewer in the tests). `thrust`: the policy sees its drone's hover
+    thrust and every drone flies at its own pace (phase 20)."""
     full_speed()  # a training usually runs behind other windows
     begin = time.perf_counter()
     progress = Progress(steps, begin)
@@ -156,7 +163,7 @@ def run(
         say(f"Not trained: {out} holds an earlier run (use --out or --overwrite).")
         return 1
     emit("Planning the trajectory")
-    path, words = plan_words(course, drone)
+    path, words = plan_words(course, drone, thrust)
     say(words)
     if path is None:
         say("Not trained: the automatic teacher cannot fly this course.")
@@ -190,6 +197,7 @@ def run(
                     measured,
                     progress,
                     path,
+                    thrust,
                 )
                 save_summary(work, progress.data)
             except Cancelled:
@@ -214,10 +222,11 @@ def run(
 
 
 def _train(
-    course, drone, out, steps, workers, swarm, seed, say, measured, progress, path
-):
+    course, drone, out, steps, workers, swarm, seed, say, measured, progress, path,
+    thrust,
+):  # fmt: skip
     stop = StopAfterFinish()
-    realism = teacher_lab(drone)
+    realism = teacher_lab(drone, thrust)
     shape = drone_shape(drone.profile)
     label = realism_label(realism, stop)
     effects = {"realism": realism, "profile": drone.profile, "stop": stop}
@@ -237,6 +246,7 @@ def _train(
         recorded=min(measured, swarm),
         measurement_seed=MEASURE_SEED,
         validation_size=64,
+        thrust=thrust,
     )
     flown = env.n
     lap = fly(teacher, env, seed=MEASURE_SEED, record=True)
@@ -245,15 +255,17 @@ def _train(
             "The teacher", lap["status"], lap["lap_time"], lap["crossed"], flown
         )
     )
+    reference = measure(
+        lap["status"], lap["lap_time"], lap["crossed"], lap["clearance"],
+        lap["hover_thrust"],
+    )  # fmt: skip
+    say(thirds_words(reference["thirds"]))
     keep = range(min(swarm, flown))
     laps = laps_from_flight(lap, keep, [f"drawn drone {i + 1}" for i in keep])
     info = {"teacher": True, "drone": drone.name, "flown_in": label}
     recording = Recording(0, (course,), shape, tuple(laps), info, (path,))
     write_recording(out / TEACHER / LAPS_FOLDER, f"{0:012d}", recording)
 
-    reference = measure(
-        lap["status"], lap["lap_time"], lap["crossed"], lap["clearance"]
-    )
     progress.stage("imitation", teacher=reference)
     # The copy, then PPO.
     say(
@@ -266,7 +278,7 @@ def _train(
 
     best, _ = learn(
         course, drone, steps, out / TRAINING, workers=workers, stop=stop,
-        seed=seed, report=report,
+        seed=seed, report=report, realism=realism,
     )  # fmt: skip
     say("Final evaluation")
     progress.stage("evaluation")
@@ -279,6 +291,11 @@ def _train(
         "The policy", result.statuses, result.lap_times, result.crossed, measured
     )
     say(words)
+    policy = measure(
+        result.statuses, result.lap_times, result.crossed, result.clearances,
+        result.hover_thrust,
+    )  # fmt: skip
+    say(thirds_words(policy["thirds"]))
     done = np.isfinite(result.lap_times)
     if np.any(done):
         closest = 100 * float(np.min(result.clearances[done]))
@@ -288,9 +305,6 @@ def _train(
             out / POLICY, best, (course,), result.laps, shape,
             {"swarm": True, "flown_in": label}, (path,),
         )  # fmt: skip
-    policy = measure(
-        result.statuses, result.lap_times, result.crossed, result.clearances
-    )
     notice = warning(reference, policy)
     if notice:
         say(notice)

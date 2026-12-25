@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     budget = training.add_mutually_exclusive_group()
     budget.add_argument("--steps", type=float, help="custom PPO steps after imitation")
     budget.add_argument("--preset", choices=list(PRESETS), default="Standard")
-    training.add_argument("--workers", type=int, help="processes (automatic: up to 8)")
+    training.add_argument("--workers", type=int, help="processes (automatic: up to 4)")
     training.add_argument(
         "--swarm", type=int, default=SWARM, help="drawn drones recorded to watch"
     )
@@ -57,6 +57,12 @@ def main(argv: list[str] | None = None) -> int:
         "--overwrite",
         action="store_true",
         help="replace a completed run and keep a backup",
+    )
+    training.add_argument(
+        "--no-thrust",
+        action="store_true",
+        help="the policy does not see its drone's thrust: every drone flies the "
+        "weakest one's lap (as before phase 20)",
     )
     args = parser.parse_args(argv)
 
@@ -73,9 +79,14 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(
                 f"--workers must divide {DEMONSTRATORS}: 1, 2, 3, 4, 6, 8, ..."
             )
+        extras = {}
+        if args.overwrite:
+            extras["overwrite"] = True
+        if args.no_thrust:
+            extras["thrust"] = False
         return train.run(
             args.course, args.drone, args.out, int(args.steps), args.workers,
-            args.swarm, args.seed, **({"overwrite": True} if args.overwrite else {}),
+            args.swarm, args.seed, **extras,
         )  # fmt: skip
     if args.command == "check":
         lines, ok = check(args.files)

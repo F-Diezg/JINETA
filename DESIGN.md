@@ -3161,8 +3161,39 @@ Plan of steps (each: tests green, ruff clean, commit + push):
      more than the average's: the weak fly as before (73 %).
    Tests (8). 21 mistakes: 19 caught; the drag past the finish and the
    anti-windup's mass survived and got their tests.
-4. **Training and measuring**: `taller train` and the app with it by default
-   (an option trains as before), results by thirds of thrust, short trainings.
+4. ✅ **Training and measuring**: `teacher_lab` shows the hover thrust
+   (`HOVER_THRUST_ERROR`, 3 %), so `taller train`, the survey and the app train
+   with it by default; `--no-thrust` (the app: Pace, "The weakest drone's")
+   trains as before. Every measure is also by thirds of thrust
+   (`training.thirds`: said by `taller train`, kept in the run's summary and
+   shown in the app's report), and the plan says the strongest drone's time too.
+   PPO's recipe is untouched. Measured in Claude's workspace: Standard trainings
+   (2.95 M steps, 1 worker, 15-25 min each), the X500 on the first course, each
+   policy on 2048 drawn drones it never flew (seeds 777 and 4242), the stop
+   included; one line per seed:
+   | | finish and stop | lap | strongest third |
+   |---|---|---|---|
+   | phase 16's policy (the author's, one run) | 98.9 % | 6.82 s | 6.57 s |
+   | as before (`--no-thrust`), seed 0 | 97.0 % | 6.72 s | 6.53 s |
+   | as before, seed 1 | 96.8 % | 6.58 s | 6.34 s |
+   | with the thrust, seed 0 | 99.0 % | 5.99 s | 5.44 s |
+   | with the thrust, seed 1 | 98.4 % | 6.44 s | 5.87 s |
+   | with the thrust, seed 2 | 98.0 % | 6.35 s | 5.84 s |
+   | with the thrust, seed 3 | 98.6 % | 6.13 s | 5.68 s |
+
+   All four within a point of phase 16's policy, 0.4 to 0.8 s faster on average;
+   two of the four (seeds 0 and 3) meet the three measures agreed, the other two
+   miss the strongest third's 0.8 s (0.70 and 0.73 s) and seed 1 the mean's 0.4 s
+   by 0.02 (loose end 94: how much a seed moves). With 15 % of reserve: 97.2, 99.0,
+   99.4 and 98.9 % in 6.12, 6.13, 5.93 and 6.19 s: better on this course, worse on
+   others. On five random courses (Quick, one seed, 512 drones each), 94.4 % on
+   average against 95.4 % trained as before, 0.5 s a lap faster; the worst is
+   random4, 86.1 % against 94.5 % (loose end 97). The Iris on the first course
+   (Standard, 15 %, seed 0): 256 of 256 in 5.52 s (phase 16's: 96.9 % in 5.92 s).
+   Told a weak drone's thrust, hardly any of the strongest drones finishes, and
+   those that do are slower: the number is used, and has to be right. Tried and
+   not kept: a crash twice as dear, 99.3 % with one seed and 96.7 % with the next.
+   Tests (10). 18 mistakes, 18 caught. The page rebuilt (`npm run build`).
 5. **`riendas` measures the hover thrust** in a hover of its own before the
    lap; a policy that needs it refuses to fly without it.
 6. **PX4 and the documents**: against PX4's own estimate in SITL if it builds
@@ -6383,6 +6414,28 @@ Phase 6c (Kalman filter):
       saving in Builder with the native dialogs; replacing a run, also with
       the viewer on it; closing the window while training; a recent file
       that moved. `docs/WINDOWS.md` lists the steps.
+  93. The automatic teacher without the hover thrust (`--no-thrust`) keeps a
+      fault found in phase 20: past the finish, a drone that braked early speeds
+      up again and can hit the wall behind the last gate (63 of 1024 drawn Iris).
+      Left there so that it stays the teacher the earlier numbers are of.
+  94. A training's seed moves its policy: four seeds of one recipe gave 98.0 to
+      99.0 % of 2048 drones in 5.99 to 6.44 s (and 97.2 to 99.4 % with another
+      reserve), more than most changes of recipe tried: one run of each cannot
+      tell two recipes apart. Training a few seeds and keeping the best costs
+      only time; `taller train` does not do it by itself.
+  95. The hover thrust a policy sees stays the same during the lap, with an error
+      of at most 3 % in training. The hover measures it far better, but a real
+      battery sags in the lap, more at full thrust than in a hover: how much is
+      to be measured on the real drone (phase 21).
+  96. The weakest eighth of the drawn X500s (thrust-to-weight below 1.40) has
+      almost no reserve: its schedule is the weakest drone's, as before phase 20,
+      and nearly every crash is one of them. Slower schedules for them would be
+      safer; they were kept no slower than before.
+  97. Flying each drone at its own pace is harder to copy and, on some courses,
+      to fly: the teacher's copy before PPO finishes 49 % on random0 (97 % before)
+      and PPO wins it back (94.7 %), but on random4 the strongest third stays at
+      79 % (99 % before). More demonstrators (96 drones must now show every
+      thrust) or a reserve that depends on the course are to be tried.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's

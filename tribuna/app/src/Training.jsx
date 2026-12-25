@@ -1,7 +1,7 @@
 import { Button, Group, NativeSelect, NumberInput, Progress, SimpleGrid, Stack,
   Table, Text, TextInput, Title } from "@mantine/core";
 
-export const defaults={preset:"Standard",steps:30720,workers:0,seed:0,name:"",replace:false};
+export const defaults={preset:"Standard",steps:30720,workers:0,seed:0,name:"",replace:false,thrust:true};
 const numeric=n=>Number(n).toLocaleString("en-US");
 const clock=s=>s==null?"—":Math.floor(s/60)+"m "+Math.floor(s%60)+"s";
 const rows=[
@@ -16,6 +16,14 @@ function value(data,key) {
   return ["seconds","clearance"].includes(key)?x.toFixed(3):x;
 }
 
+// The drones by thirds of thrust (runs from phase 20 on): whether the strong
+// ones fly faster, which a mean over all of them hides.
+const names=["Weakest","Middle","Strongest"];
+function third(part) {
+  if(!part || !part.n) return "—";
+  return (100*part.finished/part.n).toFixed(0)+"%"+(part.seconds==null?"":" · "+part.seconds.toFixed(2)+" s");
+}
+
 function Comparison({data}) {
   return <>
     <Text size="sm">{data.validation_size} validation drones for selection · {data.measured} for measurement · {data.recorded} recorded</Text>
@@ -25,6 +33,10 @@ function Comparison({data}) {
       <Table.Tbody>{rows.map(([label,key])=><Table.Tr key={key}>
         <Table.Td>{label}</Table.Td><Table.Td>{value(data.teacher,key)}</Table.Td>
         <Table.Td>{value(data.policy,key)}</Table.Td>
+      </Table.Tr>)}
+      {data.teacher.thirds && data.policy.thirds && names.map((name,i)=><Table.Tr key={name}>
+        <Table.Td>{name} third by thrust</Table.Td><Table.Td>{third(data.teacher.thirds[i])}</Table.Td>
+        <Table.Td>{third(data.policy.thirds[i])}</Table.Td>
       </Table.Tr>)}</Table.Tbody>
     </Table>
     <Text size="xs" c="dimmed">Time and clearance use successful laps. The selected agent has {numeric(data.agent_steps)} steps of its own.</Text>
@@ -43,7 +55,8 @@ function Result({data,act,which}) {
     <Text size="xs" c="dimmed" style={{overflowWrap:"anywhere"}}>{data.folder||data.target}</Text>
     {data.error && <Text c="red" style={{whiteSpace:"pre-wrap"}}>{data.error}</Text>}
     {data.total>0 && <>
-      <Text size="sm">{data.drone} · {data.course} · {data.workers} workers · seed {data.seed}</Text>
+      <Text size="sm">{data.drone} · {data.course} · {data.workers} workers · seed {data.seed}
+        {data.thrust!=null && (data.thrust?" · each drone at its own pace":" · every drone at the weakest's pace")}</Text>
       <Progress value={percent} animated={data.active} size="md"/>
       <Text size="sm">{percent.toFixed(1)}% · {numeric(data.steps)} / {numeric(data.total)} steps · {data.updates} / {data.total_updates} updates
         {data.stage==="ppo" && " · estimated PPO left "+clock(data.remaining)}</Text>
@@ -83,6 +96,9 @@ export default function Training({state,act,setState}) {
           data={[{label:"Automatic ("+options.automatic+")",value:"0"},...options.workers.map(String)]}
           onChange={e=>change({workers:Number(e.target.value)})}/>
         <NumberInput label="Seed" min={0} allowDecimal={false} value={settings.seed} onChange={seed=>change({seed})}/>
+        <NativeSelect label="Pace" value={settings.thrust===false?"weakest":"own"}
+          data={[{label:"Each drone's own (sees its thrust)",value:"own"},{label:"The weakest drone's (as before)",value:"weakest"}]}
+          onChange={e=>change({thrust:e.target.value==="own"})}/>
         <TextInput label="Run name" placeholder="Use drone and course" value={settings.name} onChange={e=>change({name:e.target.value})}/>
         <NativeSelect label="Destination" value={settings.replace?"replace":"new"}
           data={[{label:"Create new run",value:"new"},{label:"Replace existing run",value:"replace"}]}

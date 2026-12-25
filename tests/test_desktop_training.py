@@ -65,6 +65,9 @@ def test_new_and_replace(tmp_path, monkeypatch):
     assert calls[0][0][0].name == "test run_002"
     assert calls[0][1]["steps"] == options()["presets"]["Standard"]
     assert calls[0][1]["workers"] == options()["automatic"]
+    assert calls[0][1]["thrust"] is True  # each drone at its own pace (phase 20)
+    app.command("start", dict(config, thrust=False))
+    assert calls.pop()[1]["thrust"] is False
     config.update(replace=True)
     app.window.create_confirmation_dialog = lambda *_: False
     app.command("start", config)
@@ -97,6 +100,7 @@ def test_train_watch_and_export(tmp_path, monkeypatch):
             page.get_by_label("Budget").select_option("Custom")
             page.get_by_label("Requested steps").fill("1")
             page.get_by_label("Workers").select_option("2")
+            page.get_by_label("Pace").select_option("own")
             page.get_by_text("Start training", exact=True).click()
             page.get_by_text("Watch live", exact=True).click(timeout=60000)
             page.wait_for_function(
@@ -107,6 +111,8 @@ def test_train_watch_and_export(tmp_path, monkeypatch):
             page.get_by_text("Training · Completed", exact=True).first.wait_for(
                 timeout=300000
             )
+            page.get_by_text("Strongest third by thrust", exact=True).wait_for()
+            assert page.get_by_text("each drone at its own pace").count() == 1
             assert not errors
             browser.close()
         folder = app.published

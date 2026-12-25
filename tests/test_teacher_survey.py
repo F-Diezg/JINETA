@@ -23,9 +23,11 @@ def test_the_survey_writes_a_row_per_course_and_sums_them_up(
 ):
     """Two courses flown by two workers at once (phase 17): their rows in
     order, the same as one course flown here; each course's laps for the
-    viewer, its stages in order, and the copy in its world."""
+    viewer, its stages in order, and the copy in its world. (Every drone at the
+    weakest's pace, `--no-thrust`, whose copy flies most of so few drones.)"""
     argv = ["--courses", "1", "--drones", "4", "--drone", "drones/x500.yaml"]
     argv += ["--out", str(tmp_path), "--workers", "2", "--laps", "3"]
+    argv += ["--no-thrust"]
     monkeypatch.setattr(sys, "argv", ["teacher_survey", *argv])
     teacher_survey.main()
     with open(tmp_path / "survey.csv", encoding="ascii") as file:
@@ -42,7 +44,7 @@ def test_the_survey_writes_a_row_per_course_and_sums_them_up(
     # The first course again, in this process, without laps: the same row.
     job = teacher_survey.Job(
         "drones/x500.yaml", "first", load_course(COURSE_FILE),
-        tmp_path / "again", 4, 7, True, 0,
+        tmp_path / "again", 4, 7, True, 0, False,
     )  # fmt: skip
     again = teacher_survey.teach_one(job)
     for key in ("teacher_share", "teacher_s", "copy_share", "copy_s"):

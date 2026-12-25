@@ -31,7 +31,7 @@ def test_the_drone_stands_on_the_start():
         "preview": True,
         "drone": "X500",
         "plan": "the teacher's path 18.7 m to the finish, 6.55 s for the weakest "
-        "drawn X500",
+        "drawn X500, 4.84 s for the strongest",
     }
     assert recording.courses == (COURSE,) and recording.steps == 0
     (lap,) = recording.laps

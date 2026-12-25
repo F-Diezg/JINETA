@@ -523,17 +523,26 @@ def teacher_schedule(plan: CoursePath, budget: Budget) -> Schedule:
     return Schedule(plan, budget, rest=plan.finish_s + run / 2)
 
 
-def plan_words(course: Course, drone: Drone) -> tuple[np.ndarray | None, str]:
+def plan_words(
+    course: Course, drone: Drone, thrust: bool = True
+) -> tuple[np.ndarray | None, str]:
     """(Phase 17: what a preview and `taller train` say before flying.) The
     teacher's path through the course for the drone (points to draw)
     and a line about it: its length and its schedule's lap time, or why the
-    course is refused (no path)."""
+    course is refused (no path). With `thrust` (phase 20: the drones flown each at
+    its own pace), the strongest drone's lap time too."""
     try:
         plan = plan_path(course, drone.profile)
     except PlanError as error:
         return None, f"refused: {error}"
     schedule = teacher_schedule(plan, Budget.of(drone))
-    return plan.polyline(), (
+    words = (
         f"the teacher's path {plan.finish_s:.1f} m to the finish, "
         f"{schedule.finish_time:.2f} s for the weakest drawn {drone.name}"
     )
+    if thrust:
+        _, strongest = thrust_span(drone.profile, drone.ranges)
+        most = float(scheduled_thrust(strongest, schedule.budget.thrust_high))
+        fastest = teacher_schedule(plan, replace(schedule.budget, thrust_high=most))
+        words += f", {fastest.finish_time:.2f} s for the strongest"
+    return plan.polyline(), words
