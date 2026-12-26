@@ -64,9 +64,9 @@ from jineta.picadero.recording import (
     write_recording,
 )
 from jineta.picadero.teacher import (
-    DEMONSTRATORS,
     TEACHER_SEED,
     AutoTeacher,
+    demonstrators,
     learn,
     teach,
     teacher_lab,
@@ -165,7 +165,7 @@ def teach_one(job: Job) -> dict:
         teacher_laps = Recording(0, (job.course,), shape, laps, info, paths)
         write_recording(job.folder / TEACHER / LAPS_FOLDER, f"{0:012d}", teacher_laps)
     try:
-        demo = CourseEnv(job.course, n=DEMONSTRATORS, **effects)
+        demo = CourseEnv(job.course, n=demonstrators(realism), **effects)
         agent = teach(demo, seed=job.seed + TEACHER_SEED)
     except ValueError as error:  # no demonstration finished
         row.update(refused=str(error), seconds=round(time.perf_counter() - begin))

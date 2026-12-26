@@ -131,7 +131,7 @@ flowchart LR
   K --> P[path through the gates<br/>clear by the drone's reach]
   P --> S[schedules from the weakest<br/>to the strongest drawn drone]
   S --> T[teacher: the drone's own<br/>loops, PX4's gains]
-  T -->|96 drawn drones| I[policy copies it]
+  T -->|384 drawn drones| I[policy copies it]
   I --> R[PPO refines it<br/>randomised lab, PX4's rate loop]
   R --> M[measured on 256<br/>drones never flown]
   M --> V[tribuna: watch it]

@@ -3230,7 +3230,28 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    measures a policy against one of before on the same drones (the measure agreed,
    and what it does when told a wrong thrust); its tests (4). README,
    `riendas/SITL.md`, `riendas/FIRST_FLIGHTS.md`.
-7. **Close the phase**, once the author's long trainings are seen.
+7. ✅ **More drones to copy from** (added in December 2026, agreed with the
+   author): the teacher flies 384 drones for its copy where each flies at its
+   own pace (`PACED_DEMONSTRATORS`, `demonstrators`), 96 as before with
+   `--no-thrust`; PPO's drones stay 96. The author's survey (2 drones, 21
+   courses, PPO on 6 with 737,280 steps, 256 drones) had found the X500 far
+   below the 2 points agreed, the Iris above:
+   | mean of the 6 courses, after PPO | X500 | lap | Iris |
+   |---|---|---|---|
+   | as before (`--no-thrust`) | 94.3 % | 6.83 s | 91.2 % |
+   | with the thrust, 96 demonstrators | 83.9 % | 6.41 s | 93.3 % |
+   | the same with four times the steps | 95.6 % | 6.34 s | |
+   | with the thrust, 384 (Claude's workspace, 512 drones) | 96.4 % | 6.31 s | |
+
+   The teacher was not to blame (94.0 to 92.6 % over the 21 courses): its copy
+   was (81.0 to 76.4 %, 97 to 49 % on random0). The copy alone, 256 drones, mean of
+   random0, random2, random4 and the first course over seeds 0 to 2: 78 % of
+   96 demonstrators, 85 % of 192, 88 % of 384, for 20 s more. After PPO, with a
+   second seed on those four courses: 95.3 % of 384, 86.8 % of 96, 87.1 % as
+   before. The Iris, on two courses: random0 96.5 %, random4 81.6 and 85.2 %
+   (loose end 98). To be confirmed by the author's survey. Tests (1). 4
+   mistakes, 4 caught.
+8. **Close the phase**, once the author's trainings are seen.
 
 Outside the phase: loose end 90 (more drones with fewer steps: two changes at
 once could not be told apart), a new demo video, a graphical option in the app
@@ -3260,6 +3281,9 @@ in one delivery):
   policies of before stay.
 - **PPO's recipe stays**: a dearer crash looked like a cure with one seed and was
   worse with the next. No recipe is changed on one training of each.
+- **384 drones demonstrate, not 96** (step 7), after the X500 lost 10 points on the
+  author's six courses: a better copy costs 20 s, the other cure (four times the
+  steps of PPO) 11 minutes a course. Seen with two seeds before it was changed.
 
 Phase 19 (Windows app, plan accepted by the author after `b5441a7`).
 These are design decisions. Completion is tracked in section 5.
@@ -5234,7 +5258,8 @@ Phase 6c (Kalman filter):
     record, report, realism)` (the whole recipe, section 3),
     `teacher_lab(drone)`, `TEACHER_PPO`, `TEACHER_EXPLORATION`,
     `TEACHER_WEIGHTS`, `DEMONSTRATORS` (96), `TEACHER_SEED` (17),
-    `MEASURE_SEED` (12345).
+    `MEASURE_SEED` (12345); phase 20: `demonstrators(realism)`,
+    `PACED_DEMONSTRATORS` (384).
   - `gymnasium_adapter.py` — `CourseGymEnv(course, **env)` (`gymnasium.Env`,
     one drone), `CourseVectorEnv(course, n, **env)` (`VectorEnv`, same-step
     autoreset), `to_box`, `EPISODE_KEYS`. Needs Gymnasium; nothing imports it.
@@ -6486,11 +6511,13 @@ Phase 6c (Kalman filter):
       almost no reserve: its schedule is the weakest drone's, as before phase 20,
       and nearly every crash is one of them. Slower schedules for them would be
       safer; they were kept no slower than before.
-  97. Flying each drone at its own pace is harder to copy and, on some courses,
-      to fly: the teacher's copy before PPO finishes 49 % on random0 (97 % before)
-      and PPO wins it back (94.7 %), but on random4 the strongest third stays at
-      79 % (99 % before). More demonstrators (96 drones must now show every
-      thrust) or a reserve that depends on the course are to be tried.
+  97. (Closed in phase 20, step 7.) Flying each drone at its own pace is harder
+      to copy: of 96 demonstrators the copy depended on the draw, and a short PPO
+      did not win it back. The teacher flies 384 now.
+  98. The strongest third of the drawn Iris still crashes on random4: 62 and 68 %
+      of it finish after PPO with 384 demonstrators (two seeds; 81.6 and 85.2 %
+      of all, 91 % as before phase 20 with one seed). A reserve that depends on
+      the course is to be tried.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's

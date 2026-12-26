@@ -360,8 +360,8 @@ def teach(env: CourseEnv, seed: int = 0, noise: float = 0.06) -> Agent:
 # From a course and a drone to a policy, as `train_realism --teacher`,
 # `teacher_survey` and `taller train` run it: the drone's randomised lab over
 # PX4's rate loop (`RANDOMISED_PX4_LAB` with the drone file's ranges and PX4
-# parameters), the copy of the teacher flying 96 drones of it, then PPO with
-# the other assistant's settings (phase 15b), the same for every drone and
+# parameters), the copy of the teacher flying `demonstrators` drones of it, then
+# PPO with the other assistant's settings (phase 15b), the same for every drone and
 # course: rollouts of 320 commands (6.4 s), the normaliser fixed, the policy's
 # spread 0.035, a time weight of 1.5 against a crash of 12 and 1 per metre
 # flown after the finish, an evaluation every 4 updates on 64 drawn drones,
@@ -377,7 +377,13 @@ TEACHER_PPO = PPOSettings(
 )
 TEACHER_EXPLORATION = 0.035  # the policy's spread when PPO starts
 TEACHER_WEIGHTS = replace(TRAINING_WEIGHTS, time=1.5, crash=12.0, overrun=1.0)
-DEMONSTRATORS = 96  # drones the teacher flies for its copy
+DEMONSTRATORS = 96  # drones the teacher flies for its copy, and PPO's
+# Each drone at its own pace, the copy has a lap to learn for every thrust, not one
+# for all: of 96 drones it learned them badly, by the luck of the draw (the X500
+# on random0: 49 % of 256 drawn drones finished with one seed, 88 to 93 % with
+# three others), and a short PPO did not win it back. Of 384 (phase 20, step 7),
+# 96 to 97 % with the same four.
+PACED_DEMONSTRATORS = 384
 # The drawn drones a policy is measured on, never flown in training (which
 # judges with seed 0): `train_realism`'s 256 since phase 12.
 MEASURE_SEED = 12345
@@ -395,6 +401,13 @@ def teacher_lab(drone: Drone, thrust: bool = True) -> Realism:
     weakest's)."""
     lab = realism_for(drone, RANDOMISED_PX4_LAB)
     return replace(lab, hover_thrust_error=HOVER_THRUST_ERROR if thrust else None)
+
+
+def demonstrators(realism: Realism) -> int:
+    """How many drones the teacher flies for its copy: more in a lab that shows
+    the drones' hover thrust, where each flies at its own pace."""
+    paced = realism.hover_thrust_error is not None
+    return PACED_DEMONSTRATORS if paced else DEMONSTRATORS
 
 
 def learn(
@@ -423,7 +436,11 @@ def learn(
     path = plan_path(course, drone.profile).polyline()
     if agent is None:
         demo = CourseEnv(
-            course, n=DEMONSTRATORS, realism=realism, profile=drone.profile, stop=stop
+            course,
+            n=demonstrators(realism),
+            realism=realism,
+            profile=drone.profile,
+            stop=stop,
         )
         try:
             agent = teach(demo, seed=seed + TEACHER_SEED)

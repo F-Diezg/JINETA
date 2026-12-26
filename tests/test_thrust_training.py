@@ -12,6 +12,7 @@ from examples import teacher_survey
 from jineta.campo.course import load_course
 from jineta.doma.policy import Agent
 from jineta.escuadron.referee import CRASHED, FINISHED, TIMEOUT
+from jineta.picadero import teacher
 from jineta.picadero.drone import load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
@@ -36,6 +37,35 @@ def test_the_lab_shows_the_thrust_unless_told_not_to():
     assert teacher_lab(X500) == dataclasses.replace(
         before, hover_thrust_error=HOVER_THRUST_ERROR
     )
+
+
+def test_the_copy_has_more_drones_to_learn_every_pace_from(monkeypatch):
+    """384 drones demonstrate where each flies at its own pace, 96 where all fly
+    the weakest's (training as before), in the recipe and in the survey; PPO's
+    drones stay 96."""
+    asked, refined = [], []
+
+    def demonstrated(env, seed):
+        asked.append(env.n)
+        if len(asked) > 3:
+            raise ValueError("enough")
+        return Agent.create(4, 4, (4,), np.random.default_rng(0))
+
+    monkeypatch.setattr(teacher, "teach", demonstrated)
+    monkeypatch.setattr(teacher, "train", lambda *a, **k: refined.append(k["n"]))
+    teacher.learn(FIRST, X500, 1, "unused")
+    for thrust in (True, False):
+        lab = teacher_lab(X500, thrust)
+        teacher.learn(FIRST, X500, 1, "unused", realism=lab)
+    assert asked == [384, 384, 96] and refined == [96, 96, 96]
+    monkeypatch.setattr(teacher_survey, "teach", demonstrated)
+    short = dataclasses.replace(FIRST, time_limit=0.5)
+    for thrust in (True, False):
+        job = teacher_survey.Job(
+            "drones/x500.yaml", "first", short, None, 2, 7, True, 0, thrust
+        )
+        assert teacher_survey.teach_one(job)["refused"] == "enough"
+    assert asked[3:] == [384, 96]
 
 
 # ---- by thirds of thrust ---------------------------------------------------------
