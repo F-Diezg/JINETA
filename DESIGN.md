@@ -3378,11 +3378,24 @@ other.
   theorem); thrust T = C_T rho n^2 D^4 and torque from the propeller's table; the
   largest rotor speed from the motor and the battery; landing gear and hitbox from
   the geometry. While it is built: weight, thrust-to-weight, hover thrust.
-- Parts, what was found: Setuav/Studio (MIT, read at 4f812f5) is for fixed-wing
-  aircraft and a PySide6 program of its own: its ideas and its data serve, its code
-  hardly. Its package setuav-pythrust 0.4.2 (Apache 2.0) brings 7,880 motors and
-  441 APC propellers with their tables (0.6.0 and 0.7.0 do not). The motors do not
-  say where their numbers come from, and here every number has its source: each
+- **It leans on Setuav/Studio** (agreed; MIT, looked at in 4f812f5), a parametric
+  designer of fixed-wing aircraft in PySide6. Nothing for multirotors was found in
+  it, and its windows cannot go into Jineta's page, but its calculations are Python.
+  - **First step of the phase: read it properly**, which has not been done: mass,
+    centre of mass and inertia (`src/setuav_studio/utilities/mass_balance.py`,
+    `model/mass.py`), motor, propeller and battery
+    (`src/plugins/electrical_propulsion/`: `powertrain.py`, `propulsor.py`,
+    `battery.py`, `catalog.py`), anchors (`utilities/transform.py`). Then decide
+    with the author, piece by piece, what is adapted and what is written here.
+    Adapted code keeps its MIT notice and gets this project's tests.
+  - **Its way of working**: a tree of components, a panel with the properties of the
+    chosen one, a catalogue with a search box, parts that attach to anchors, and
+    results that follow every change.
+  - **Jineta's own**: the quadrotor's geometry, the 3D screen (on the course
+    editor's), the drone file and PX4's gains.
+- Catalogue: Studio's package setuav-pythrust 0.4.2 (Apache 2.0) brings 7,880 motors
+  and 441 APC propellers with their tables (0.6.0 and 0.7.0 do not). The motors do
+  not say where their numbers come from, and here every number has its source: each
   motor offered is checked against its maker's.
 - To decide at its start: the gains of PX4's rate loop for a drone nobody has tuned
   (they depend on its inertia and its rotors' torque; the hardest part), and
@@ -3404,6 +3417,12 @@ The roadmap after phase 20 (agreed with the author, December 2026):
   is the aim itself.
 - **The hangar starts with X quadrotors**, four or five sizes and a short list of
   parts; hexarotors and odd shapes later.
+- **The hangar leans on Setuav/Studio** for its calculations, its catalogue and its
+  way of working, after reading its code (phase 22's first step). Its interface is
+  not taken: Jineta stays a desktop app whose window is drawn with web technology
+  (WebView2, three.js). Moving to PySide6 would rebuild every screen for no function
+  missing today; to be thought over if drones are ever trained from camera images,
+  which would add a renderer, not another app.
 
 Phase 21 (the course editor; choices made by Claude, for the author to confirm
 once he has tried it):
