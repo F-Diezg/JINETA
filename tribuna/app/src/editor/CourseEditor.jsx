@@ -74,7 +74,7 @@ import {
 } from "./editor.js";
 
 // The space the panels take round the scene [px].
-const FREE = { left: 158, right: 268, top: 62, bottom: 76 };
+const FREE = { left: 146, right: 290, top: 62, bottom: 56 };
 
 export const KEYS =
   "Click a part of the palette and then the floor (Shift: keep placing), or drag it there · " +
@@ -126,11 +126,11 @@ function Palette({ placing }) {
   return (
     <aside className="panel palette" aria-label="Parts">
       <ScrollArea h="100%" type="auto" scrollbarSize={6}>
-        <div className="eyebrow">GATES</div>
+        <div className="group">Gates</div>
         <div className="tiles">
           {PARTS.map((p, k) => p.kind === "gate" && tile(p, k))}
         </div>
-        <div className="eyebrow">OBSTACLES</div>
+        <div className="group">Obstacles</div>
         <div className="tiles">
           {PARTS.map((p, k) => p.kind === "obstacle" && tile(p, k))}
         </div>
@@ -156,6 +156,17 @@ function Field({ label, unit = "m", value, min, max, step = 0.05, set }) {
       <Text size="xs" c="gray.4">
         {label}
       </Text>
+      <Slider
+        size="xs"
+        label={null}
+        thumbLabel={label}
+        min={min}
+        max={Math.max(max, min + step)}
+        step={step}
+        value={Math.min(Math.max(value, min), max)}
+        onChange={(v) => set(v, true)}
+        onChangeEnd={(v) => set(v, false)}
+      />
       <NumberInput
         size="xs"
         aria-label={label}
@@ -166,18 +177,6 @@ function Field({ label, unit = "m", value, min, max, step = 0.05, set }) {
         suffix={unit === "°" ? "°" : ` ${unit}`}
         decimalScale={4}
         hideControls
-      />
-      <Slider
-        className="slider"
-        size="xs"
-        label={null}
-        thumbLabel={label}
-        min={min}
-        max={Math.max(max, min + step)}
-        step={step}
-        value={Math.min(Math.max(value, min), max)}
-        onChange={(v) => set(v, true)}
-        onChangeEnd={(v) => set(v, false)}
       />
     </div>
   );
@@ -269,8 +268,8 @@ function RoomFields({ course }) {
     change({ room: { size: course.room.size.map((s, i) => (i === k ? v : s)) } }, live);
   return (
     <>
-      <Field label="Length (North)" value={course.room.size[0]} min={3} max={40} step={0.5} set={side(0)} />
-      <Field label="Width (East)" value={course.room.size[1]} min={3} max={40} step={0.5} set={side(1)} />
+      <Field label="Length, North" value={course.room.size[0]} min={3} max={40} step={0.5} set={side(0)} />
+      <Field label="Width, East" value={course.room.size[1]} min={3} max={40} step={0.5} set={side(1)} />
       <Field label="Height" value={course.room.size[2]} min={2} max={12} step={0.25} set={side(2)} />
       <Field label="Time limit" unit="s" value={course.time_limit} min={5} max={120} step={5} set={(v, live) => change({ time_limit: v }, live)} />
     </>
@@ -283,9 +282,9 @@ function Inspector({ course, selected }) {
     <div className="row" key={`${ref.kind}${ref.index}`} data-on={same(ref, selected) || undefined}>
       <button type="button" onClick={() => actions.select(ref)}>
         {ref.kind === "gate" ? (
-          <IconCircle size={14} color="#ff9f1c" />
+          <IconCircle size={14} color="#d99a3d" />
         ) : (
-          <IconCube size={14} color={ref.kind === "start" ? "#e8edf5" : "#6f8fb8"} />
+          <IconCube size={14} color={ref.kind === "start" ? "#d9dcde" : "#868e95"} />
         )}
         {nameOf(course, ref)}
       </button>
@@ -304,16 +303,16 @@ function Inspector({ course, selected }) {
   return (
     <aside className="panel inspector" aria-label="Selection">
       <ScrollArea h="100%" type="auto" scrollbarSize={6}>
-        <div className="eyebrow">{nameOf(course, part ? selected : null).toUpperCase()}</div>
+        <div className="group">{nameOf(course, part ? selected : null)}</div>
         {part ? (
           <PartFields course={course} part={part} selected={selected} />
         ) : (
           <RoomFields course={course} />
         )}
-        <div className="eyebrow">ORDER OF FLIGHT</div>
+        <div className="group">Order of flight</div>
         {row({ kind: "start", index: 0 })}
         {course.gates.map((_, index) => row({ kind: "gate", index }))}
-        {course.obstacles.length > 0 && <div className="eyebrow">OBSTACLES</div>}
+        {course.obstacles.length > 0 && <div className="group">Obstacles</div>}
         {course.obstacles.map((_, index) => row({ kind: "obstacle", index }))}
       </ScrollArea>
     </aside>
@@ -339,7 +338,7 @@ function Status({ state, course, act }) {
       <div className="words" role="status">
         {!verdict && <Text size="sm" c="dimmed">Checking…</Text>}
         {ready && (
-          <Text size="sm" c={flight ? undefined : "green.4"} lineClamp={2}>
+          <Text size="sm" c={flight ? undefined : "green.5"} lineClamp={2}>
             {flying
               ? `The teacher is flying 16 ${verdict.drone} drones…`
               : flight
@@ -348,7 +347,7 @@ function Status({ state, course, act }) {
           </Text>
         )}
         {problems.length > 0 && (
-          <ScrollArea.Autosize mah={48} type="auto">
+          <ScrollArea.Autosize mah={38} type="auto">
             {problems.map((text) => {
               const { refs, words } = problem(course, text);
               return (
@@ -386,7 +385,7 @@ function Status({ state, course, act }) {
 function Icon({ label, children, ...props }) {
   return (
     <Tooltip label={label}>
-      <ActionIcon size="lg" variant="default" aria-label={label} {...props}>
+      <ActionIcon size={30} variant="default" aria-label={label} {...props}>
         {children}
       </ActionIcon>
     </Tooltip>
@@ -492,7 +491,6 @@ export default function CourseEditor({ state: app, act, setState }) {
       <header className="panel bar">
         <TextInput
           key={`${doc.path}${course.name}`}
-          size="sm"
           className="name"
           aria-label="Course name"
           defaultValue={course.name}

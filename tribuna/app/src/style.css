@@ -1,11 +1,26 @@
 /* The page fills the window; the 3D scene sits under the panels. */
+:root {
+  --line: #383c40; /* every border */
+  --bench: #191b1d; /* behind the panels */
+  --panel: #1f2224;
+  /* A panel over the 3D scene, a hair short of opaque: under an opaque one across
+     the window Chrome skips a strip of the canvas, and took it from the wrong end
+     (seen in software rendering: the room cut at the bottom). */
+  --over: #1f2224fb;
+  --field: #2b2f32;
+  --quiet: #969b9f;
+  --chosen: #2a4256; /* the selected row */
+  --act: #6697bc;
+}
+
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #0b0f15;
+  background: #17191b;
+  font-variant-numeric: tabular-nums;
 }
 
 .scene {

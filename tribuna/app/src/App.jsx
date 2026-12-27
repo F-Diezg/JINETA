@@ -153,9 +153,9 @@ export default function App({ desktop = false }) {
   if (FILMING) return scene;
 
   return (
-    <AppShell header={{ height: 72, offset: false }} withBorder={false} padding={0}>
+    <AppShell header={{ height: 52, offset: false }} withBorder={false} padding={0}>
       {panels && !other && (
-        <AppShell.Header bg="transparent" p={12}>
+        <AppShell.Header bg="transparent">
           <TopBar snapshot={snapshot} act={act} preview={preview} />
         </AppShell.Header>
       )}

@@ -1,4 +1,4 @@
-import { AppShell, Button, Group, Modal, NavLink, Stack, Text, Title } from "@mantine/core";
+import { AppShell, Button, Group, Modal, NavLink, Table, Text, Title } from "@mantine/core";
 import { IconBook, IconChevronRight, IconDrone, IconFileCode, IconFolder, IconHome,
   IconPlayerPlay, IconRoute, IconStack2, IconWaveSine } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
@@ -23,34 +23,38 @@ function navigate(name) {
 }
 
 function Home({ state, act }) {
-  return <Stack gap="xl">
-    <section className="hangar">
-      <svg viewBox="0 0 360 200" aria-hidden="true">
-        <path d="M12 142 C70 144 64 46 132 46 S186 160 249 148 S265 40 347 42"
-          fill="none" stroke="#f5f1d6" strokeWidth="2" strokeDasharray="5 6" />
-        {[[65,103,30],[135,46,-7],[223,147,-15],[291,83,27]].map(([x,y,a]) =>
-          <g key={x} transform={"translate("+x+" "+y+") rotate("+a+") skewY(-21)"}>
-            <rect x="-14" y="-25" width="31" height="50" fill="#ff9f1c15" stroke="#ff9f1c" strokeWidth="4"/>
-          </g>)}
-        <circle cx="12" cy="142" r="6" fill="#4fb3ff"/><circle cx="347" cy="42" r="6" fill="#3ddc84"/>
-      </svg>
-      <div className="eyebrow">INDOOR FLIGHT LAB</div>
-      <Title order={1} size={34} mt="xs">Plan your next flight</Title>
-      <Text c="gray.4" mt="xs">Build a course and see a drone fly it.</Text>
-      <Group mt="xl"><Button onClick={() => act("Course")}>Build a course</Button>
-        <Button variant="default" onClick={() => act("Builder")}>Open Builder</Button>
-        <Button variant="default" onClick={() => act("open")}>Open run</Button></Group>
+  const { course,drone }=state.documents ?? {};
+  const start=[
+    [IconStack2,"Build a course","Gates and obstacles in a 3D room","Course"],
+    [IconFileCode,"Open Builder","The course and the drone as text","Builder"],
+    [IconWaveSine,"Train a policy","For the course and the drone open now","Training"],
+    [IconPlayerPlay,"Open run","Watch a training's laps and its results","open"],
+  ];
+  return <div className="home">
+    <section>
+      <Title order={5}>Start</Title>
+      {start.map(([Icon,label,words,action])=>
+        <NavLink component="button" key={label} leftSection={<Icon size={20} stroke={1.5}/>} label={label}
+          description={words} onClick={()=>act(action)}/>)}
+      <Title order={5} mt="xl">Open now</Title>
+      <Table withRowBorders={false} verticalSpacing={4}><Table.Tbody>
+        <Table.Tr><Table.Td c="dimmed" w={80}>Course</Table.Td><Table.Td>{course?.name}{course?.dirty && " *"}</Table.Td></Table.Tr>
+        <Table.Tr><Table.Td c="dimmed">Drone</Table.Td><Table.Td>{drone?.name}{drone?.dirty && " *"}</Table.Td></Table.Tr>
+      </Table.Tbody></Table>
     </section>
-    <div><Group justify="space-between" mb="md"><Title order={3}>Recent files</Title>
-      <Button variant="subtle" color="gray" leftSection={<IconFolder size={17}/>}
-        title={state.root} onClick={() => act("workspace")}>Choose workspace</Button></Group>
+    <section>
+      <Title order={5}>Recent files</Title>
       {state.recent?.length ? state.recent.map((file,i) =>
-        <NavLink key={i} label={file.name} description={file.kind + (file.exists ? "" : " · missing")}
+        <NavLink component="button" key={i} label={file.name} description={file.kind + (file.exists ? "" : ", missing")}
           rightSection={<IconChevronRight size={16}/>} onClick={() => act("recent", i)}/>)
-        : <Text className="sheet" c="dimmed">Courses, drones and runs you open will appear here.</Text>}
-      <Text mt="md" size="xs" c="dimmed">{state.root}</Text>
-    </div>
-  </Stack>;
+        : <Text size="sm" c="dimmed" py="sm">Courses, drones and runs you open will appear here.</Text>}
+      <Group mt="xl" justify="space-between" wrap="nowrap">
+        <Text size="xs" c="dimmed" style={{overflowWrap:"anywhere"}}>{state.root}</Text>
+        <Button variant="default" leftSection={<IconFolder size={16}/>}
+          onClick={() => act("workspace")}>Choose workspace</Button>
+      </Group>
+    </section>
+  </div>;
 }
 
 // Menus and buttons take the same route through Python. Queue native dialogs.
@@ -118,15 +122,15 @@ export default function Desktop() {
       <Text style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{dialog?.[1]}</Text>
     </Modal>
     {screen === state.view ? <Viewer key={state.revision} {...props}/> :
-    <AppShell navbar={{ width:190, breakpoint:0 }} className="desktop">
-      <AppShell.Navbar p="md" bg="#101620">
-        <Group mb={36} mt="xs" gap="xs"><IconDrone color="#ff9f1c" size={30}/><Title order={2}>Jineta</Title></Group>
-        {Object.entries(screens).map(([name,Icon]) => <NavLink key={name}
-          active={screen===name} label={name} leftSection={<Icon size={20}/>} onClick={() => act(name)}/>)}
-        <NavLink mt="auto" leftSection={<IconBook size={20}/>} label="Guide" onClick={() => act("Guide")}/>
+    <AppShell navbar={{ width:76, breakpoint:0 }} className="desktop">
+      <AppShell.Navbar className="rail">
+        <div className="mark"><IconDrone size={24} stroke={1.5}/><Title order={6}>Jineta</Title></div>
+        {Object.entries(screens).map(([name,Icon]) => <NavLink component="button" key={name}
+          active={screen===name} label={name} leftSection={<Icon size={20} stroke={1.5}/>} onClick={() => act(name)}/>)}
+        <NavLink component="button" mt="auto" leftSection={<IconBook size={20} stroke={1.5}/>} label="Guide" onClick={() => act("Guide")}/>
       </AppShell.Navbar>
       <AppShell.Main>{screen==="Course" ? <CourseEditor {...props}/> : <div className="desk">
-        <Title mb="xl" order={2}>{screen}</Title>
+        <Title className="head" order={4}>{screen}</Title>
         {screen==="Training" && <Training {...props}/>}
         {screen==="Builder" && <Builder {...props}/>}
         {screen==="Home" && <Home {...props}/>}
@@ -145,10 +149,11 @@ function Viewer({ act,state }) {
     <App desktop/>
     <Group className="viewer-links" gap={4}>
       <Button variant="default" size="xs" onClick={() => act("Home")}>Home</Button>
+      <Button variant="default" size="xs" onClick={() => act("Course")}>Course</Button>
       <Button variant="default" size="xs" onClick={() => act("Builder")}>Builder</Button>
       <Button variant="default" size="xs" onClick={() => act("Training")}>Training</Button>
       <Button variant="default" size="xs" onClick={()=>act("Controls")}>Keys</Button>
-      {state.job?.active && <Text size="xs" c="orange" bg="#101620" p={5}>
+      {state.job?.active && <Text size="xs" c="steel.3">
         {state.job.stage==="ppo" ? "PPO "+state.job.updates+"/"+state.job.total_updates : state.job.stage}
       </Text>}
       {state.view==="Run" && state.hasRun &&

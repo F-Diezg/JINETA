@@ -560,7 +560,7 @@ export default function EditorScene({ free }) {
       }}
     >
       <color attach="background" args={[COLORS.background]} />
-      <hemisphereLight args={[0xc9d8ff, 0x1a1e26, 1.4]} position={UP} />
+      <hemisphereLight args={[0xffffff, 0x2c2c2c, 1.5]} position={UP} />
       <Sun room={room} />
       <Room room={room} />
       <Moving target={start}>

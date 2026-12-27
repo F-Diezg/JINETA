@@ -46,7 +46,7 @@ def main() -> None:
             width=1440,
             height=900,
             min_size=(960, 680),
-            background_color="#0b0f15",
+            background_color="#17191b",
         )
         desktop = Desktop(window, workspace, source)
         window.events.closing += desktop.closing

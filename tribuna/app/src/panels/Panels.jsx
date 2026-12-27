@@ -35,10 +35,9 @@ import { useEffect, useState } from "react";
 
 import { COLORS, css } from "../theme.js";
 
-const GLASS = {
-  backdropFilter: "blur(10px)",
-  background: "rgba(14, 19, 27, 0.82)",
-};
+const DOCKED = { background: "var(--over)", borderColor: "var(--line)" };
+export const BAR = 52; // [px] the bar on top; the side panels start under it
+export const FOOT = 34; // [px] the strip at the bottom
 const REFRESH = 125; // [ms] between the panels' readings of the engine
 
 /** The engine's snapshot, read again every REFRESH. */
@@ -77,12 +76,10 @@ function Button({ label, keys, onClick, children }) {
 /** The bar on top: the name, the transport, the recording and the lap clock. */
 export function TopBar({ snapshot, act, preview }) {
   return (
-    <Paper id="top" withBorder shadow="md" px="md" py={8} style={GLASS}>
-      <Group gap="lg" wrap="nowrap">
+    <Paper id="top" radius={0} h={BAR} px="sm" style={{ ...DOCKED, borderBottom: "1px solid var(--line)" }}>
+      <Group gap="lg" wrap="nowrap" h="100%">
         <Group gap={8} wrap="nowrap">
-          <Title order={4} fw={800} lts={2}>
-            JINETA
-          </Title>
+          <Title order={4}>Jineta</Title>
           <Badge variant="light">{preview ? "preview" : "run"}</Badge>
         </Group>
         {preview ? (
@@ -181,15 +178,14 @@ export function LapPanel({ snapshot }) {
   return (
     <Paper
       id="hud"
-      withBorder
-      shadow="md"
+      radius={0}
       p="sm"
       pos="fixed"
-      left={12}
-      top={84}
-      bottom={52}
-      w={330}
-      style={{ ...GLASS, display: "flex", flexDirection: "column" }}
+      left={0}
+      top={BAR}
+      bottom={FOOT}
+      w={310}
+      style={{ ...DOCKED, borderRight: "1px solid var(--line)", display: "flex", flexDirection: "column" }}
     >
       <Stack gap={2} mb="xs">
         {lines.map((line) => (
@@ -231,8 +227,7 @@ export function LapPanel({ snapshot }) {
               px={6}
               data-lap={lap.state}
               style={{
-                borderRadius: 6,
-                background: k === 0 ? "rgba(255,255,255,0.06)" : undefined,
+                background: k === 0 ? "var(--field)" : undefined,
               }}
             >
               <Dot state={lap.state} />
@@ -283,12 +278,13 @@ export function Help({ preview }) {
       id="help"
       gap="xs"
       pos="fixed"
-      bottom={5}
-      left={12}
-      right={12}
-      justify="center"
-      wrap="wrap"
-      style={{ rowGap: 1 }}
+      bottom={0}
+      left={0}
+      right={0}
+      h={FOOT}
+      px="sm"
+      wrap="nowrap"
+      style={{ ...DOCKED, borderTop: "1px solid var(--line)", overflow: "hidden", whiteSpace: "nowrap" }}
     >
       {keysShown.map(([keys, words]) => (
         <Group key={keys} gap={4} wrap="nowrap">
@@ -313,13 +309,12 @@ export function Waiting() {
   return (
     <Paper
       withBorder
-      shadow="lg"
       px="lg"
       py="md"
       pos="fixed"
       top="45%"
       left="50%"
-      style={{ ...GLASS, transform: "translate(-50%, -50%)" }}
+      style={{ ...DOCKED, transform: "translate(-50%, -50%)" }}
     >
       <Group gap="sm">
         <Loader size="sm" />

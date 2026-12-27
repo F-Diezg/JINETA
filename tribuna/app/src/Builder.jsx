@@ -31,7 +31,7 @@ export default function Builder({ state, act, setState }) {
   }
   return <Stack>
     <Group justify="space-between">
-      <SegmentedControl data={Object.keys(documents).map(k=>({value:k,label:
+      <SegmentedControl style={{border:"1px solid var(--line)"}} data={Object.keys(documents).map(k=>({value:k,label:
         k[0].toUpperCase()+k.slice(1)+(documents[k].dirty?" *":"")}))}
         value={kind} onChange={kind=>setState(old=>({...old,kind}))}/>
       <Group gap={6}>

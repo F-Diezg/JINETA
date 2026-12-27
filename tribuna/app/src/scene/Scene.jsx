@@ -173,7 +173,7 @@ export default function Scene({ engine, filming = false }) {
       }}
     >
       <color attach="background" args={[COLORS.background]} />
-      <hemisphereLight args={[0xc9d8ff, 0x1a1e26, 1.4]} position={UP} />
+      <hemisphereLight args={[0xffffff, 0x2c2c2c, 1.5]} position={UP} />
       {course && <Sun room={course.room} />}
       {course && (
         <Course key={course.id} data={course} onDrawn={(id) => (engine.drawnCourse = id)} />

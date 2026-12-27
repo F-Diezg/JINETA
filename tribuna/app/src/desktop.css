@@ -1,53 +1,65 @@
-.desktop main { height:100dvh; overflow:auto; color:#e8edf5; }
-.desktop nav button, .desktop .mantine-NavLink-root { border-radius:8px; margin-bottom:5px; }
-.desk { margin:auto; max-width:1100px; padding:36px 4%; }
-.sheet, .hangar { border:1px solid #293648; border-radius:14px; padding:22px; background:#121a25; }
-.hangar { position:relative; isolation:isolate; padding:36px 4%; overflow:hidden;
-  background:linear-gradient(90deg,#182434 42%,transparent),repeating-linear-gradient(#253042 0 1px,transparent 1px 26px),
-  repeating-linear-gradient(90deg,#253042 0 1px,#151e2b 1px 26px); }
-.hangar svg { position:absolute; right:3%; width:42%; top:50%; transform:translateY(-50%); z-index:-1; }
-.eyebrow { font:600 12px monospace; letter-spacing:2px; color:#ffad43; }
-.viewer-links { position:fixed; z-index:120; bottom:10px; left:50%; transform:translateX(-50%); }
-.code { display:grid; grid-template-columns:58px 1fr; grid-template-rows:100%; height:clamp(265px,47vh,600px); overflow:hidden;
-  border:1px solid #293648; border-radius:10px; background:#0f151e; }
-.code:focus-within { border-color:#6784a4; }
-.code pre, .code textarea { grid-area:1/2; min-width:0; margin:0; padding:14px; white-space:pre;
-  font:14px/22px Consolas,monospace; color:#f5ddbd; font-variant-ligatures:none; overflow:hidden; }
-.code pre:first-child { grid-column:1; text-align:right; color:#8295af; background:#151e2b; }
-.code b { color:#74c0fc; font-weight:normal; }
-.code i { color:#8eb29b; font-style:normal; }
+/* The desktop program: a rail of screens, and flat panels docked to the edges. */
+.desktop main { height:100dvh; overflow:auto; color:#d9dcde; background:var(--bench); }
+.rail { background:var(--panel); border-color:var(--line); }
+.rail .mark { height:52px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+  border-bottom:1px solid var(--line); }
+.rail .mantine-NavLink-root { flex-direction:column; gap:3px; padding:9px 0 8px; border-left:2px solid transparent; }
+.rail .mantine-NavLink-root[data-active] { border-left-color:var(--act); background:var(--field); color:#fff; }
+.rail .mantine-NavLink-section { margin:0; }
+.rail .mantine-NavLink-body { flex:none; }
+.rail .mantine-NavLink-label { font-size:11px; line-height:14px; }
+.desk { max-width:1080px; padding:0 24px 24px; }
+.desk .head { height:51px; line-height:51px; margin:0 -24px 20px; padding:0 24px; }
+.desk .head::after { content:""; position:absolute; left:76px; right:0; top:51px; border-bottom:1px solid var(--line); }
+.home { display:grid; grid-template-columns:minmax(280px,5fr) 7fr; gap:40px; }
+.home h5 { padding-bottom:7px; border-bottom:1px solid var(--line); }
+.home .mantine-NavLink-root { border-bottom:1px solid #2b2f32; padding:9px 6px; }
+.sheet { border:1px solid var(--line); padding:16px; background:var(--panel); }
+.viewer-links { position:fixed; z-index:120; bottom:0; left:0; right:0; height:34px; padding:0 8px;
+  background:var(--over); border-top:1px solid var(--line); }
+.code { display:grid; grid-template-columns:52px 1fr; grid-template-rows:100%; height:clamp(265px,58vh,760px); overflow:hidden;
+  border:1px solid var(--line); background:#131516; }
+.code:focus-within { border-color:var(--act); }
+.code pre, .code textarea { grid-area:1/2; min-width:0; margin:0; padding:10px 14px; white-space:pre;
+  font:13px/20px Cascadia Mono,Consolas,monospace; color:#d9dcde; font-variant-ligatures:none; overflow:hidden; }
+.code pre:first-child { grid-column:1; padding:10px 10px 10px 0; text-align:right; color:#73787c; background:var(--bench); }
+.code b { color:#85adcb; font-weight:normal; }
+.code i { color:#7f9a86; font-style:normal; }
 .code textarea { border:0; outline:none; resize:none; width:100%; background:transparent; color:transparent;
   caret-color:white; overflow:auto; }
-.code textarea::selection { background:#ffd48145; color:transparent; }
-/* The course editor (phase 21): panels over the 3D scene. */
+.code textarea::selection { background:#6697bc66; color:transparent; }
+/* The course editor (phase 21): panels docked round the 3D scene. */
 .editor { position:relative; height:100dvh; overflow:hidden; user-select:none; }
 .editor .stage { position:absolute; inset:0; }
 .editor .stage[data-placing] { cursor:crosshair; }
-.editor .panel { position:absolute; z-index:10; background:#101620e8; border:1px solid #293648; border-radius:12px; }
-.editor .bar { left:10px; right:10px; top:8px; height:50px; padding:0 8px; display:flex; align-items:center; gap:6px; }
-.editor .palette { left:10px; top:66px; bottom:78px; width:140px; padding:8px 4px 8px 8px; }
-.editor .inspector { right:10px; top:66px; bottom:78px; width:250px; padding:8px 4px 8px 12px; }
-.editor .status { left:10px; right:10px; bottom:8px; height:62px; padding:0 12px; display:flex; align-items:center; gap:8px; }
-.editor .status .words { flex:1; min-width:0; }
-.editor .eyebrow { margin:10px 0 6px; }
-.editor .tiles { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding-right:9px; }
-.tile { display:flex; flex-direction:column; align-items:center; gap:2px; padding:5px 0; font-family:inherit; font-size:11px; line-height:13px;
-  color:#c9d3e0; background:#182130; border:1px solid #293648; border-radius:8px; cursor:grab; touch-action:none; }
-.tile svg { width:34px; height:34px; fill:none; stroke:#8fa9c9; stroke-width:2.2; stroke-linejoin:round; }
-.tile.gate svg { stroke:#ff9f1c; stroke-width:3.2; }
-.tile:hover { background:#203047; }
-.tile[data-on] { border-color:#ff9f1c; background:#33261a; }
-.editor .inspector .mantine-Group-root { padding-right:10px; }
-.editor .field { display:grid; grid-template-columns:1fr 92px; align-items:center; padding:0 10px 6px 0; }
-.editor .field .slider { grid-column:1/3; margin:5px 4px 2px; }
-.editor .row { display:flex; align-items:center; margin-right:8px; border-radius:6px; }
-.editor .row[data-on] { background:#25344a; }
-.editor .row > button:first-child { flex:1; display:flex; align-items:center; gap:8px; padding:4px 6px; text-align:left;
-  background:none; border:0; color:#dbe3ee; font-size:13px; cursor:pointer; }
-.editor .problem { display:block; width:100%; text-align:left; background:none; border:0; padding:1px 0; color:#ff8a8a;
-  font-size:13px; cursor:pointer; }
-.editor .hint { position:absolute; z-index:11; bottom:88px; left:50%; transform:translateX(-50%); padding:4px 12px;
-  background:#101620e8; border-radius:8px; }
+.editor .panel { position:absolute; z-index:10; background:var(--over); border:0 solid var(--line); }
+.editor .bar { left:0; right:0; top:0; height:52px; border-bottom-width:1px; padding:0 10px; display:flex; align-items:center; gap:6px; }
 .editor .bar > * { flex-shrink:0; }
-.editor .bar .name { flex:0 1 190px; min-width:70px; }
-@media (max-width:1150px) { .editor .bar .wide { display:none; } }
+.editor .bar .name { flex:0 1 200px; min-width:70px; }
+.editor .palette { left:0; top:52px; bottom:46px; width:136px; border-right-width:1px; padding:0 0 0 10px; }
+.editor .inspector { right:0; top:52px; bottom:46px; width:280px; border-left-width:1px; padding:0 0 0 12px; }
+.editor .status { left:0; right:0; bottom:0; height:46px; border-top-width:1px; padding:0 10px 0 12px; display:flex; align-items:center; gap:8px; }
+.editor .status .words { flex:1; min-width:0; }
+.editor .group { margin:12px 10px 7px 0; padding-bottom:5px; border-bottom:1px solid var(--line);
+  font:600 13px/16px Bahnschrift,Segoe UI,system-ui,sans-serif; }
+.editor .tiles { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding-right:10px; }
+.tile { display:flex; flex-direction:column; align-items:center; gap:1px; padding:5px 0; font-family:inherit; font-size:11px; line-height:13px;
+  color:#b9bdc0; background:transparent; border:1px solid transparent; border-radius:2px; cursor:grab; touch-action:none; }
+.tile svg { width:32px; height:32px; fill:none; stroke:#969b9f; stroke-width:1.6; stroke-linejoin:round; }
+.tile.gate svg { stroke:#d99a3d; }
+.tile:hover { background:var(--field); }
+.tile[data-on] { border-color:var(--act); background:var(--chosen); color:#fff; }
+.tile:focus-visible, .editor .row > button:focus-visible, .editor .problem:focus-visible { outline:2px solid var(--act); outline-offset:-2px; }
+.editor .inspector .mantine-Group-root { padding-right:10px; }
+.editor .field { display:grid; grid-template-columns:92px 1fr 72px; gap:12px; align-items:center; padding:0 10px 3px 0; }
+.editor .field input { height:24px; min-height:24px; padding:0 7px; text-align:right; background:var(--field); border-color:transparent; }
+.editor .field input:focus { border-color:var(--act); }
+.editor .row { display:flex; align-items:center; margin-right:10px; }
+.editor .row[data-on] { background:var(--chosen); }
+.editor .row > button:first-child { flex:1; display:flex; align-items:center; gap:8px; padding:3px 6px; text-align:left;
+  background:none; border:0; color:#d9dcde; font-size:13px; cursor:pointer; }
+.editor .problem { display:block; width:100%; text-align:left; background:none; border:0; padding:0; color:#ea847d;
+  font-size:13px; line-height:18px; cursor:pointer; }
+.editor .hint { position:absolute; z-index:11; bottom:58px; left:50%; transform:translateX(-50%); padding:4px 12px;
+  background:var(--panel); border:1px solid var(--line); }
+@media (max-width:1050px) { .editor .bar .wide { display:none; } }

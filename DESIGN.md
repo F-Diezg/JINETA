@@ -3424,6 +3424,19 @@ The roadmap after phase 20 (agreed with the author, December 2026):
   missing today; to be thought over if drones are ever trained from camera images,
   which would add a renderer, not another app.
 
+A sober look for the interface (asked for by the author, December 2026; on the
+branch `sober-ui` until he compares it):
+- **Mantine stays** (his choice): the look is its theme (`theme.js`), a few CSS
+  variables (`style.css`) and `desktop.css`. No new dependency, no function added or
+  taken away.
+- **As a CAD program**: neutral dark greys, square corners, thin lines, small type,
+  panels docked to the edges, one line for each number, a narrow rail of screens
+  that leaves the room to the scene. Home says what can be done and what is open.
+- **Colour only where it means something**: steel blue for what is selected or acts,
+  amber for the gates, green and red for how a lap ended.
+- **Windows's own typefaces**, so nothing is loaded: Segoe UI, and Bahnschrift (its
+  DIN) for titles. Claude's workspace has neither: seen there with others.
+
 Phase 21 (the course editor; choices made by Claude, for the author to confirm
 once he has tried it):
 - **Inside the app, on its own page**: no new dependency (three.js,

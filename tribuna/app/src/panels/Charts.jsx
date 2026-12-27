@@ -20,7 +20,7 @@ import {
 
 import { progress } from "../playback.js";
 import { COLORS, css } from "../theme.js";
-import { Dot } from "./Panels.jsx";
+import { BAR, Dot } from "./Panels.jsx";
 
 const NAMES = {
   finished: "finished",
@@ -31,7 +31,7 @@ const NAMES = {
   recordedFinished: "recorded laps finished",
   recordedLap: "recorded first lap [s]",
 };
-const AXIS = { fontSize: 10, fill: "#8b96a8", fontFamily: "Cascadia Mono, Consolas, monospace" };
+const AXIS = { fontSize: 10, fill: "#969b9f" };
 
 /** Steps as the axis writes them: 600k, 1.2M. */
 export function short(steps) {
@@ -88,9 +88,9 @@ function Chart({ rows, now, height, domainY, lines, dots, onPick, testId }) {
             domain={[0, "dataMax"]}
             tickFormatter={short}
             tick={AXIS}
-            stroke="#3a4454"
+            stroke="#44494d"
           />
-          <YAxis domain={domainY} tick={AXIS} stroke="#3a4454" width={34} />
+          <YAxis domain={domainY} tick={AXIS} stroke="#44494d" width={34} />
           {/* Hovering shows the numbers there; Recharts says which point a
               click is nearest only to a chart with a tooltip. */}
           <Tooltip
@@ -99,9 +99,9 @@ function Chart({ rows, now, height, domainY, lines, dots, onPick, testId }) {
             labelFormatter={(steps) => `${Math.round(steps).toLocaleString("en")} steps`}
             formatter={(value, name) => [Number(value).toFixed(2), NAMES[name] ?? name]}
             contentStyle={{
-              background: "rgba(14, 19, 27, 0.95)",
-              border: "1px solid #2c3442",
-              borderRadius: 8,
+              background: "#1f2224",
+              border: "1px solid #44494d",
+              borderRadius: 2,
               fontSize: 11,
             }}
           />
@@ -117,7 +117,7 @@ function Chart({ rows, now, height, domainY, lines, dots, onPick, testId }) {
             />
           ))}
           {dots && (
-            <Scatter dataKey={dots} fill="#ffffff" isAnimationActive={false} shape="circle" />
+            <Scatter dataKey={dots} fill="#d9dcde" isAnimationActive={false} shape="circle" />
           )}
           {now !== null && (
             <ReferenceLine x={now} stroke="rgba(255,255,255,0.75)" strokeDasharray="4 4" />
@@ -164,14 +164,17 @@ export default function Charts({ feed, snapshot, onPick }) {
   return (
     <Paper
       id="charts"
-      withBorder
-      shadow="md"
+      radius={0}
       p="sm"
       pos="fixed"
-      right={12}
-      top={84}
-      w={400}
-      style={{ backdropFilter: "blur(10px)", background: "rgba(14, 19, 27, 0.82)" }}
+      right={0}
+      top={BAR}
+      w={380}
+      style={{
+        background: "var(--over)",
+        borderLeft: "1px solid var(--line)",
+        borderBottom: "1px solid var(--line)",
+      }}
     >
       <Text size="xs" fw={600}>
         how the episodes of each update ended
