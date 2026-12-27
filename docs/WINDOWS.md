@@ -51,6 +51,12 @@ before public distribution.
    preview in 3D. Try H, T and R. Return and enter an invalid width.
    Save and check that the error identifies the file and gate. Restore
    the valid value. Try cancelling a file dialog and closing a dirty editor.
+   Then open Course. Choose New > Empty room. Click Square gate and the floor;
+   drag a Round gate from the palette onto the floor. Move one, raise it by its
+   arrows, turn it by the ball on its ring. Drag a Column into a gate: both turn
+   red and the bar says why; Ctrl+Z brings it back. Press Fly and close the
+   window while the teacher flies: it asks about the unsaved course at once.
+   Again, save with Ctrl+S and find the same course in Builder.
 3. Restart to use the original samples. Select Training, Custom, 1 step,
    2 workers, seed 0. Expect one complete update of 30,720 steps. Watch
    live. Processes in Task Manager must stay in the background. Check the

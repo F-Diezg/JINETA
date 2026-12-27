@@ -129,7 +129,7 @@ def test_desktop_page(tmp_path, monkeypatch):
             page.wait_for_url("**#/builder")
             page.evaluate("dispatchEvent(new CustomEvent('jineta',{detail:'Guide'}))")
             page.get_by_role("dialog").get_by_text(
-                "Start in Builder", exact=False
+                "Start in Course", exact=False
             ).wait_for()
             page.get_by_role("button", name="Close").click()
             page.get_by_role("dialog").wait_for(state="detached")

@@ -1,18 +1,20 @@
 import { AppShell, Button, Group, Modal, NavLink, Stack, Text, Title } from "@mantine/core";
 import { IconBook, IconChevronRight, IconDrone, IconFileCode, IconFolder, IconHome,
-  IconPlayerPlay, IconRoute, IconWaveSine } from "@tabler/icons-react";
+  IconPlayerPlay, IconRoute, IconStack2, IconWaveSine } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import Training, { defaults } from "./Training.jsx";
 import Builder from "./Builder.jsx";
 import App from "./App.jsx";
+import CourseEditor, { KEYS } from "./editor/CourseEditor.jsx";
 import { view } from "./store.js";
 import "./desktop.css";
 
-const screens = { Home: IconHome, Builder: IconFileCode, Preview: IconRoute,
+const screens = { Home: IconHome, Course: IconStack2, Builder: IconFileCode, Preview: IconRoute,
   Training: IconWaveSine, Run: IconPlayerPlay };
 const help = {
-  Guide: "Start in Builder. Choose a drone and a course or edit a copy of the samples. Save your changes, then check the pair and inspect the planned path in Preview. In Training, choose a budget and start a run. Open the run to watch laps and compare the final policy with the teacher.",
+  Guide: "Start in Course: take gates and obstacles from the palette, put them in the room and press Fly to see the teacher try it. Builder has the same course, and the drone, as text. Save your changes, then check the pair and inspect the planned path in Preview. In Training, choose a budget and start a run. Open the run to watch laps and compare the final policy with the teacher.",
   Controls: "Drag to orbit · Scroll to zoom · R to frame the room · G to follow · H for collision spheres · T for the plan · P for panels. In Run, press Space to pause, arrows to change recording, C for the next course, K or L to change speed, Home or End to jump.",
+  "Course keys": KEYS.replaceAll(" · ", "\n"),
   About: "Jineta · Indoor drone simulator\nBuild courses, train a policy and replay flights locally.\n© 2026 F-Diezg · MIT",
 };
 const current = () => Object.keys(screens).find(k => "#/" + k.toLowerCase() === location.hash) || "Home";
@@ -34,8 +36,9 @@ function Home({ state, act }) {
       </svg>
       <div className="eyebrow">INDOOR FLIGHT LAB</div>
       <Title order={1} size={34} mt="xs">Plan your next flight</Title>
-      <Text c="gray.4" mt="xs">Edit a course or start with the X500.</Text>
-      <Group mt="xl"><Button onClick={() => act("Builder")}>Open Builder</Button>
+      <Text c="gray.4" mt="xs">Build a course and see a drone fly it.</Text>
+      <Group mt="xl"><Button onClick={() => act("Course")}>Build a course</Button>
+        <Button variant="default" onClick={() => act("Builder")}>Open Builder</Button>
         <Button variant="default" onClick={() => act("open")}>Open run</Button></Group>
     </section>
     <div><Group justify="space-between" mb="md"><Title order={3}>Recent files</Title>
@@ -72,7 +75,12 @@ export default function Desktop() {
         return next;
       });
       if (result.text) setDialog([action, result.text]);
-      if (result.screen) navigate(result.screen);
+      // Course and Builder show the same pair: a file opened from one stays
+      // there (a new drone is text to write: Builder).
+      const doc=result.document;
+      const stay=doc && ["Course","Builder"].includes(current()) &&
+        (doc.kind==="course" || doc.path);
+      if (result.screen && !stay) navigate(result.screen);
     }).catch(error => setDialog(["Desktop connection", String(error)]));
     return queue.current;
   }
@@ -117,14 +125,14 @@ export default function Desktop() {
           active={screen===name} label={name} leftSection={<Icon size={20}/>} onClick={() => act(name)}/>)}
         <NavLink mt="auto" leftSection={<IconBook size={20}/>} label="Guide" onClick={() => act("Guide")}/>
       </AppShell.Navbar>
-      <AppShell.Main><div className="desk">
+      <AppShell.Main>{screen==="Course" ? <CourseEditor {...props}/> : <div className="desk">
         <Title mb="xl" order={2}>{screen}</Title>
         {screen==="Training" && <Training {...props}/>}
         {screen==="Builder" && <Builder {...props}/>}
         {screen==="Home" && <Home {...props}/>}
         {screen==="Run" && <Button onClick={() => act("open")}>Open run</Button>}
         {screen==="Preview" && <Button onClick={() => act("preview")}>Preview course</Button>}
-      </div></AppShell.Main>
+      </div>}</AppShell.Main>
     </AppShell>}
   </>;
 }

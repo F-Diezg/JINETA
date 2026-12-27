@@ -18,7 +18,7 @@ import Course from "./Course.jsx";
 export const UP = [0, 0, -1]; // NED: up is -z
 
 /** The sun above the room, its shadow covering the whole floor. */
-function Sun({ room }) {
+export function Sun({ room }) {
   const [length, width, height] = room;
   const reach = Math.max(length, width);
   return (

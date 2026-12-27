@@ -25,7 +25,14 @@ Run `python -m estribo` from the environment below, or extract the entire
 portable ZIP and open `Jineta.exe`. The app uses the Windows WebView2
 Runtime. See [building and checking the portable edition](docs/WINDOWS.md).
 
-In **Builder**, edit a copy of the included course and drone or open
+In **Course**, build a course as in a game: take gates and obstacles from the
+palette, drag them about the room, raise them by their arrows and turn them by
+their ring. What is wrong turns red and says why; when nothing is, the teacher's
+path is drawn and **Fly** shows 16 different drones trying it, in seconds. **Keys**
+lists the shortcuts. New starts from an empty room, a random course or a copy of
+the first one.
+
+In **Builder**, the same course and the drone are text: edit a copy of the included course and drone or open
 your YAML files. Save, check the pair and preview the teacher's path.
 **Training** starts one independent job. Choose Custom and request 1 step
 for a short check. That runs one full update of 30,720 steps. Watch live,
@@ -308,7 +315,10 @@ also need Playwright and a local Chrome, Chromium or Edge executable.
 | 18 | New viewer, X500 and Iris models, Run and Preview screens ✅ |
 | 19 | Windows app with a native menu and training from the window ✅ |
 | 20 | The drone's thrust as an input: each drone at its own pace ✅ |
-| 21 | The first real drone |
+| 21 | A course editor in 3D: build it with the mouse, see it checked and flown (being tried) |
+| 22 | The hangar: a drone built from parts (next) |
+| 23 | A library of real drones |
+| 24 | The first real drone |
 
 ## License
 

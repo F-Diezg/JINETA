@@ -41,6 +41,7 @@ out):
         height: 4.0
 """
 
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -185,6 +186,16 @@ def course_to_dict(course: Course) -> dict[str, Any]:
     }
 
 
+def course_yaml(data: dict[str, Any], comments: str = "") -> str:
+    """The text of a course file with these contents (as `course_to_dict` gives
+    them), its positions and sizes on one line like the files written by hand,
+    after `comments` (whole lines starting with "#")."""
+    body = yaml.safe_dump(
+        data, sort_keys=False, allow_unicode=True, default_flow_style=None, width=1000
+    )
+    return (comments.rstrip() + "\n\n" if comments.strip() else "") + body
+
+
 def course_from_dict(data: Any, ways: bool = True) -> Course:
     """Build a course from the contents of a course file (a dict). With
     `ways` (the default) every gate's frame and way through are checked too
@@ -192,6 +203,7 @@ def course_from_dict(data: Any, ways: bool = True) -> Course:
     leave that to its last call."""
     try:
         course = _course(data)
+        _refuse(_layout_problems(course))
         if ways:
             check_ways(course)
         return course
@@ -199,7 +211,44 @@ def course_from_dict(data: Any, ways: bool = True) -> Course:
         raise CourseError(str(error)) from None
 
 
-def _course(data: Any) -> Course:
+def draft_course(data: Any) -> Course:
+    """A course still being drawn (phase 21): its contents are read as strictly
+    as a file's, but it may have no gates yet, and nothing checks where its parts
+    are: `course_problems` says that."""
+    try:
+        return _course(data, least_gates=0)
+    except FileError as error:
+        raise CourseError(str(error)) from None
+
+
+def course_problems(course: Course) -> list[str]:
+    """Everything that keeps a course from being flown, in the words of the error
+    `course_from_dict` raises: the first one is that error (phase 21: an editor
+    shows them all at once). Two frames that touch are told once."""
+    problems = [] if course.gates else ["gates: must be a list of at least one gate"]
+    layout = list(_layout_problems(course))
+    problems += layout
+    # A gate that does not fit in the room has a wall in its way too: said once.
+    outside = {text.split(":")[0] for text in layout}
+    touching = set()
+    for gate, other, text in _way_problems(course):
+        if gate in outside and other == "":
+            continue
+        if "frame touches" in text:
+            if (other, gate) in touching:
+                continue
+            touching.add((gate, other))
+        problems.append(text)
+    return problems
+
+
+def _refuse(problems: Iterable[str]) -> None:
+    """A CourseError with the first problem, if there is one."""
+    for text in problems:
+        raise CourseError(text)
+
+
+def _course(data: Any, least_gates: int = 1) -> Course:
     fields = strict.keys(
         data, "course", ["name", "time_limit", "room", "start", "gates"], ["obstacles"]
     )
@@ -218,7 +267,7 @@ def _course(data: Any) -> Course:
     start_yaw = np.radians(strict.number(start_fields["yaw_deg"], "start.yaw_deg"))
 
     gates_data = fields["gates"]
-    if not isinstance(gates_data, list) or not gates_data:
+    if not isinstance(gates_data, list) or len(gates_data) < least_gates:
         raise CourseError("gates: must be a list of at least one gate")
     gates = tuple(_gate(g, f"gates[{i}]") for i, g in enumerate(gates_data))
 
@@ -231,11 +280,9 @@ def _course(data: Any) -> Course:
         _obstacle(o, f"obstacles[{i}]") for i, o in enumerate(obstacles_data)
     )
 
-    course = Course(
+    return Course(
         name.strip(), room, start, float(start_yaw), gates, obstacles, time_limit
     )
-    _check_layout(course)
-    return course
 
 
 # ---- the parts of a file ------------------------------------------------------------
@@ -293,7 +340,7 @@ def _obstacle(data: Any, where: str) -> Obstacle:
     )
 
 
-def _check_layout(course: Course) -> None:
+def _layout_problems(course: Course) -> Iterator[str]:
     """Everything inside the room, and the start clear of every obstacle.
 
     A gate's whole frame must fit: its centre at least as far from every wall, the
@@ -310,17 +357,17 @@ def _check_layout(course: Course) -> None:
         else:
             reach = gate.radius + gate.thickness
         if room.clearance(gate.center) < reach:
-            raise CourseError(f"gates[{i}]: the frame does not fit in the room{hint}")
+            yield f"gates[{i}]: the frame does not fit in the room{hint}"
     for i, obstacle in enumerate(course.obstacles):
         point = obstacle.center if isinstance(obstacle, Box) else obstacle.base
         if not room.contains(point):
-            raise CourseError(f"obstacles[{i}]: outside the room{hint}")
+            yield f"obstacles[{i}]: outside the room{hint}"
     foot = np.array([course.start[0], course.start[1], -0.01])
     if not room.contains(foot):
-        raise CourseError("start.position: outside the room")
+        yield "start.position: outside the room"
     for i, obstacle in enumerate(course.obstacles):
         if obstacle.signed_distance(foot) <= 0.0:
-            raise CourseError(f"start.position: inside obstacles[{i}]")
+            yield f"start.position: inside obstacles[{i}]"
 
 
 # ---- the gates' frames and ways through them -------------------------------------
@@ -404,26 +451,35 @@ def check_ways(course: Course) -> None:
     its way (`CLEAR_WAY` in front of and behind its opening) clear of the
     obstacles, the other frames, the walls, the floor and the ceiling. A
     CourseError says which gate and what is in the way (see `SPACING`)."""
+    _refuse(text for _, _, text in _way_problems(course))
+
+
+def _way_problems(course: Course) -> Iterator[tuple[str, str, str]]:
+    """What `check_ways` refuses: the gate, the other part ("" for the room) and
+    the words."""
     for i, gate in enumerate(course.gates):
+        here = f"gates[{i}]"
         frame, reach = _frame_samples(gate)
         for j, obstacle in enumerate(course.obstacles):
             if np.min(obstacle.signed_distance(frame)) <= reach:
-                raise CourseError(f"gates[{i}]: its frame touches obstacles[{j}]")
-        for j, other in enumerate(course.gates):
-            if j != i and np.min(other.signed_distance(frame)) <= reach:
-                raise CourseError(f"gates[{i}]: its frame touches gates[{j}]'s")
+                other = f"obstacles[{j}]"
+                yield here, other, f"{here}: its frame touches {other}"
+        for j, second in enumerate(course.gates):
+            if j != i and np.min(second.signed_distance(frame)) <= reach:
+                other = f"gates[{j}]"
+                yield here, other, f"{here}: its frame touches {other}'s"
         way = _way_samples(gate)
-        where = (
-            f"gates[{i}]: {{}} is in its way (within {CLEAR_WAY:g} m of its opening)"
-        )
+        where = f"{here}: {{}} is in its way (within {CLEAR_WAY:g} m of its opening)"
         if np.min(course.room.clearance(way)) <= SPACING:
-            raise CourseError(where.format("a wall, the floor or the ceiling"))
+            yield here, "", where.format("a wall, the floor or the ceiling")
         for j, obstacle in enumerate(course.obstacles):
             if np.min(obstacle.signed_distance(way)) <= SPACING:
-                raise CourseError(where.format(f"obstacles[{j}]"))
-        for j, other in enumerate(course.gates):
-            if j != i and np.min(other.signed_distance(way)) <= SPACING:
-                raise CourseError(where.format(f"gates[{j}]'s frame"))
+                other = f"obstacles[{j}]"
+                yield here, other, where.format(other)
+        for j, second in enumerate(course.gates):
+            if j != i and np.min(second.signed_distance(way)) <= SPACING:
+                other = f"gates[{j}]"
+                yield here, other, where.format(f"{other}'s frame")
 
 
 # ---- a drone on the course -------------------------------------------------------

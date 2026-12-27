@@ -133,8 +133,14 @@ the author's computer, the X500 on the first course: 99.4 % of 1024 drawn
 drones finish and stop in 6.12 s on average and 5.61 s in the strongest third
 (99.2 % in 6.81 and 6.57 s before); on six courses, 96.0 % in 6.39 s (94.3 %
 in 6.83 s). `riendas` measures the number in a hover before the lap, and that
-policy finishes the whole course through PX4 (SITL), 9 of 9. Next comes a real
-drone (21).
+policy finishes the whole course through PX4 (SITL), 9 of 9. **Courses are
+built as in a game (phase 21, to be tried by the author):** the app's Course
+screen has a palette of gates and obstacles to put in a 3D room with the mouse;
+the simulator marks what is wrong after every change and draws the teacher's
+path, and Fly shows 16 drawn drones on the course before a training is spent on
+it. Next, as agreed with the author: the hangar, where a drone is built from
+parts (22), and a library of real drones (23); the first real drone (24) waits
+until he has one.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -209,7 +215,7 @@ code should be clear and every concept explained before it is used.
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
 - The full test run uses `pytest -n auto` on the author's computer and
-  `python -m pytest -n 2` on the two cores here. Phase 18 has 1383 tests.
+  `python -m pytest -n 2` on the two cores here. Phase 21 has 1515 tests.
   Install Gymnasium, pymavlink, Node.js, the page's packages and Playwright
   with Chrome or Chromium on the PATH to run all of them. The viewer's
   browser tests include 64 models drawn in software here. Wait for the
@@ -315,6 +321,10 @@ code should be clear and every concept explained before it is used.
   read by the same helpers (`keys`, `number`, `vector`, `build`, ...), which
   raise `FileError` with the place (`CourseError` and `DroneError` are
   kinds of it). YAML reads `1e-3` as text: the error says to write `1.0e-3`.
+- **A course being drawn (phase 21):** `draft_course` and `course_problems` tell
+  everything wrong with it; `course_from_dict` still raises the first. A question of
+  the editor's page (`estribo.editor.QUESTIONS`, "course:...") is a function that
+  changes neither the app nor a file, answered without the desktop's lock.
 - **Course checks (phase 15):** besides the room, every gate's frame must
   be clear of the obstacles and of the other frames, and its way (its
   opening, `CLEAR_WAY` = 0.5 m in front and behind) clear of everything:
@@ -662,8 +672,10 @@ jineta/
 │                   #   drones' 3D models), preview (a course and a drone
 │                   #   before they fly, with the teacher's path), film (the
 │                   #   viewer filmed, phase 17)
-├── estribo/        # native shell, Builder documents, training controller,
-│                   #   job lifetime and portable runtime checks
+├── estribo/        # native shell, Builder documents, the course editor's
+│                   #   questions (editor.py, phase 21; its screen is in
+│                   #   tribuna/app/src/editor/), training controller, job
+│                   #   lifetime and portable runtime checks
 ├── tools/          # portable build and live worker benchmark,
 │                   #   drone_models (the 3D models from PX4's Gazebo models,
 │                   #   phase 18; trimesh, not in requirements.txt)
@@ -736,7 +748,10 @@ The engine, viewer and command-line trainer have no desktop dependency.
 | 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ✅ Done |
 | 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | ✅ Done |
 | 20 | The drone's thrust as an observation: each drone at its own pace | ✅ Done |
-| 21 | The first real drone | Planned |
+| 21 | Course editor: a course built in 3D with the mouse, checked and flown on the spot | Built; the author has to try it on Windows |
+| 22 | Hangar: a drone built from parts (frame, motors, propellers, battery, load) | Next |
+| 23 | A library of real drones, to fly, compare and start from | Planned |
+| 24 | The first real drone (21 until December 2026) | Waits until the author has one |
 
 Each phase's step plan is drawn up with the author at its start and written here.
 What each phase is meant to deliver:
@@ -3073,7 +3088,7 @@ on Windows is loose end 92.
 Outside this phase are a graphical 3D editor, concurrent trainings, a
 queue, exact pause and resume, an installer and automatic updates. Keep
 the physics and learning algorithms unchanged. Thrust as an observation
-belongs to phase 20 and the first real drone to phase 21.
+belongs to phase 20 and the first real drone to phase 21 (24 since then).
 
 **Phase 20 — done: the drone's thrust as an observation.** Plan agreed
 with the author (December 2026; he took Claude's recommendation on every
@@ -3319,7 +3334,103 @@ Outside the phase: loose end 90 (more drones with fewer steps: two changes at
 once could not be told apart), a new demo video, a graphical option in the app
 beyond what the training needs.
 
+**Phase 21 — the course editor.** Asked for by the author (December 2026): with
+no drone to fly, anyone should be able to build, try and train drones on a course
+of their own, as in a game (Kerbal Space Program; Setuav/Studio for the drones);
+the courses first. The plan was not agreed step by step before building it: Claude
+built it whole with the choices of section 6 for the author to try and change.
+
+1. ✅ **Every problem at once** (`campo.course`): `draft_course` (a course still
+   without gates), `course_problems` (all that keeps it from being flown; the first
+   is the error a file gives, on 60 courses with parts thrown about) and
+   `course_yaml` (its file). What is accepted has not changed.
+2. ✅ **The editor's questions** (`estribo/editor.py`): the judgement of the course
+   being drawn with the drone open in Builder (layout, ways, the drone's room with
+   the training's margin, the planner's refusal), the teacher's path, the lap
+   times, a random course, the teacher's laps. Measured in Claude's workspace (two
+   cores), the first course: judged in 15-30 ms, its lap times in 0.6-0.9 s, 16
+   drones flown in 5 s.
+3. ✅ **The screen** (`tribuna/app/src/editor/`): `course.js` (the course and its
+   history, plain JavaScript), `editor.js` (its state and actions),
+   `EditorScene.jsx` (3D: dragging, raising, turning, the part in hand, the
+   flight), `CourseEditor.jsx` (palette, fields, problems, keys).
+4. ✅ **Tests**: 13 for pytest (4 of the checks, 9 of the editor, one of them building
+   a course in a real browser with the mouse, flying it, saving it and reading it
+   back; the solids drawn against the signed distances of the collision model) and
+   9 in JavaScript. 34 mistakes: 33 caught, 4 of them after getting their tests (a
+   bar of a gate too short, a late answer taken for the last one's, a change not
+   marked as unsaved, a part dragged on the floor's plane instead of its own); the
+   one left, a random course not judged again, never matters in 40 seeds.
+5. **To do: the author tries it** on Windows (loose end 99) and says what to change.
+
+**Phases 22 to 24 — agreed with the author (December 2026): their order, and
+what the hangar starts with.** The steps of each are drawn up with him at its
+start, as always.
+
+**Phase 22 — the hangar.** A screen of the app where a drone is put together from
+parts, as a rocket in Kerbal Space Program, and written as a drone file, so the
+checks, the course editor's Fly, the teacher and the training take it like any
+other.
+- It starts small (agreed): quadrotors in X only, four or five sizes, and a short
+  list of motors, propellers and batteries. Hexarotors and other shapes, later.
+- From the parts to the file's numbers, each formula tested against a case worked
+  by hand: mass, centre of mass and inertia (simple solids and the parallel axis
+  theorem); thrust T = C_T rho n^2 D^4 and torque from the propeller's table; the
+  largest rotor speed from the motor and the battery; landing gear and hitbox from
+  the geometry. While it is built: weight, thrust-to-weight, hover thrust.
+- Parts, what was found: Setuav/Studio (MIT, read at 4f812f5) is for fixed-wing
+  aircraft and a PySide6 program of its own: its ideas and its data serve, its code
+  hardly. Its package setuav-pythrust 0.4.2 (Apache 2.0) brings 7,880 motors and
+  441 APC propellers with their tables (0.6.0 and 0.7.0 do not). The motors do not
+  say where their numbers come from, and here every number has its source: each
+  motor offered is checked against its maker's.
+- To decide at its start: the gains of PX4's rate loop for a drone nobody has tuned
+  (they depend on its inertia and its rotors' torque; the hardest part), and
+  whether the battery's voltage falls during the flight (loose end 95).
+
+**Phase 23 — the library.** Real drones as drone files, every number with its
+source, to fly, compare and open in the hangar. What a maker does not publish
+(inertia, motor lag) is estimated as the hangar does it, and said so.
+
+**Phase 24 — the first real drone.** What phase 21 was until December 2026, with
+nothing changed but its place: `riendas/FIRST_FLIGHTS.md`, loose ends 92 and 95.
+
 ## 6. Decision log
+
+The roadmap after phase 20 (agreed with the author, December 2026):
+- **The real drone goes last (24)**: there is none yet. Before it, what lets anyone
+  build, try and train: the course editor (21), the hangar (22) and the library
+  (23). "A graphical editor only if it earns its place" (phases 15 and 19): now it
+  is the aim itself.
+- **The hangar starts with X quadrotors**, four or five sizes and a short list of
+  parts; hexarotors and odd shapes later.
+
+Phase 21 (the course editor; choices made by Claude, for the author to confirm
+once he has tried it):
+- **Inside the app, on its own page**: no new dependency (three.js,
+  react-three-fiber and Mantine were there), no second program. It needs the
+  window's bridge, so it is not in `python -m tribuna`.
+- **The file is still the course.** The editor draws the document Builder has and
+  writes its text after every change, so checks, preview, training and the command
+  line know nothing of it. A file it has changed keeps its first comments and loses
+  the others (YAML's reader drops them); one not changed, or undone back, keeps its
+  text byte for byte.
+- **Python judges, the page draws.** No rule of the course is written again in
+  JavaScript but two for the hand's sake: a gate's margin to the walls (a part
+  cannot be dragged where it is refused) and the solids drawn, the latter tested
+  against the collision model.
+- **All the problems, not the first**, in red on the parts, with the gates and
+  obstacles counted from 1 on the page (from 0 in a file).
+- **A new gate faces on from the one before it**, to the nearest 15 degrees: a
+  course reads as a route, and most need no turning.
+- **Fly is the teacher, not a policy**: 16 drones drawn from the drone's ranges,
+  the measuring seed, with the stop: seconds, against minutes of training. A course
+  the teacher crashes on is a bad one to train on.
+- **The questions do not take the desktop's lock**: they change nothing, and the
+  window closes at once while a lap is being flown.
+- Kept out: scaling parts with the mouse (sliders and numbers do it), several parts
+  selected, new shapes (the physics has boxes, columns and two gates), rooms that
+  are not a box, flying by hand with a gamepad.
 
 Phase 20 (the drone's thrust as an observation; agreed with the author at its
 start, who took Claude's recommendation on every choice, and asked for every step
@@ -5166,7 +5277,8 @@ Phase 6c (Kalman filter):
   inverse: a file's contents), `CourseError` (a `core.strict.FileError`).
   The format is in its docstring. Phase 15: `check_ways(course)` (frames and
   ways; `CLEAR_WAY` 0.5 m, `SPACING` 0.05 m), `Fit(where, clearance, what)`,
-  `drone_fit(course, centers, radii, rest_height)`, `check_fit(...)`.
+  `drone_fit(course, centers, radii, rest_height)`, `check_fit(...)`. Phase 21:
+  `draft_course(data)`, `course_problems(course)`, `course_yaml(data, comments)`.
 - `courses/first_course.yaml` — the first course.
 - `jineta/campo/referee.py` — `GatePass(gate, time, point)`, `Referee(gates,
   monitor, time_limit)`: callable `stop`; `status` ("flying", "finished",
@@ -5474,6 +5586,14 @@ Phase 6c (Kalman filter):
   measured)`, `default_workers`, `default_out`, `measured_words`; `STEPS`
   (737 280), `MEASURED` (256), `SWARM` (64), the stages `1_teacher`,
   `2_training`, `3_policy` and `policy.npz`).
+- `estribo/editor.py` — what the course editor asks (phase 21): `QUESTIONS`
+  ("course:open", "course:judge", "course:pace", "course:drone", "course:random",
+  "course:fly"), each `(app, arg)` → a reply; `contents(course)`,
+  `first_comments(text)`, `selected_drone(app)`, `fit_problems(course, drone)`;
+  `FLOWN` (16).
+- `tribuna/app/src/editor/` — its screen (phase 21): `course.js`, `editor.js`,
+  `EditorScene.jsx`, `CourseEditor.jsx` (section 5); `window.pista` is what its keys
+  and its test read of the camera.
 - `drones/iris.yaml` — the Iris as a drone file (the template; equal to the
   code's); `drones/x500.yaml` — the Holybro X500 (phase 15).
 - `policies/first_course.npz` — the policy of phase 11 on the first course
@@ -5498,7 +5618,7 @@ Phase 6c (Kalman filter):
   examples.demo` (phase 17, filmed again in phase 18).
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1383 at the end of phase 18, including the playback tests as
+- Tests (1515 at the end of phase 21, including the page's JavaScript tests as
   one pytest test, with optional dependencies as in section 2):
   - integrators (2): RK4 exact on free fall; Euler's error shrinks with dt.
   - rotation (5): 90° about z maps North to East; proper orthogonal matrix; steady
@@ -5968,11 +6088,13 @@ Phase 6c (Kalman filter):
   - the X500 (7): mass and inertia by hand; rotors and motor model; its
     collision boxes in its hitbox; its skids; PX4's two airframes; its rate
     loop; a take-off and hover.
-  - course checks (16): the samples of a frame and of a way; the first and
+  - course checks (20): the samples of a frame and of a way; the first and
     random courses; frames on obstacles and on each other; things in a
     way (a box on the safe side, a thin pole, a wall, a gate); the
     generator's last call; the Iris's fit by hand; a drone that does not
-    fit, its start's heading and frames; the environment's margin.
+    fit, its start's heading and frames; the environment's margin; every
+    problem told, a draft with no gates, a course written as a file (4, phase
+    21).
   - worlds (20): realisms and worlds through JSON; in an agent's file; old
     agents by their label; a realism for a drone; a training of the X500
     and its recordings, laps and world; random courses with a drone;
@@ -6034,6 +6156,9 @@ Phase 6c (Kalman filter):
     stand-in; refusals.
   - the report of the phase's measure (4, phase 20); the two policies kept, each
     drone at its pace (2).
+  - the course editor (9, phase 21): its questions against the checks, the planner
+    and the files; a flight that does not hold the window; the solids drawn on the
+    collision model's surfaces; a course built with the mouse in a real browser.
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -6603,7 +6728,7 @@ Phase 6c (Kalman filter):
   95. The hover thrust a policy sees stays the same during the lap, with an error
       of at most 3 % in training. The hover measures it far better, but a real
       battery sags in the lap, more at full thrust than in a hover: how much is
-      to be measured on the real drone (phase 21).
+      to be measured on the real drone (phase 24).
   96. The weakest eighth of the drawn X500s (thrust-to-weight below 1.40) has
       almost no reserve: its schedule is the weakest drone's, as before phase 20,
       and nearly every crash is one of them. Slower schedules for them would be
@@ -6617,6 +6742,13 @@ Phase 6c (Kalman filter):
       against 91.0 %, the only one of its 12 trainings clearly worse than
       before. A reserve that depends on
       the course is to be tried.
+  99. The course editor has not been used in the Windows app (WebView2, its bridge,
+      native dialogs, a real graphics card): checked in Chrome on Linux with the
+      test's bridge. `docs/WINDOWS.md` has the steps.
+  100. The rule for a gate's place in the room (`campo.course`) takes its farthest
+      corner in every direction: a gate 2.6 x 1.4 m cannot have its centre under
+      1.62 m, though its frame would stand on the floor at 0.8. Cautious and simple
+      (phase 8); it shows now that gates are dragged about.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -6692,11 +6824,13 @@ Phase 6c (Kalman filter):
   author's computer in two deliveries (steps 1 to 6 together, then 7) with the
   full test run after each; its long trainings and surveys run by him, the last
   ones read from his computer (read-only) with the two policies kept.
-- Next (section 5): phase 21, the first real drone
-  (`riendas/FIRST_FLIGHTS.md`; loose ends 95 and 92 first). Its plan is drawn up
-  with the author at its start: which drone, which place and which positioning
-  system decide everything else. New chat in the Project: "Seguimos con Jineta,
-  fase 21: el primer dron real".
+- Phase 21 written and checked in Claude's workspace (December 2026); not yet tried
+  on the author's computer. Phases 22 to 24 agreed with him (section 5).
+- Next: the author tries the course editor, and what he finds is changed; then
+  phase 22, its steps drawn up with him at its start. New chat in the Project:
+  "Seguimos con Jineta, fase 22: el hangar". The first real drone (24;
+  `riendas/FIRST_FLIGHTS.md`; loose ends 95 and 92 first) waits for a drone: which
+  one, which place and which positioning system decide everything else.
 
 ## 8. Working with Claude and Codex
 

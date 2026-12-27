@@ -88,7 +88,7 @@ function Obstacle({ data }) {
 
 /** The walls seen from inside: the far ones show, the near ones (whose outside
  * faces the camera) do not, as in a doll's house; no floor or ceiling face. */
-function Walls({ length, width, height }) {
+export function Walls({ length, width, height }) {
   const materials = useMemo(() => {
     const wall = new THREE.MeshStandardMaterial({
       color: COLORS.walls,

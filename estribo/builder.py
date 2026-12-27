@@ -92,7 +92,9 @@ class Builder:
             ok=ok and not plan.startswith("refused"), plan=plan, lines="\n".join(lines)
         ), recording
 
-    def replace(self, app, kind, path=None):
+    def replace(self, app, kind, path=None, text=None):
+        """Another file in the pair, or a new one: `text` if given (a course
+        started in the course editor), the template if not."""
         if self.docs[kind].dirty and not app.window.create_confirmation_dialog(
             "Builder", f"Discard unsaved {kind} edits?"
         ):
@@ -100,19 +102,20 @@ class Builder:
         doc = (
             Document.load(kind, path)
             if path
-            else Document(kind, None, template(kind, ROOT, "My " + kind), True)
+            else Document(kind, None, text or template(kind, ROOT, "My " + kind), True)
         )
         if path:
             app.workspace.remember(kind, path)
         self.docs[kind] = doc
-        return dict(screen="Builder", document=doc.describe(), inspection=None)
+        screen = "Course" if kind == "course" else "Builder"
+        return dict(screen=screen, document=doc.describe(), inspection=None)
 
     def action(self, app, action, arg):
         verb, kind = action.split("-", 1)
         doc = self.docs[kind]
         folder = app.workspace.root / (kind + "s")
         if verb == "new":
-            return self.replace(app, kind)
+            return self.replace(app, kind, text=arg)
         if verb == "open":
             path = app.choose("OPEN", folder, YAML)
             return self.replace(app, kind, path) if path else {}

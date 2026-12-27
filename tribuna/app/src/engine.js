@@ -70,7 +70,7 @@ const loader = new GLTFLoader();
 const models = new Map(); // file -> the loaded model's scene (or null while it comes)
 
 /** A drone's 3D model, loaded once (null until it has arrived). */
-function model(file) {
+export function model(file) {
   if (!models.has(file)) {
     models.set(file, null);
     loader.load(
@@ -90,7 +90,7 @@ function model(file) {
 
 /** The body of a drone: a copy of its model (sharing its meshes), with its
  * rotors' nodes to spin, or its shape's meshes when no model fits it. */
-function body(data) {
+export function body(data) {
   const group = new THREE.Group();
   const rotors = [];
   let modelName = null;

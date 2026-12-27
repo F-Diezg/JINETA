@@ -6,6 +6,7 @@ from typing import Any
 
 from estribo import training
 from estribo.builder import Builder
+from estribo.editor import QUESTIONS
 from estribo.jobs import Job
 from estribo.runtime import preferences
 from taller.folders import snapshot
@@ -13,7 +14,7 @@ from taller.progress import write_json
 from tribuna.server import Source
 
 ROOT = Path(__file__).resolve().parents[1]
-SECTIONS = ("Home", "Builder", "Preview", "Training", "Run")
+SECTIONS = ("Home", "Course", "Builder", "Preview", "Training", "Run")
 MENUS = {
     "File": {
         "New course": "new-course",
@@ -117,20 +118,22 @@ class Desktop:
 
     def command(self, action: str, arg: Any = None) -> dict[str, Any]:
         """A consistent reply for success, a dismissed dialog or an error."""
-        with self.lock:
-            try:
+        try:
+            if action in QUESTIONS:  # the course editor's: they change nothing
+                return QUESTIONS[action](self, arg)
+            with self.lock:
                 reply = self._dispatch(action, arg) or {}
                 return {**self.state(), **reply}
-            except (
-                OSError,
-                ValueError,
-                TypeError,
-                KeyError,
-                IndexError,
-                RuntimeError,
-                AttributeError,
-            ) as error:
-                return {"error": str(error)}
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            IndexError,
+            RuntimeError,
+            AttributeError,
+        ) as error:
+            return {"error": str(error)}
 
     def _dispatch(self, action, arg):
         if self.exiting:

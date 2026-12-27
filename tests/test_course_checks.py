@@ -21,6 +21,10 @@ from jineta.campo.course import (
     check_fit,
     check_ways,
     course_from_dict,
+    course_problems,
+    course_to_dict,
+    course_yaml,
+    draft_course,
     drone_fit,
     load_course,
 )
@@ -264,3 +268,69 @@ def test_the_environment_refuses_a_drone_that_cannot_fly_the_lap():
     with pytest.raises(CourseError, match=r"gates\[1\]: the drone does not fit"):
         CourseEnv(course, n=1, margin=0.05)
     assert copy.deepcopy(data) == data
+
+
+# ---- a course being drawn (phase 21) ------------------------------------------------
+
+
+def test_every_problem_is_told_and_the_first_is_the_error():
+    """Courses with their parts thrown about: `course_problems` is empty exactly
+    when the course is accepted, and starts with the error otherwise."""
+    rng = np.random.default_rng(21)
+    refused = 0
+    for _ in range(60):
+        data = first_data()
+        for part in rng.choice(7, size=2, replace=False):
+            entry = [*data["gates"], *data["obstacles"]][part]
+            place = entry.get("center", entry.get("base"))
+            place[0] += float(rng.uniform(-6, 6))
+            place[1] += float(rng.uniform(-6, 6))
+        problems = course_problems(draft_course(data))
+        try:
+            course_from_dict(data)
+            assert problems == []
+        except CourseError as error:
+            refused += 1
+            assert problems[0] == str(error)
+    assert 15 < refused < 60
+
+
+def test_the_problems_of_a_course_by_hand():
+    """Three parts wrong at once are three problems: a gate too low (its wall not
+    told again as something in its way), two crossed frames told once, a column on
+    the start."""
+    data = first_data()
+    data["gates"][3]["center"][2] = -0.4
+    data["gates"][1]["center"] = [5.0, 5.0, -1.5]
+    data["obstacles"][0]["base"] = [1.5, 5.0, 0.0]
+    problems = course_problems(draft_course(data))
+    assert [p.split(" (")[0] for p in problems] == [
+        "gates[3]: the frame does not fit in the room",
+        "start.position: inside obstacles[0]",
+        "gates[0]: its frame touches gates[1]'s",
+        "gates[0]: gates[1]'s frame is in its way",
+        "gates[1]: gates[0]'s frame is in its way",
+    ]
+
+
+def test_a_draft_may_have_no_gates_but_is_read_as_strictly():
+    data = first_data()
+    data["gates"] = []
+    assert course_problems(draft_course(data)) == [
+        "gates: must be a list of at least one gate"
+    ]
+    with pytest.raises(CourseError, match="at least one gate"):
+        course_from_dict(data)
+    data["gates"] = [{"shape": "circle", "radius": -1}]
+    with pytest.raises(CourseError, match=r"gates\[0\]"):
+        draft_course(data)
+
+
+def test_a_course_written_as_a_file_is_the_same_course():
+    data = course_to_dict(load_course(FIRST))
+    data["name"] = "Nave: día 2 # no"
+    text = course_yaml(data, "# Mine.\n")
+    assert text.startswith("# Mine.\n\nname:")
+    assert "  size: [18.0, 10.0, 4.0]\n" in text
+    assert yaml.safe_load(text) == data
+    assert course_to_dict(course_from_dict(yaml.safe_load(text))) == data
