@@ -44,9 +44,10 @@ before it worked.
    start, hovers, lands and says the hover thrust and the command that flies the
    lap with it. Compare it with PX4's own in the flight log
    (`hover_thrust_estimate`): in SITL they agree within 0.2 %. Measure again with
-   every battery, and just before the lap: told 5 % wrong, a policy loses up to 1
-   drone in 8; told 10 % wrong, from a quarter to three quarters of them. Put the drone back on
-   the start: it lands within centimetres, not on the spot.
+   every battery, and just before the lap: told 5 % wrong, the X500's policy
+   (`policies/thrust_x500_first.npz`) loses up to 1 drone in 50, 10 % wrong 1 in
+   8; other policies of the same recipe lost up to 1 in 10 and 1 in 3. Put the
+   drone back on the start: it lands within centimetres, not on the spot.
 4. `python -m riendas.steps` on the drone, small steps (0.5 rad/s), compared
    with SITL.
 5. The policy at a slower course: gates wide, room around them, lap time

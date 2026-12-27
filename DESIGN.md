@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 19):** the physics engine is built and validated
+**Where it stands (end of phase 20):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -127,9 +127,14 @@ was filmed again. **Jineta is a Windows program (phase 19):** `Jineta.exe`
 opens one window to write or choose a course and a drone, check them, see
 them in 3D, train a policy, watch it, compare it with its teacher and export
 it. A Quick training (737 280 steps) takes 3 min 37 s on the author's
-computer. Next come the
-drone's thrust as an observation for faster policies (20) and a real drone
-(21).
+computer. **Each drone at its own pace (phase 20):** the policy is told its
+drone's hover thrust and the teacher times the lap for each drawn drone. On
+the author's computer, the X500 on the first course: 99.4 % of 1024 drawn
+drones finish and stop in 6.12 s on average and 5.61 s in the strongest third
+(99.2 % in 6.81 and 6.57 s before); on six courses, 96.0 % in 6.39 s (94.3 %
+in 6.83 s). `riendas` measures the number in a hover before the lap, and that
+policy finishes the whole course through PX4 (SITL), 9 of 9. Next comes a real
+drone (21).
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -515,6 +520,17 @@ code should be clear and every concept explained before it is used.
   stops (speed, tilt and rates small) within 3 s without touching anything; the
   lap time is still the crossing; the observation gets a flag (1 after the last
   gate).
+- **The hover thrust (phase 20):** the normalised thrust (PX4's, 0..1) that holds
+  a drone up: mass, propellers and battery in one number, 1 / thrust-to-weight.
+  With `Realism(hover_thrust_error=e)` it is the observation's last number, as
+  measured before the lap: the true one with an error uniform in +-e, the same all
+  the episode; None (the default) leaves it out. A drone is timed for all but
+  `schedule.RESERVE` (17.5 %) of its thrust, never slower than the weakest drawn
+  one. The teacher uses only the measured number. A share that finishes is always
+  given with the lap by thirds of thrust (`training.thirds`): a mean hides whether
+  the strong drones are faster. A recipe is never judged on one seed of each.
+  `riendas` measures it in a flight of its own (`--hover`) and refuses to fly such
+  a policy without it.
 - **Training on several processes (`picadero.parallel`, phase 12):** a
   `ParallelEnv` joins one environment per worker process as one with all the
   drones (the same numbers as one process); the environment is given as a
@@ -654,7 +670,8 @@ jineta/
 ├── riendas/        # from a policy to PX4 (phase 14): observation (what
 │                   #   the policy sees, for one drone), pilot (a policy flying
 │                   #   from state samples: lap, safety, commands, recording),
-│                   #   mavlink (PX4 in offboard mode over MAVLink), standin
+│                   #   mavlink (PX4 in offboard mode over MAVLink), hover
+│                   #   (the hover thrust measured, phase 20), standin
 │                   #   (Jineta playing PX4), sih (PX4's SIH as the Iris),
 │                   #   frame (PX4's frame on the course's), steps (rate-loop
 │                   #   step responses), px4log (PX4's flight log of its
@@ -718,7 +735,7 @@ The engine, viewer and command-line trainer have no desktop dependency.
 | 17 | Final README, demo video, `taller train` | ✅ Done |
 | 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ✅ Done |
 | 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | ✅ Done |
-| 20 | The drone's thrust as an observation (loose ends 70, 76, 77) | In progress |
+| 20 | The drone's thrust as an observation: each drone at its own pace | ✅ Done |
 | 21 | The first real drone | Planned |
 
 Each phase's step plan is drawn up with the author at its start and written here.
@@ -803,9 +820,9 @@ What each phase is meant to deliver:
   app (`taller train` with continuous progress and `--overwrite`: loose
   ends 85, 87), the viewer, the preview and the builder in one window.
 - **20 — The drone's thrust as an observation** (loose ends 70, 76, 77):
-  PX4's hover thrust estimate (whether it reaches a companion computer over
-  MAVLink, else `riendas` estimates it) and a teacher timed for each drawn
-  drone, so a policy can be faster than the weakest drone's lap.
+  the drone's hover thrust, measured by `riendas` before the lap (PX4 does not
+  send its estimate), and a teacher timed for each drawn drone, so a policy can
+  be faster than the weakest drone's lap.
 - **21 — The first real drone** (`riendas/FIRST_FLIGHTS.md`).
 
 **Phase 7 — done.** The project's goal was set (indoor training simulator, MVP
@@ -3058,7 +3075,7 @@ queue, exact pause and resume, an installer and automatic updates. Keep
 the physics and learning algorithms unchanged. Thrust as an observation
 belongs to phase 20 and the first real drone to phase 21.
 
-**Phase 20 — in progress: the drone's thrust as an observation.** Plan agreed
+**Phase 20 — done: the drone's thrust as an observation.** Plan agreed
 with the author (December 2026; he took Claude's recommendation on every
 choice; section 6). A policy cannot tell which drone it flies, so every drone
 flies the weakest one's lap (loose ends 70, 76, 77). It gets its drone's hover
@@ -3249,9 +3266,54 @@ Plan of steps (each: tests green, ruff clean, commit + push):
    96 demonstrators, 85 % of 192, 88 % of 384, for 20 s more. After PPO, with a
    second seed on those four courses: 95.3 % of 384, 86.8 % of 96, 87.1 % as
    before. The Iris, on two courses: random0 96.5 %, random4 81.6 and 85.2 %
-   (loose end 98). To be confirmed by the author's survey. Tests (1). 4
-   mistakes, 4 caught.
-8. **Close the phase**, once the author's trainings are seen.
+   (loose end 98). Confirmed by the author's second survey (below). Tests (1).
+   4 mistakes, 4 caught.
+8. ✅ **Close the phase**: the author's X500 (seed 0) and Iris kept as
+   `policies/thrust_x500_first.npz` and `thrust_iris_first.npz`, the ones of
+   before untouched, with a test that they go on flying as measured (2; 5
+   mistakes, 5 caught); this document and the README.
+
+What came out (the author's computer, the recipe of step 7). The X500 on the
+first course, Standard (2.95 M steps), the same 1024 drawn drones for every line,
+seed 12345 (and 777), against what was agreed:
+| | finish and stop | lap | strongest third | agreed |
+|---|---|---|---|---|
+| phase 16's policy | 99.2 % (99.2) | 6.81 s (6.82) | 6.57 s (6.57) | |
+| **seed 0, the one kept** | **99.4 % (99.2)** | **6.12 s (6.10)** | **5.61 s (5.58)** | met (met) |
+| seed 1 | 98.5 % (98.4) | 6.17 s (6.14) | 5.58 s (5.55) | met (met) |
+| seed 2 | 97.9 % (98.5) | 6.26 s (6.24) | 5.72 s (5.69) | 0.3 points short (met) |
+
+The strongest third of seed 0's drones told a weak one's number: 0.55 s slower,
+62 % of them finish. Told 5 % wrong, 98.0 to 99.3 % of all finish; 10 % wrong, 88.7 to
+98.0 % (seeds 1 and 2: 68 to 81 %). The Iris (Standard, seed 0): 256 of 256 drones
+in 5.68 s, never closer than 17.8 cm; on the 1024, 99.5 % in 5.66 s; phase 16's,
+trained with a quarter of these steps, 96.5 % in 5.89 s. It gains safety more
+than time: 0.23 s, and 0.38 s in the strongest third.
+
+The survey (courses of seed 7, 256 drones, Quick, one training of each):
+| mean of the 6 courses, after PPO | X500 | lap | Iris | lap |
+|---|---|---|---|---|
+| as before (`--no-thrust`) | 94.3 % | 6.83 s | 91.2 % | 5.96 s |
+| with the thrust, 96 demonstrators | 83.9 % | 6.41 s | 93.3 % | 5.83 s |
+| **with the thrust, 384** | **96.0 %** | **6.39 s** | **93.9 %** | **5.78 s** |
+
+Course by course (first, random0 to random4): X500 96.5, 96.9, 98.0, 99.2, 92.2,
+93.4 %; Iris 100.0, 94.1, 97.3, 86.7, 99.6, 85.9 %, worse than before only on
+random4 (91.0 %; loose end 98). Over the 21 courses the teacher of each drone's
+pace finishes 92.6 % of the X500s (94.0 before) and 89.0 % of the Iris (89.3),
+95 % or more on 12 courses (16) and 10 (8); its copy, 91.2 % (81.0) and 88.7 %
+(83.8).
+
+Through PX4 (SITL, SIH as the X500, Claude's workspace) the X500's policy measured
+the drone and finished and stopped 9 of 9: 1.95 kg in 5.12-5.15 s, 2.06 kg in
+5.43-5.47 s, 2.45 kg in 6.44-6.46 s, never closer than 7.9 cm. Through the stand-in
+both policies did too (2 of 2 each).
+
+Tests: 1502 in Claude's workspace (1427 at its start), ruff clean. In the last
+full run there the one that trains from the app in a browser ran out of its 120 s
+on two busy cores; it waits up to 300 s now, and passes with them busy. Not verified:
+anything on a real drone, above all how much its battery sags in the lap (loose
+end 95).
 
 Outside the phase: loose end 90 (more drones with fewer steps: two changes at
 once could not be told apart), a new demo video, a graphical option in the app
@@ -3284,6 +3346,9 @@ in one delivery):
 - **384 drones demonstrate, not 96** (step 7), after the X500 lost 10 points on the
   author's six courses: a better copy costs 20 s, the other cure (four times the
   steps of PPO) 11 minutes a course. Seen with two seeds before it was changed.
+- **The policy kept is the best of three seeds** (step 8), chosen on the drones of
+  seed 12345 and measured again on others (777). The test of `policies/` holds the
+  five of before and the two new ones apart: the old ones do not see the thrust.
 
 Phase 19 (Windows app, plan accepted by the author after `b5441a7`).
 These are design decisions. Completion is tracked in section 5.
@@ -5248,7 +5313,9 @@ Phase 6c (Kalman filter):
     `gate_times`, `finish_time`, `end_time`); `SPEED_CAP`, `BISECTIONS`;
     phase 17: `teacher_schedule(plan, budget)` (the teacher's: at rest half
     way down the stop run), `plan_words(course, drone)` (the path to draw
-    and a line about it, or the refusal).
+    and a line about it, or the refusal); phase 20: `ScheduleFamily`
+    (`mix(thrust)` → `DroneSchedules`), `teacher_family`, `thrust_span`,
+    `scheduled_thrust`, `RESERVE` (0.175).
   - `teacher.py` — the automatic teacher (phase 16): `AutoTeacher(env,
     schedule, ranges)` (`commands(states)`, `act`, `progress`, `lead`,
     `kick`), `teach(env, seed, noise)` (its copy; info
@@ -5383,13 +5450,18 @@ Phase 6c (Kalman filter):
     `hover_rotor_speed`, `INTEGER_PARAMETERS`; `python -m riendas.sih
     [--drone]`.
   - `frame.py` — `StartFrame(px4_start, course_start)`, `yaw_of`.
+  - `hover.py` — the hover thrust measured in flight (phase 20):
+    `HoverThrustEstimator` (PX4's filter), `HoverPilot` (climb, settle, hover,
+    land), `hover_range(world)`, `check_hover_thrust(world, value)`,
+    `heavier(world, value)`.
   - `steps.py` — `step_metrics`, `fly_steps`, `StepResponse`; `python -m
     riendas.steps`.
   - `px4log.py` — `extract(path, windows)`: PX4's rate loop cycle by cycle
     from its ULog (pyulog); `python -m riendas.px4log <log> <out.npz>
     --windows a:b ...`.
   - `__main__.py` — `python -m riendas [--agent] [--course] [--connection]
-    [--out] [--warmup] [--timeout] [--align]`: a lap through PX4, recorded in
+    [--out] [--warmup] [--timeout] [--align] [--hover | --hover-thrust N]`:
+    a lap through PX4 (or the hover that measures the drone), recorded in
     `runs/riendas/<time>`, in the agent's world (`agent_world(agent,
     course)`, phase 15).
   - `SITL.md` (PX4 in WSL2), `FIRST_FLIGHTS.md` (the first real flights).
@@ -5416,6 +5488,11 @@ Phase 6c (Kalman filter):
   survey's X500 on its random0 (97.7 %, 7.63 s) and Iris on the first
   course (96.9 %, 5.92 s), 0.74 M steps each. Each keeps its world;
   measured again in Claude's workspace with the same numbers.
+- `policies/thrust_x500_first.npz`, `thrust_iris_first.npz` (phase 20): the
+  same recipe with the hover thrust, each drone at its own pace, on the first
+  course after 2.95 M steps (seed 0, the author's computer): of the 256
+  measuring drones, 98.8 % in 6.12 s (closest 13.7 cm) and 100 % in 5.68 s
+  (17.8 cm). Measured again in Claude's workspace with the same numbers.
 - `docs/demo/jineta_demo.mp4` (68 s, 1280 x 720, 11.4 MB) and
   `jineta_demo.gif` (its policy shot, 800 px, 7 MB): `python -m
   examples.demo` (phase 17, filmed again in phase 18).
@@ -5947,6 +6024,16 @@ Phase 6c (Kalman filter):
     build and server. In Chromium, the course and camera, 64 drones, the
     keys and charts, preview and fallback shapes, the two addresses with
     browser history and a live run, and the frame clock of the film.
+  - the hover thrust seen (17, phase 20): a drawn drone given it neither climbs
+    nor sinks; the X500's by hand; its error; an agent's world; the five
+    policies of before, that do not see it.
+  - the family of schedules (13, phase 20), the teacher of each drone's pace (8)
+    and its training and thirds (11): see phase 20, steps 2, 3, 4 and 7.
+  - the hover (22, phase 20): PX4's filter against its own C++
+    (`tests/data/px4_hover_thrust_filter.npz`); the balance; through the
+    stand-in; refusals.
+  - the report of the phase's measure (4, phase 20); the two policies kept, each
+    drone at its pace (2).
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -5982,6 +6069,9 @@ Phase 6c (Kalman filter):
     the baseline swept on 20 test courses (`--compare` for an agent;
     `--workers`).
   - `parallel_speed.py` — the environment's speed with 1, 2, 4, 8 workers.
+  - `thrust_report.py` — two policies on the same drawn drones, one that sees
+    the hover thrust and one that does not, and what it does told a wrong one
+    (phase 20).
   - `realism_policy.py` — a policy (by default phase 11's) flown with each
     effect of phase 12 and all of them, and over PX4's rate loop.
   - `train_realism.py` — trains in the randomised lab, with the stop after the
@@ -6377,7 +6467,9 @@ Phase 6c (Kalman filter):
       margin is refused). Not checked with the hitbox turned to the
       planned attitude (phase 16, step 2: the sphere is robust to a drone
       tilted otherwise than planned).
-  74. The automatic teacher's thrust is asked for the drawn drones on
+  74. (Closed in phase 20: where the policy sees the hover thrust the teacher
+      works with each drone's mass, never more than the average's, which was
+      worse; without it, as said here.) The automatic teacher's thrust is asked for the drawn drones on
       average and its feed-forward has no margin: the X500 with its weakest
       thrust and most drag at once (73 % of the profile's thrust per unit
       mass, drag x 2) takes off slowly and crashes on the first course
@@ -6388,7 +6480,9 @@ Phase 6c (Kalman filter):
       the X500 on 8; its errors are 0.2-0.5 m where the path turns fast,
       the crashes on frames near the path. The copy with the stop is
       weaker than its teacher (it brakes worse after the finish).
-  76. PPO makes the teacher's copy safer, not faster: on the first
+  76. (Closed in phase 20: the hover thrust seen and each drone timed for its
+      own thrust, 6.81 to 6.12 s at the same safety.) PPO makes the teacher's
+      copy safer, not faster: on the first
       course 92.2 % to 98.8 % that finish and stop in 0.74 M to 2.95 M
       steps, the lap 6.8 s throughout; on 12 random courses 79 % to 94 %
       on average, the lap within 0.1 s (the other assistant's hand-timed
@@ -6401,7 +6495,7 @@ Phase 6c (Kalman filter):
       drone survives is the weakest's while the policy cannot tell which
       drone it flies (loose ends 70, 77); the next step is the drone's
       thrust as an observation and a teacher timed for each drawn drone.
-  77. The schedule asks for the weakest drone's thrust and the most drag:
+  77. (Closed in phase 20, as 76.) The schedule asks for the weakest drone's thrust and the most drag:
       a strong drone is held to it (it flies within 0.06 s of the schedule
       on average). A policy cannot tell which drone it flies (loose end 70:
       an observation of the drone's thrust).
@@ -6456,7 +6550,8 @@ Phase 6c (Kalman filter):
       (`docs/demo/`); GitHub plays a GIF in the README but not an MP4 from
       the repository (a video uploaded to an issue or release would play
       inline).
-  85. Both changes implemented. Standard uses 2,949,120 steps and
+  85. (Closed in phase 20: the author's Standard runs finished; the Iris's
+      summary, 256 of 256 against its teacher's 255, no warning.) Both changes implemented. Standard uses 2,949,120 steps and
       both interfaces warn when fewer measuring drones finish and stop.
       Quick on the author's computer (seed 0, 4 workers): 239 of 256
       against the teacher's 249, and the warning shown. The result of a
@@ -6502,7 +6597,9 @@ Phase 6c (Kalman filter):
       99.0 % of 2048 drones in 5.99 to 6.44 s (and 97.2 to 99.4 % with another
       reserve), more than most changes of recipe tried: one run of each cannot
       tell two recipes apart. Training a few seeds and keeping the best costs
-      only time; `taller train` does not do it by itself.
+      only time; `taller train` does not do it by itself. The author's three
+      seeds: 99.4, 98.5 and 97.9 % of 1024, and told a hover thrust 10 % too
+      high, 98, 70 and 68 %: how much a wrong number costs is the seed's too.
   95. The hover thrust a policy sees stays the same during the lap, with an error
       of at most 3 % in training. The hover measures it far better, but a real
       battery sags in the lap, more at full thrust than in a hover: how much is
@@ -6511,12 +6608,14 @@ Phase 6c (Kalman filter):
       almost no reserve: its schedule is the weakest drone's, as before phase 20,
       and nearly every crash is one of them. Slower schedules for them would be
       safer; they were kept no slower than before.
-  97. (Closed in phase 20, step 7.) Flying each drone at its own pace is harder
+  97. (Closed in phase 20, step 7, confirmed by the author's survey.) Flying each drone at its own pace is harder
       to copy: of 96 demonstrators the copy depended on the draw, and a short PPO
       did not win it back. The teacher flies 384 now.
   98. The strongest third of the drawn Iris still crashes on random4: 62 and 68 %
       of it finish after PPO with 384 demonstrators (two seeds; 81.6 and 85.2 %
-      of all, 91 % as before phase 20 with one seed). A reserve that depends on
+      of all, 91 % as before phase 20 with one seed); the author's survey, 85.9 %
+      against 91.0 %, the only one of its 12 trainings clearly worse than
+      before. A reserve that depends on
       the course is to be tried.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
@@ -6588,10 +6687,16 @@ Phase 6c (Kalman filter):
   build made and used there, a training started, watched, stopped, reopened
   and exported from the app, and the workers chosen from his measurements
   (loose ends 81, 91; open: 92).
-- Next (section 5): phase 20, the drone's thrust as an observation (loose
-  ends 70, 76, 77); 21, the first real drone (`riendas/FIRST_FLIGHTS.md`).
-  New chat in the Project: "Seguimos con Jineta, fase 20: el empuje como
-  observación".
+- Phase 20 done (December 2026): written and checked in Claude's workspace,
+  with PX4 SITL built there again for the hover and the lap; applied on the
+  author's computer in two deliveries (steps 1 to 6 together, then 7) with the
+  full test run after each; its long trainings and surveys run by him, the last
+  ones read from his computer (read-only) with the two policies kept.
+- Next (section 5): phase 21, the first real drone
+  (`riendas/FIRST_FLIGHTS.md`; loose ends 95 and 92 first). Its plan is drawn up
+  with the author at its start: which drone, which place and which positioning
+  system decide everything else. New chat in the Project: "Seguimos con Jineta,
+  fase 21: el primer dron real".
 
 ## 8. Working with Claude and Codex
 

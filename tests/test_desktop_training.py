@@ -104,7 +104,7 @@ def test_train_watch_and_export(tmp_path, monkeypatch):
             page.get_by_text("Start training", exact=True).click()
             page.get_by_text("Watch live", exact=True).click(timeout=60000)
             page.wait_for_function(
-                "window.tribuna?.feed?.player.entries.length>0", timeout=120000
+                "window.tribuna?.feed?.player.entries.length>0", timeout=300000
             )
             assert page.locator("#help").count() == 0
             page.get_by_role("button", name="Training", exact=True).click()

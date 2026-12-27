@@ -172,22 +172,32 @@ flowchart LR
 ## Results
 
 All with the drone's randomised lab over PX4's rate loop and the stop after
-the finish, on 256 drawn drones the policy never flew (seed 12345). The three
-policies are in `policies/`, each with its world; `python -m examples.demo`
-measures them again as it films them (the same numbers in Claude's workspace
-as on the author's computer).
+the finish, on 256 drawn drones the policy never flew (seed 12345), trained on
+the author's computer. The policies are in `policies/`, each with its world.
+They give the same numbers in Claude's workspace.
 
-| Drone, course | Teacher | Policy | Where |
-|---|---|---|---|
-| X500, first course (`teacher_x500_first.npz`, 2.95 M steps) | 97.3 %, 6.84 s | **98.8 %, 6.83 s**, never closer than 13.7 cm | author's computer |
-| X500, a random course (`teacher_x500_random.npz`, 0.74 M) | 98.0 %, 7.62 s | 97.7 %, 7.63 s | author's computer |
-| Iris, first course (`teacher_iris_first.npz`, 0.74 M) | 93.8 %, 5.92 s | 96.9 %, 5.92 s | author's computer |
+| Drone, course | Teacher | Policy |
+|---|---|---|
+| **Each drone at its own pace** | | |
+| X500, first course (`thrust_x500_first.npz`, 2.95 M steps) | 97.7 %, 6.47 s | **98.8 %, 6.12 s**, never closer than 13.7 cm |
+| Iris, first course (`thrust_iris_first.npz`, 2.95 M) | 99.6 %, 5.76 s | **100 %, 5.68 s**, never closer than 17.8 cm |
+| **All at the weakest drone's pace** (`--no-thrust`, the demo's) | | |
+| X500, first course (`teacher_x500_first.npz`, 2.95 M steps) | 97.3 %, 6.84 s | 98.8 %, 6.83 s, never closer than 13.7 cm |
+| X500, a random course (`teacher_x500_random.npz`, 0.74 M) | 98.0 %, 7.62 s | 97.7 %, 7.63 s |
+| Iris, first course (`teacher_iris_first.npz`, 0.74 M) | 93.8 %, 5.92 s | 96.9 %, 5.92 s |
+
+On 1024 drawn drones, 99.4 % of the X500s finish in 6.12 s knowing their
+thrust and 99.2 % in 6.81 s without it; the strongest third takes 5.61 s
+against 6.57 s (`python -m examples.thrust_report`). Through PX4 itself, in
+simulation (SITL), that policy finished and stopped 9 laps of 9 with a light, a
+nominal and a heavy X500.
 
 On 21 courses (the first and 20 random ones nobody tuned anything for), the
-teacher finishes 95 % or more of the drawn drones on 16 with the X500 and 8
-with the Iris (on average 94 % and 89 %); PPO, run on 6 of them, took the
-X500 from 78 % (the copy) to 95 % on average. The hardest courses fail a
-third of the drones or more. The earlier milestone: with the ideal Iris (no
+teacher finishes 93 % of the X500s and 89 % of the Iris on average. PPO, run on
+6 of them for a few minutes each, leaves 96.0 % of the X500s in 6.39 s (94.3 % in
+6.83 s all at the weakest's pace) and 93.9 % of the Iris in 5.78 s (91.2 % in 5.96
+s). The hardest courses fail the teacher in a third of the drones or more, and the
+policies in one of seven. The earlier milestone: with the ideal Iris (no
 lab), phase 11's policy flew the first course in 3.23 s against 6.77 s for a
 classical controller with the same limits.
 
@@ -196,9 +206,9 @@ classical controller with the same limits.
 - **No real drone has flown it yet.** The X500's numbers are PX4's Gazebo
   model's, not a measured X500 (`riendas/FIRST_FLIGHTS.md` says how to
   measure one and fly it safely).
-- **The policies in `policies/` fly every drone at the weakest one's pace.** New
-  trainings tell the policy its drone's thrust, and the strong ones fly faster
-  (`DESIGN.md`, phase 20); the results above are from before.
+- **The drone's thrust has to be measured well.** 5 % wrong costs the X500's
+  policy up to 1 drone in 50, 10 % up to 1 in 8, and policies of other seeds up
+  to 1 in 3. A real battery sags during the lap: how much is not known yet.
 - **The same training with another seed is about a point safer or less safe**
   (loose end 94), and the weakest drones have almost no thrust to correct with.
 - **One policy per course.** A new course is trained again (minutes); a policy
@@ -251,7 +261,7 @@ python -m examples.policy_course                   # phase 11's policy, 3.23 s
 python -m examples.train_course                    # train it from scratch
 python -m examples.train_realism --drone drones/x500.yaml --px4-loop --teacher --refine 2949120 --drones 96 --workers 4 --out runs/x500_teacher
 python -m examples.teacher_survey --courses 20 --train 6 --workers 8   # the 21 courses
-python -m examples.thrust_report <policy.npz>      # a policy that knows its thrust against one that does not
+python -m examples.thrust_report policies/thrust_x500_first.npz  # a policy that knows its thrust against one that does not
 python -m examples.sensitivity --agent policies/teacher_x500_first.npz # which drones it fails
 python -m examples.record_agent policies/teacher_x500_first.npz        # record any agent ...
 python -m tribuna runs/replays/teacher_x500_first                      # ... and watch it
@@ -296,8 +306,8 @@ also need Playwright and a local Chrome, Chromium or Edge executable.
 | 16 | The automatic teacher: any drone, any course, no hand tuning ✅ |
 | 17 | `taller train`, the demo and this README ✅ |
 | 18 | New viewer, X500 and Iris models, Run and Preview screens ✅ |
-| 19 | Windows app with a native menu and training from the window |
-| 20 | The drone's thrust as an input for faster policies |
+| 19 | Windows app with a native menu and training from the window ✅ |
+| 20 | The drone's thrust as an input: each drone at its own pace ✅ |
 | 21 | The first real drone |
 
 ## License

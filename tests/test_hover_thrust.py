@@ -180,9 +180,18 @@ def test_a_training_keeps_it_and_riendas_sees_what_the_environment_shows(tmp_pat
         shown, *_ = env.step(agent.act(shown))
 
 
-@pytest.mark.parametrize("path", sorted((ROOT / "policies").glob("*.npz")), ids=str)
-def test_the_policies_of_before_see_what_they_saw(path):
-    agent = Agent.load(path)
+@pytest.mark.parametrize(
+    "name",
+    [
+        "first_course",
+        "px4_course",
+        "teacher_iris_first",
+        "teacher_x500_first",
+        "teacher_x500_random",
+    ],
+)
+def test_the_policies_of_before_see_what_they_saw(name):
+    agent = Agent.load(ROOT / "policies" / f"{name}.npz")
     world = world_of(agent, None if "world" in agent.info else COURSE)
     assert world.realism.hover_thrust_error is None
     observer = observer_for(world.course, agent)

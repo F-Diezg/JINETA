@@ -73,6 +73,8 @@ def resources(stage):
         "teacher_iris_first",
         "teacher_x500_first",
         "teacher_x500_random",
+        "thrust_iris_first",
+        "thrust_x500_first",
     ):
         shutil.copy2(ROOT / f"policies/{file}.npz", stage / "policies")
     folder = stage / "tribuna/models"

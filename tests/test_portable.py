@@ -21,6 +21,8 @@ def test_resources(tmp_path):
         "tribuna/models/LICENSE-x500.txt",
         "tribuna/models/x500.glb",
         "policies/teacher_x500_first.npz",
+        "policies/thrust_iris_first.npz",
+        "policies/thrust_x500_first.npz",
         "drones/iris.yaml",
         "drones/x500.yaml",
         "courses/first_course.yaml",
