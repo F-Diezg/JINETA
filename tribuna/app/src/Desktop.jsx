@@ -6,15 +6,17 @@ import Training, { defaults } from "./Training.jsx";
 import Builder from "./Builder.jsx";
 import App from "./App.jsx";
 import CourseEditor, { KEYS } from "./editor/CourseEditor.jsx";
+import Hangar, { HANGAR_KEYS } from "./hangar/Hangar.jsx";
 import { view } from "./store.js";
 import "./desktop.css";
 
-const screens = { Home: IconHome, Course: IconStack2, Builder: IconFileCode, Preview: IconRoute,
+const screens = { Home: IconHome, Course: IconStack2, Hangar: IconDrone, Builder: IconFileCode, Preview: IconRoute,
   Training: IconWaveSine, Run: IconPlayerPlay };
 const help = {
-  Guide: "Start in Course: take gates and obstacles from the palette, put them in the room and press Fly to see the teacher try it. Builder has the same course, and the drone, as text. Save your changes, then check the pair and inspect the planned path in Preview. In Training, choose a budget and start a run. Open the run to watch laps and compare the final policy with the teacher.",
+  Guide: "Start in Course: take gates and obstacles from the palette, put them in the room and press Fly to see the teacher try it. Hangar puts a drone together from parts and tells what it weighs and can do. Builder has the same course, and the drone, as text. Save your changes, then check the pair and inspect the planned path in Preview. In Training, choose a budget and start a run. Open the run to watch laps and compare the final policy with the teacher.",
   Controls: "Drag to orbit · Scroll to zoom · R to frame the room · G to follow · H for collision spheres · T for the plan · P for panels. In Run, press Space to pause, arrows to change recording, C for the next course, K or L to change speed, Home or End to jump.",
   "Course keys": KEYS.replaceAll(" · ", "\n"),
+  "Hangar keys": HANGAR_KEYS.replaceAll(" · ", "\n"),
   About: "Jineta · Indoor drone simulator\nBuild courses, train a policy and replay flights locally.\n© 2026 F-Diezg · MIT",
 };
 const current = () => Object.keys(screens).find(k => "#/" + k.toLowerCase() === location.hash) || "Home";
@@ -26,6 +28,7 @@ function Home({ state, act }) {
   const { course,drone }=state.documents ?? {};
   const start=[
     [IconStack2,"Build a course","Gates and obstacles in a 3D room","Course"],
+    [IconDrone,"Build a drone","Frame, motors, battery and load","Hangar"],
     [IconFileCode,"Open Builder","The course and the drone as text","Builder"],
     [IconWaveSine,"Train a policy","For the course and the drone open now","Training"],
     [IconPlayerPlay,"Open run","Watch a training's laps and its results","open"],
@@ -79,11 +82,11 @@ export default function Desktop() {
         return next;
       });
       if (result.text) setDialog([action, result.text]);
-      // Course and Builder show the same pair: a file opened from one stays
-      // there (a new drone is text to write: Builder).
+      // Course, Hangar and Builder show the same pair: a file opened from one
+      // stays there (a new drone goes where it is made: Hangar or Builder).
       const doc=result.document;
-      const stay=doc && ["Course","Builder"].includes(current()) &&
-        (doc.kind==="course" || doc.path);
+      const stay=doc && (doc.kind==="course" ? ["Course","Builder"] :
+        doc.path ? ["Course","Hangar","Builder"] : []).includes(current());
       if (result.screen && !stay) navigate(result.screen);
     }).catch(error => setDialog(["Desktop connection", String(error)]));
     return queue.current;
@@ -129,7 +132,8 @@ export default function Desktop() {
           active={screen===name} label={name} leftSection={<Icon size={20} stroke={1.5}/>} onClick={() => act(name)}/>)}
         <NavLink component="button" mt="auto" leftSection={<IconBook size={20} stroke={1.5}/>} label="Guide" onClick={() => act("Guide")}/>
       </AppShell.Navbar>
-      <AppShell.Main>{screen==="Course" ? <CourseEditor {...props}/> : <div className="desk">
+      <AppShell.Main>{screen==="Course" ? <CourseEditor {...props}/> :
+        screen==="Hangar" ? <Hangar {...props}/> : <div className="desk">
         <Title className="head" order={4}>{screen}</Title>
         {screen==="Training" && <Training {...props}/>}
         {screen==="Builder" && <Builder {...props}/>}
