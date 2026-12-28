@@ -15,6 +15,7 @@ import pytest
 import yaml
 
 import estribo.editor as editor
+from estribo.desktop import QUESTIONS
 from jineta.campo.course import course_from_dict, load_course
 from jineta.picadero.drone import load_drone
 from jineta.picadero.plan import plan_path
@@ -150,7 +151,7 @@ def test_a_flight_does_not_hold_the_window(tmp_path, monkeypatch):
         release.wait(20)
         return {"laps": []}
 
-    monkeypatch.setitem(editor.QUESTIONS, "course:fly", slow)
+    monkeypatch.setitem(QUESTIONS, "course:fly", slow)
     thread = Thread(target=app.command, args=("course:fly", {}))
     thread.start()
     try:

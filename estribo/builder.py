@@ -94,7 +94,7 @@ class Builder:
 
     def replace(self, app, kind, path=None, text=None):
         """Another file in the pair, or a new one: `text` if given (a course
-        started in the course editor), the template if not."""
+        started in the course editor, a drone in the hangar), the template if not."""
         if self.docs[kind].dirty and not app.window.create_confirmation_dialog(
             "Builder", f"Discard unsaved {kind} edits?"
         ):
@@ -107,7 +107,9 @@ class Builder:
         if path:
             app.workspace.remember(kind, path)
         self.docs[kind] = doc
-        screen = "Course" if kind == "course" else "Builder"
+        # A drone made of parts goes back to the hangar; any other one is text.
+        made = "Hangar" if "\nbuild:" in doc.text else "Builder"
+        screen = "Course" if kind == "course" else made
         return dict(screen=screen, document=doc.describe(), inspection=None)
 
     def action(self, app, action, arg):

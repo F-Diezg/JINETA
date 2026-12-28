@@ -55,6 +55,7 @@ def check_browser():
 def check_assets():
     """Run inside a spawned child, including in the frozen program."""
     from estribo.builder import ROOT, Builder
+    from estribo.hangar import judge, parts
     from jineta.doma.policy import Agent
     from tribuna.models import catalogue
 
@@ -62,6 +63,9 @@ def check_assets():
     if not report["ok"]:
         raise ValueError(report["lines"])
     Agent.load(ROOT / "policies/teacher_x500_first.npz")
+    first = parts(None, None)["builds"][0]
+    if judge(None, first)["problems"]:
+        raise ValueError("The hangar's first drone has something wrong.")
     if "x500" not in {model.name for model in catalogue()}:
         raise FileNotFoundError("X500 catalogue entry")
     for item in (
@@ -72,6 +76,7 @@ def check_assets():
         "tribuna/web/LICENSES.txt",
         "tribuna/models/x500.glb",
         "tribuna/models/LICENSE-x500.txt",
+        "jineta/guarnes/LICENSE-setuav.txt",
     ):
         if not (ROOT / item).is_file():
             raise FileNotFoundError(item)

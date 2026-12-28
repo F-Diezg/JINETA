@@ -85,6 +85,11 @@ def resources(stage):
     entry = json.loads((original / "models.json").read_text(encoding="utf-8"))
     entry["models"] = {"x500": entry["models"]["x500"]}
     (folder / "models.json").write_text(json.dumps(entry), encoding="utf-8")
+    # The hangar's parts are read from its package's folder (guarnes.catalog).
+    folder = stage / "jineta/guarnes"
+    folder.mkdir(parents=True)
+    for file in ("catalog.yaml", "lipo.json", "LICENSE-setuav.txt"):
+        shutil.copy2(ROOT / "jineta/guarnes" / file, folder / file)
     (stage / "THIRD-PARTY.txt").write_text(notices(), encoding="utf-8")
 
 

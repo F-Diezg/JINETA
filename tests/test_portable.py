@@ -26,6 +26,9 @@ def test_resources(tmp_path):
         "drones/iris.yaml",
         "drones/x500.yaml",
         "courses/first_course.yaml",
+        "jineta/guarnes/catalog.yaml",
+        "jineta/guarnes/lipo.json",
+        "jineta/guarnes/LICENSE-setuav.txt",
     ):
         assert (stage / path).stat().st_size > 0
     notices = (stage / "THIRD-PARTY.txt").read_text(encoding="utf-8")

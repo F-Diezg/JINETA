@@ -4,9 +4,8 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
-from estribo import training
+from estribo import editor, hangar, training
 from estribo.builder import Builder
-from estribo.editor import QUESTIONS
 from estribo.jobs import Job
 from estribo.runtime import preferences
 from taller.folders import snapshot
@@ -14,7 +13,8 @@ from taller.progress import write_json
 from tribuna.server import Source
 
 ROOT = Path(__file__).resolve().parents[1]
-SECTIONS = ("Home", "Course", "Builder", "Preview", "Training", "Run")
+QUESTIONS = {**editor.QUESTIONS, **hangar.QUESTIONS}  # they change nothing
+SECTIONS = ("Home", "Course", "Hangar", "Builder", "Preview", "Training", "Run")
 MENUS = {
     "File": {
         "New course": "new-course",
@@ -119,7 +119,7 @@ class Desktop:
     def command(self, action: str, arg: Any = None) -> dict[str, Any]:
         """A consistent reply for success, a dismissed dialog or an error."""
         try:
-            if action in QUESTIONS:  # the course editor's: they change nothing
+            if action in QUESTIONS:  # the course editor's and the hangar's
                 return QUESTIONS[action](self, arg)
             with self.lock:
                 reply = self._dispatch(action, arg) or {}
@@ -196,6 +196,10 @@ class Desktop:
                 + "\n"
                 + (ROOT / "tribuna/web/LICENSES.txt").read_text(encoding="utf-8")
                 + (ROOT / "tribuna/models/LICENSE-x500.txt").read_text(encoding="utf-8")
+                + "\n"
+                + (ROOT / "jineta/guarnes/LICENSE-setuav.txt").read_text(
+                    encoding="utf-8"
+                )
                 + (
                     (ROOT / "THIRD-PARTY.txt").read_text(encoding="utf-8")
                     if (ROOT / "THIRD-PARTY.txt").is_file()
