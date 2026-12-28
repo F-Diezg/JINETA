@@ -1,0 +1,238 @@
+"""The hangar's parts: `catalog.yaml`, read strictly and turned into SI units.
+
+The list is short on purpose. Every part says where its numbers come from
+(`source`), and what of it is estimated because nobody publishes it (`estimated`).
+A motor is offered only with a propeller its maker tested on it: a thrust here is a
+thrust somebody measured.
+"""
+
+from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from jineta.core import strict
+from jineta.guarnes.battery import Battery
+from jineta.guarnes.powertrain import Pair, Row
+
+MM, G, INCH = 1e-3, 1e-3, 0.0254
+Size = tuple[float, float, float]
+
+
+@dataclass(frozen=True)
+class Part:
+    """What every part has: its key in the catalogue, its name, where its numbers
+    come from and what of them is estimated ("" when nothing is)."""
+
+    key: str
+    name: str
+    source: str
+    estimated: str = ""
+
+
+@dataclass(frozen=True)
+class Legs:
+    """Two skids along x, `half_track` to each side and `height` below the plates'
+    middle, on one upright tube each [m]."""
+
+    height: float
+    half_track: float
+    skid: float
+    diameter: float
+    skid_diameter: float
+
+
+@dataclass(frozen=True)
+class Frame(Part):
+    """A quadrotor in X [m, kg]. `arm`: (outer diameter, wall) of a tube or (width,
+    thickness) of a flat one (`flat`); `arm_height`: its middle above the plates'."""
+
+    inches: float = 0.0
+    wheelbase: float = 0.0
+    mass: float = 0.0
+    propeller: float = 0.0  # the largest diameter
+    plate: Size = (0.0, 0.0, 0.0)
+    gap: float = 0.0
+    arm: tuple[float, float] = (0.0, 0.0)
+    flat: bool = False
+    arm_height: float = 0.0
+    legs: Legs | None = None
+    esc_mass: float = 0.0  # all of them
+    esc_size: Size = (0.0, 0.0, 0.0)
+    escs_on_arms: bool = False
+    wiring: float = 0.0
+
+
+@dataclass(frozen=True)
+class Box(Part):
+    """Something carried: an autopilot, a computer, a load [kg, m]."""
+
+    mass: float = 0.0
+    size: Size = (0.0, 0.0, 0.0)
+
+
+@dataclass(frozen=True)
+class Pack(Box):
+    battery: Battery = field(default_factory=lambda: Battery(1, 1.0, 1.0))
+
+
+@dataclass(frozen=True)
+class Power(Part):
+    pair: Pair = None  # type: ignore[assignment]
+
+
+@dataclass(frozen=True)
+class Catalog:
+    frames: dict[str, Frame]
+    pairs: dict[str, Power]
+    batteries: dict[str, Pack]
+    loads: dict[str, Box]
+    autopilot: Box
+    builds: dict[str, Any]
+
+
+def _size(value: Any, where: str, unit: float = MM) -> Size:
+    x, y, z = strict.vector(value, 3, where) * unit
+    if not min(x, y, z) > 0.0:
+        raise strict.FileError(f"{where}: every side must be > 0")
+    return float(x), float(y), float(z)
+
+
+def _about(key: str, data: dict, where: str) -> dict[str, str]:
+    return dict(
+        key=key,
+        name=strict.text(data["name"], f"{where}.name"),
+        source=strict.text(data["source"], f"{where}.source"),
+        estimated=str(data.get("estimated", "")),
+    )
+
+
+ABOUT = ["name", "source"]
+
+
+def _frame(key: str, data: Any) -> Frame:
+    w = f"frames.{key}"
+    f = strict.keys(
+        data,
+        w,
+        [*ABOUT, "inches", "wheelbase", "mass", "propeller", "plates", "arm",
+         "arm_height", "legs", "escs", "wiring"],
+        ["estimated"],
+    )  # fmt: skip
+    plates = strict.keys(f["plates"], f"{w}.plates", ["size", "thickness", "gap"])
+    length, width = strict.vector(plates["size"], 2, f"{w}.plates.size") * MM
+    flat = "width" in f["arm"]
+    names = ["width", "thickness"] if flat else ["diameter", "wall"]
+    arm = strict.keys(f["arm"], f"{w}.arm", names)
+    legs = None
+    if f["legs"] is not None:
+        names = ["height", "half_track", "skid", "diameter", "skid_diameter"]
+        given = strict.keys(f["legs"], f"{w}.legs", names)
+        legs = Legs(*(strict.positive(given[n], f"{w}.legs.{n}") * MM for n in names))
+    escs = strict.keys(f["escs"], f"{w}.escs", ["mass", "size", "where"])
+    if escs["where"] not in ("arms", "centre"):
+        raise strict.FileError(f"{w}.escs.where: must be arms or centre")
+
+    def positive(name: str) -> float:
+        return strict.positive(f[name], f"{w}.{name}")
+
+    thickness = strict.positive(plates["thickness"], f"{w}.plates.thickness") * MM
+    return Frame(
+        **_about(key, f, w),
+        inches=positive("inches"),
+        wheelbase=positive("wheelbase") * MM,
+        mass=positive("mass") * G,
+        propeller=positive("propeller") * INCH,
+        plate=(float(length), float(width), thickness),
+        gap=strict.positive(plates["gap"], f"{w}.plates.gap") * MM,
+        arm=tuple(strict.positive(v, f"{w}.arm.{n}") * MM for n, v in arm.items()),
+        flat=flat,
+        arm_height=strict.number(f["arm_height"], f"{w}.arm_height") * MM,
+        legs=legs,
+        esc_mass=strict.positive(escs["mass"], f"{w}.escs.mass") * G,
+        esc_size=_size(escs["size"], f"{w}.escs.size"),
+        escs_on_arms=escs["where"] == "arms",
+        wiring=positive("wiring") * G,
+    )
+
+
+def _pair(key: str, data: Any) -> Power:
+    w = f"pairs.{key}"
+    f = strict.keys(data, w, [*ABOUT, "motor", "propeller", "bench"], ["estimated"])
+    m = strict.keys(
+        f["motor"],
+        f"{w}.motor",
+        ["kv", "winding", "no_load", "max_current", "cells", "mass", "size"],
+    )
+    p = strict.keys(f["propeller"], f"{w}.propeller", ["inches", "mass"])
+    rows = []
+    for i, row in enumerate(strict.items(f["bench"], f"{w}.bench", least=2)):
+        if not isinstance(row, list) or len(row) not in (5, 6):
+            raise strict.FileError(f"{w}.bench[{i}]: must have 5 or 6 numbers")
+        values = [strict.positive(v, f"{w}.bench[{i}]") for v in row]
+        rows.append(Row(values[0] / 100.0, *values[1:]))
+    fewest, most = strict.vector(m["cells"], 2, f"{w}.motor.cells")
+    diameter, height = strict.vector(m["size"], 2, f"{w}.motor.size") * MM
+    pair = strict.build(
+        lambda: Pair(
+            kv=strict.positive(m["kv"], f"{w}.motor.kv"),
+            winding=strict.positive(m["winding"], f"{w}.motor.winding"),
+            no_load=strict.non_negative(m["no_load"], f"{w}.motor.no_load"),
+            max_current=strict.positive(m["max_current"], f"{w}.motor.max_current"),
+            cells=(int(fewest), int(most)),
+            motor_mass=strict.positive(m["mass"], f"{w}.motor.mass") * G,
+            motor_size=(float(diameter), float(height)),
+            diameter=strict.positive(p["inches"], f"{w}.propeller.inches") * INCH,
+            propeller_mass=strict.positive(p["mass"], f"{w}.propeller.mass") * G,
+            bench=tuple(rows),
+        ),
+        w,
+    )
+    return Power(**_about(key, f, w), pair=pair)
+
+
+def _pack(key: str, data: Any) -> Pack:
+    w = f"batteries.{key}"
+    f = strict.keys(data, w, [*ABOUT, "cells", "capacity", "rating", "mass", "size"])
+    return Pack(
+        **_about(key, f, w),
+        mass=strict.positive(f["mass"], f"{w}.mass") * G,
+        size=_size(f["size"], f"{w}.size"),
+        battery=Battery(
+            strict.integer(f["cells"], f"{w}.cells", least=1),
+            strict.positive(f["capacity"], f"{w}.capacity") * 1e-3,
+            strict.positive(f["rating"], f"{w}.rating"),
+        ),
+    )
+
+
+def _box(key: str, data: Any, where: str) -> Box:
+    f = strict.keys(data, where, [*ABOUT, "mass", "size"], ["estimated"])
+    return Box(
+        **_about(key, f, where),
+        mass=strict.positive(f["mass"], f"{where}.mass") * G,
+        size=_size(f["size"], f"{where}.size"),
+    )
+
+
+def read_catalog(data: Any) -> Catalog:
+    """The parts of a catalogue's contents; FileError says what is wrong."""
+    lists = ["frames", "pairs", "batteries", "loads", "autopilot", "builds"]
+    f = strict.keys(data, "catalog", lists)
+    return Catalog(
+        frames={k: _frame(k, v) for k, v in f["frames"].items()},
+        pairs={k: _pair(k, v) for k, v in f["pairs"].items()},
+        batteries={k: _pack(k, v) for k, v in f["batteries"].items()},
+        loads={k: _box(k, v, f"loads.{k}") for k, v in f["loads"].items()},
+        autopilot=_box("autopilot", f["autopilot"], "autopilot"),
+        builds=f["builds"],
+    )
+
+
+@cache
+def catalog() -> Catalog:
+    """The one that comes with Jineta."""
+    path = Path(__file__).with_name("catalog.yaml")
+    return read_catalog(yaml.safe_load(path.read_text(encoding="utf-8")))

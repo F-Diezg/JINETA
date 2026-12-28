@@ -1,0 +1,326 @@
+# The hangar's parts (phase 22): a short list, every number from its maker's page
+# or data sheet, read in December 2026. What no page gives is estimated: `estimated`
+# says what, and the hangar says it again of every drone built with the part.
+#
+# Units as the makers write them: mm, g, inches of a propeller, A, V. Positions are
+# not here: frames say where their parts go (jineta/guarnes/build.py).
+
+frames:
+  tbs_source_one_5:
+    name: Source One V5 5"
+    inches: 5
+    source: >-
+      Team BlackSheep Source One V5 5": wheelbase 226 mm, weight 123.5 g, arms 6 mm,
+      plates 2 and 2.5 mm, standoffs 30 and 22 mm (racedayquads.com, getfpv.com)
+    estimated: arms' width, plates' outline, wiring and receiver
+    wheelbase: 226
+    mass: 123.5
+    propeller: 5.2         # the largest [in]
+    plates: {size: [150, 45], thickness: 2.0, gap: 30}
+    arm: {width: 13, thickness: 6}
+    arm_height: -13        # of its middle below the plates' middle (- : lower)
+    legs: null             # it rests on its arms
+    escs: {mass: 13.8, size: [45, 37, 6], where: centre}   # Tekko32 F4 4in1 50A
+    wiring: 40
+
+  tbs_source_one_7:
+    name: Source One V5 7"
+    inches: 7
+    source: >-
+      Team BlackSheep Source One V5 7": wheelbase 320 mm, weight 143.5 g, arms 6 mm,
+      plates 2 and 2.5 mm, standoffs 30 and 22 mm (fpv24.com, pyrodrone.com). The
+      real one sweeps its front arms back (deadcat); here it is a true X
+    estimated: true X of the same wheelbase, arms' width, plates' outline, wiring
+    wheelbase: 320
+    mass: 143.5
+    propeller: 7.2
+    plates: {size: [150, 45], thickness: 2.0, gap: 30}
+    arm: {width: 14, thickness: 6}
+    arm_height: -13
+    legs: null
+    escs: {mass: 13.8, size: [45, 37, 6], where: centre}
+    wiring: 50
+
+  holybro_x500_v2:
+    name: Holybro X500 V2
+    inches: 10
+    source: >-
+      Holybro X500 V2 (docs.holybro.com): wheelbase 500 mm, frame kit 610 g, plates
+      144 x 144 x 2 mm 28 mm apart, arms 16 mm tubes, landing gear 16 and 10 mm
+      tubes; its skids, 0.25 m long at +-0.132 m, 0.227 m down, from PX4's Gazebo
+      model x500_base; ESC as T-Motor's AIR 20A, 21 g
+    estimated: tubes' walls, wiring and power board
+    wheelbase: 500
+    mass: 610
+    propeller: 11
+    plates: {size: [144, 144], thickness: 2.0, gap: 28}
+    arm: {diameter: 16, wall: 1.0}
+    arm_height: 0
+    legs: {height: 227, half_track: 132, skid: 250, diameter: 16, skid_diameter: 10}
+    escs: {mass: 84, size: [45, 22, 7], where: arms}
+    wiring: 100
+
+  tarot_650_sport:
+    name: Tarot 650 Sport
+    inches: 14
+    source: >-
+      Tarot 650 Sport TL65S01: wheelbase 600 mm, 750 g with its landing gear, arms
+      16 mm tubes, centre 190 x 200 x 2 mm, propellers of 12 to 15 inches
+      (flyingtech.co.uk, robotshop.com); ESC as Holybro's Tekko32 F4 45A, 5.8 g,
+      and its wires
+    estimated: plates' gap, tubes' walls, landing gear's height and width, wiring
+    wheelbase: 600
+    mass: 750
+    propeller: 15
+    plates: {size: [190, 200], thickness: 2.0, gap: 34}
+    arm: {diameter: 16, wall: 1.0}
+    arm_height: 0
+    legs: {height: 230, half_track: 140, skid: 260, diameter: 16, skid_diameter: 10}
+    escs: {mass: 48, size: [34, 17, 6], where: arms}
+    wiring: 120
+
+  holybro_x650:
+    name: Holybro X650
+    inches: 15
+    source: >-
+      Holybro X650: wheelbase 650 mm, plates 160 x 160 x 2 mm, arms 20 mm tubes,
+      landing gear 16 and 10 mm tubes, 2000 g the whole kit without battery
+      (air-rc.com, mybotshop.de); less its four motors (150 g), ESCs (12 g with
+      wires) and propellers (20 g), 1270 g of frame, wiring and power board
+    estimated: the split of the kit's weight, plates' gap, tubes' walls, landing gear
+    wheelbase: 650
+    mass: 1150
+    propeller: 16
+    plates: {size: [160, 160], thickness: 2.0, gap: 34}
+    arm: {diameter: 20, wall: 1.0}
+    arm_height: 0
+    legs: {height: 250, half_track: 145, skid: 280, diameter: 16, skid_diameter: 10}
+    escs: {mass: 48, size: [34, 17, 5], where: arms}
+    wiring: 120
+
+# A motor and a propeller its maker tested together. bench: throttle [%], V, A, rpm,
+# thrust [g] and, when measured, torque [N m].
+pairs:
+  v2207_kv1750_t5147:
+    name: V2207 V2 KV1750 + T5147
+    source: >-
+      T-Motor V2207 V2 (ligpower.com/product/v2207-v2-fpv-motor.html): data and the
+      bench test with the T5147; propeller 4.4 g, 5.1 x 4.7 in, 3 blades (getfpv.com)
+    motor: {kv: 1750, winding: 0.059, no_load: 1.1, max_current: 36.6, cells: [5, 6],
+            mass: 35.1, size: [27.5, 31.35]}
+    propeller: {inches: 5.1, mass: 4.4}
+    bench:
+      - [50, 23.74, 6.76, 18107, 620.19]
+      - [60, 23.56, 11.36, 20886, 844.40]
+      - [70, 23.29, 17.04, 23589, 1086.90]
+      - [80, 23.01, 23.34, 25759, 1314.22]
+      - [90, 22.68, 29.75, 27458, 1514.68]
+      - [100, 22.26, 36.64, 29021, 1681.04]
+
+  v2207_kv1950_t5146:
+    name: V2207 V2 KV1950 + T5146
+    source: >-
+      T-Motor V2207 V2 (ligpower.com/product/v2207-v2-fpv-motor.html): data and the
+      bench test with the T5146; propeller 5.0 g, 5.1 x 4.6 in, 3 blades (getfpv.com)
+    motor: {kv: 1950, winding: 0.050, no_load: 1.3, max_current: 45.8, cells: [5, 6],
+            mass: 35.2, size: [27.5, 31.35]}
+    propeller: {inches: 5.1, mass: 5.0}
+    bench:
+      - [50, 23.65, 9.54, 19750, 748.66]
+      - [60, 23.39, 15.43, 22554, 1011.51]
+      - [70, 23.13, 21.64, 25248, 1246.24]
+      - [80, 22.80, 28.54, 27370, 1453.04]
+      - [90, 22.37, 36.11, 29274, 1610.97]
+      - [100, 21.91, 44.09, 30751, 1798.78]
+
+  f90_kv1300_gf7042:
+    name: F90 KV1300 + GF 7042
+    source: >-
+      T-Motor F90 KV1300 (ligpower.com/product/f90-fpv-motor.html): data and the
+      bench test with the Gemfan 7042; propeller 5.48 g, 7 x 4.2 in, 2 blades
+      (getfpv.com)
+    motor: {kv: 1300, winding: 0.076, no_load: 0.95, max_current: 45.1, cells: [5, 6],
+            mass: 46.6, size: [33.4, 34.7]}
+    propeller: {inches: 7.0, mass: 5.48}
+    bench:
+      - [30, 24.24, 1.78, 8506, 319.66]
+      - [40, 24.20, 3.86, 10772, 552.09]
+      - [50, 24.14, 7.22, 13240, 836.04]
+      - [60, 24.04, 12.15, 15407, 1196.60]
+      - [70, 23.95, 18.25, 17166, 1474.19]
+      - [80, 23.83, 24.52, 18809, 1783.25]
+      - [90, 23.71, 32.06, 20211, 1969.91]
+      - [100, 23.54, 41.26, 21357, 2116.55]
+
+  f90_kv1300_hq7x4x3:
+    name: F90 KV1300 + HQ 7x4x3
+    source: >-
+      T-Motor F90 KV1300 (ligpower.com/product/f90-fpv-motor.html): data and the
+      bench test with the HQ 70403; propeller 9.27 g, 7 x 4 in, 3 blades (getfpv.com)
+    motor: {kv: 1300, winding: 0.076, no_load: 0.95, max_current: 45.1, cells: [5, 6],
+            mass: 46.6, size: [33.4, 34.7]}
+    propeller: {inches: 7.0, mass: 9.27}
+    bench:
+      - [30, 24.24, 2.14, 8192, 353.46]
+      - [40, 24.19, 4.55, 10488, 596.38]
+      - [50, 24.10, 8.83, 12801, 947.57]
+      - [60, 24.01, 14.27, 14807, 1290.19]
+      - [70, 23.90, 20.64, 16402, 1585.74]
+      - [80, 23.78, 27.73, 17739, 1865.32]
+      - [90, 23.63, 36.73, 18865, 2210.20]
+      - [100, 23.48, 45.11, 19617, 2360.61]
+
+  air2216_kv920_t1045:
+    name: AIR2216II KV920 + T1045
+    source: >-
+      T-Motor Air Gear 450II data sheet (AIR2216II KV920, T1045): data, propeller
+      13 g, 10 x 4.5 in, 2 blades, and the bench test at 16 V
+    estimated: motor's outer size
+    motor: {kv: 920, winding: 0.115, no_load: 0.8, max_current: 17, cells: [3, 4],
+            mass: 64, size: [28, 30]}
+    propeller: {inches: 10.0, mass: 13}
+    bench:
+      - [30, 16, 1.44, 4042, 210, 0.03]
+      - [40, 16, 2.29, 4855, 309, 0.05]
+      - [50, 16, 3.60, 5780, 447, 0.06]
+      - [60, 16, 5.61, 6800, 628, 0.09]
+      - [70, 16, 7.92, 7679, 814, 0.11]
+      - [80, 16, 10.59, 8468, 993, 0.14]
+      - [90, 16, 13.81, 9257, 1191, 0.16]
+      - [100, 16, 16.37, 9857, 1332, 0.18]
+
+  mn3508_kv380_p14x48:
+    name: MN3508 KV380 + P14x4.8
+    source: >-
+      T-Motor MN3508 KV380 (store.tmotor.com/goods-354-MN3508.html): data and the
+      bench test at 22.2 V with the 14 x 4.8 CF; propeller 15 g
+      (ligpower.com/product/14x4-8-polish-carbon-fiber-propeller.html)
+    motor: {kv: 380, winding: 0.205, no_load: 0.4, max_current: 14, cells: [3, 6],
+            mass: 103, size: [41.8, 26.5]}
+    propeller: {inches: 14.0, mass: 15}
+    bench:
+      - [50, 22.2, 2.9, 4300, 710]
+      - [65, 22.2, 5.3, 5300, 1100]
+      - [75, 22.2, 7.5, 5700, 1350]
+      - [85, 22.2, 9.8, 6000, 1580]
+      - [100, 22.2, 11.5, 6500, 1730]
+
+  mn4006_kv380_p15x5:
+    name: MN4006 KV380 + P15x5
+    source: >-
+      T-Motor MN4006 KV380 data sheet: data and the bench test with the 15 x 5 CF,
+      its volts from its watts over its amperes; propeller 21 g
+      (store.tmotor.com, 15x5)
+    motor: {kv: 380, winding: 0.194, no_load: 0.3, max_current: 16, cells: [4, 6],
+            mass: 68, size: [44.35, 21]}
+    propeller: {inches: 15.0, mass: 21}
+    bench:
+      - [50, 24, 3.10, 3746, 805, 0.15]
+      - [55, 24, 4.10, 4089, 959, 0.18]
+      - [60, 24, 4.80, 4358, 1093, 0.20]
+      - [65, 24, 5.80, 4634, 1236, 0.23]
+      - [75, 24, 8.30, 5215, 1561, 0.29]
+      - [85, 24, 10.70, 5627, 1823, 0.33]
+      - [100, 24, 15.00, 6177, 2228, 0.40]
+
+# size: length, width, height [mm]; rating: C, continuous. Their resistance is
+# estimated (jineta/guarnes/battery.py).
+batteries:
+  tattu_rline_1300_6s:
+    name: Tattu R-Line 6S 1300 mAh
+    source: Tattu R-Line V6 1300 mAh 6S 160C (grepow.com) 203 g, 78 x 39.5 x 33 mm
+    cells: 6
+    capacity: 1300
+    rating: 160
+    mass: 203
+    size: [78, 39.5, 33]
+  tattu_rline_1600_6s:
+    name: Tattu R-Line 6S 1600 mAh
+    source: Tattu R-Line V6 1600 mAh 6S 160C (grepow.com) 240 g, 77 x 37.5 x 40 mm
+    cells: 6
+    capacity: 1600
+    rating: 160
+    mass: 240
+    size: [77, 37.5, 40]
+  tattu_4500_6s:
+    name: Tattu 6S 4500 mAh
+    source: Tattu 4500 mAh 6S 25C (grepow.com) 650 g, 138 x 42.5 x 52 mm
+    cells: 6
+    capacity: 4500
+    rating: 25
+    mass: 650
+    size: [138, 42.5, 52]
+  tattu_6000_6s:
+    name: Tattu 6S 6000 mAh
+    source: Tattu 6000 mAh 6S 35C (grepow.com) 885 g, 148 x 45 x 59 mm
+    cells: 6
+    capacity: 6000
+    rating: 35
+    mass: 885
+    size: [148, 45, 59]
+  tattu_10000_6s:
+    name: Tattu 6S 10000 mAh
+    source: Tattu 10000 mAh 6S 30C (tattuworld.com) 1357 g, 175 x 65 x 58 mm
+    cells: 6
+    capacity: 10000
+    rating: 30
+    mass: 1357
+    size: [175, 65, 58]
+  tattu_3700_4s:
+    name: Tattu 4S 3700 mAh
+    source: Tattu 3700 mAh 4S 45C (grepow.com) 361 g, 136 x 44 x 29 mm
+    cells: 4
+    capacity: 3700
+    rating: 45
+    mass: 361
+    size: [136, 44, 29]
+  tattu_5200_4s:
+    name: Tattu 4S 5200 mAh
+    source: Tattu G-Tech 5200 mAh 4S 35C (grepow.com) 436.5 g, 133 x 45 x 33.5 mm
+    cells: 4
+    capacity: 5200
+    rating: 35
+    mass: 436.5
+    size: [133, 45, 33.5]
+
+# What it carries. The autopilot is always there, between the plates.
+autopilot:
+  name: Pixhawk 6C Mini
+  source: Holybro Pixhawk 6C Mini (docs.px4.io) 39.2 g, 53.3 x 39 x 16.2 mm
+  mass: 39.2
+  size: [53.3, 39, 16.2]
+
+loads:
+  jetson_orin_nano:
+    name: Jetson Orin Nano
+    source: >-
+      NVIDIA Jetson Orin Nano developer kit, 174 g (forums.developer.nvidia.com),
+      100 x 79 x 21 mm (mindkits.co.nz)
+    mass: 174
+    size: [100, 79, 21]
+  own:
+    name: Load
+    source: weighed and measured by whoever builds the drone
+    mass: 100
+    size: [60, 40, 30]
+
+# Drones to start from, one of each size.
+builds:
+  5 inch:
+    {frame: tbs_source_one_5, pair: v2207_kv1750_t5147,
+     battery: {part: tattu_rline_1300_6s, shelf: top, forward: 0}}
+  7 inch:
+    {frame: tbs_source_one_7, pair: f90_kv1300_gf7042,
+     battery: {part: tattu_6000_6s, shelf: top, forward: 0}}
+  10 inch:
+    {frame: holybro_x500_v2, pair: air2216_kv920_t1045,
+     battery: {part: tattu_5200_4s, shelf: bottom, forward: 0},
+     loads: [{part: jetson_orin_nano, shelf: top, forward: 0, right: 0}]}
+  14 inch:
+    {frame: tarot_650_sport, pair: mn3508_kv380_p14x48,
+     battery: {part: tattu_6000_6s, shelf: bottom, forward: 0},
+     loads: [{part: jetson_orin_nano, shelf: top, forward: 0, right: 0}]}
+  15 inch:
+    {frame: holybro_x650, pair: mn4006_kv380_p15x5,
+     battery: {part: tattu_10000_6s, shelf: bottom, forward: 0},
+     loads: [{part: jetson_orin_nano, shelf: top, forward: 0, right: 0}]}
