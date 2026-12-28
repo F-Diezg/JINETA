@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 20):** the physics engine is built and validated
+**Where it stands (end of phase 22):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -134,13 +134,17 @@ drones finish and stop in 6.12 s on average and 5.61 s in the strongest third
 (99.2 % in 6.81 and 6.57 s before); on six courses, 96.0 % in 6.39 s (94.3 %
 in 6.83 s). `riendas` measures the number in a hover before the lap, and that
 policy finishes the whole course through PX4 (SITL), 9 of 9. **Courses are
-built as in a game (phase 21, to be tried by the author):** the app's Course
-screen has a palette of gates and obstacles to put in a 3D room with the mouse;
-the simulator marks what is wrong after every change and draws the teacher's
-path, and Fly shows 16 drawn drones on the course before a training is spent on
-it. Next, as agreed with the author: the hangar, where a drone is built from
-parts (22), and a library of real drones (23); the first real drone (24) waits
-until he has one.
+built as in a game (phase 21):** the app's Course screen has a palette of gates
+and obstacles to put in a 3D room with the mouse; the simulator marks what is
+wrong after every change and draws the teacher's path, and Fly shows 16 drawn
+drones on the course before a training is spent on it. **Drones are built from
+parts (phase 22):** in the Hangar screen a frame, a motor with its propeller, a
+battery and a load make a quadrotor, its weight, thrust and hover follow every
+change, and what is saved is a drone file like any other, with PX4 gains designed
+for it. Five sizes to start from, 5 to 15 inches: a Quick training of each on the
+first course finishes and stops 256, 256, 244, 256 and 254 of 256 drawn drones, in
+5.0 to 6.8 s, with nothing tuned by hand. Next: a library of real drones (23); the
+first real drone (24) waits until the author has one.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -215,7 +219,7 @@ code should be clear and every concept explained before it is used.
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
 - The full test run uses `pytest -n auto` on the author's computer and
-  `python -m pytest -n 2` on the two cores here. Phase 21 has 1515 tests.
+  `python -m pytest -n 2` on the two cores here. Phase 22 has 1692 tests.
   Install Gymnasium, pymavlink, Node.js, the page's packages and Playwright
   with Chrome or Chromium on the PATH to run all of them. The viewer's
   browser tests include 64 models drawn in software here. Wait for the
@@ -325,6 +329,18 @@ code should be clear and every concept explained before it is used.
   everything wrong with it; `course_from_dict` still raises the first. A question of
   the editor's page (`estribo.editor.QUESTIONS`, "course:...") is a function that
   changes neither the app nor a file, answered without the desktop's lock.
+- **A drone made of parts (phase 22, `guarnes`):** FRD from the middle of the frame's
+  plates; a part goes on a shelf, the top plate or under the bottom one, `forward`
+  and `right` of the middle [m]. The catalogue (`catalog.yaml`) keeps its makers'
+  units (mm, g, inches, rpm) and every part says its `source` and what of it is
+  `estimated`; a motor is offered only with a propeller its maker tested on it. The
+  parts are kept in the drone file's optional `build` section: read strictly, used
+  only by the hangar, never to fly. What flies is the numbers above it. The
+  hangar's questions ("hangar:...", `estribo.hangar.QUESTIONS`) follow the editor's
+  rule: they change nothing and take no lock, and the page works out no number.
+- **Standing still at 100 Hz (phase 22):** a drone's floor contact must be stable
+  under RK4 at rest: its rocking on the dampers and its sliding on the friction, on
+  the lever of its height, each under 130 1/s (`guarnes.build._gear`).
 - **Course checks (phase 15):** besides the room, every gate's frame must
   be clear of the obstacles and of the other frames, and its way (its
   opening, `CLEAR_WAY` = 0.5 m in front and behind) clear of everything:
@@ -648,6 +664,11 @@ jineta/
 │   │               #   rate loop for many drones), collision,
 │   │               #   referee, simulation (BatchFlight: n drones flying laps,
 │   │               #   reset per drone)
+│   ├── guarnes/    # the hangar's calculations (phase 22, "tack"): solids (mass,
+│   │               #   centre, inertia), battery, powertrain (motor and
+│   │               #   propeller from a bench test), tuning (PX4's gains and
+│   │               #   their margins), catalog (.yaml and its reader), build
+│   │               #   (a recipe -> a vehicle -> a drone file)
 │   ├── doma/       # learning: network (MLP, backpropagation, Adam), policy
 │   │               #   (Gaussian policy, critic, normaliser, Agent), ppo
 │   └── picadero/   # training layer: spaces (action, observation, surroundings),
@@ -673,9 +694,10 @@ jineta/
 │                   #   before they fly, with the teacher's path), film (the
 │                   #   viewer filmed, phase 17)
 ├── estribo/        # native shell, Builder documents, the course editor's
-│                   #   questions (editor.py, phase 21; its screen is in
-│                   #   tribuna/app/src/editor/), training controller, job
-│                   #   lifetime and portable runtime checks
+│                   #   and the hangar's questions (editor.py, phase 21;
+│                   #   hangar.py, phase 22; their screens are in
+│                   #   tribuna/app/src/editor/ and hangar/), training
+│                   #   controller, job lifetime and portable runtime checks
 ├── tools/          # portable build and live worker benchmark,
 │                   #   drone_models (the 3D models from PX4's Gazebo models,
 │                   #   phase 18; trimesh, not in requirements.txt)
@@ -708,7 +730,9 @@ Dependency rule: `core` imports nothing of the project; `campo` and `jinete` imp
 `core`; layers that compose others (world, batch engine, training) sit on top and
 are never imported by the engine: `escuadron` imports `core`, `campo` and
 `jinete`; `atalaya` imports `core` and `escuadron.quaternion` (its estimator
-works on stacks); `doma` imports only NumPy; `picadero` imports all of them and
+works on stacks); `doma` imports only NumPy; `guarnes` imports `core` and
+`jinete` (a drone's numbers from its parts; it flies nothing); `picadero` imports
+all of them and
 nothing in `jineta` imports `picadero`. `tribuna` sits outside `jineta/`: it
 imports `jineta` (to read recordings and courses, and for quaternions), never
 runs the physics, and is used by demos and the desktop. Within it, only its
@@ -748,9 +772,9 @@ The engine, viewer and command-line trainer have no desktop dependency.
 | 18 | New interface and real 3D models (React, react-three-fiber, Mantine, glTF) | ✅ Done |
 | 19 | Jineta as a Windows program with a menu (pywebview's native menu, trainings started from the app, PyInstaller) | ✅ Done |
 | 20 | The drone's thrust as an observation: each drone at its own pace | ✅ Done |
-| 21 | Course editor: a course built in 3D with the mouse, checked and flown on the spot | Built; the author has to try it on Windows |
-| 22 | Hangar: a drone built from parts (frame, motors, propellers, battery, load) | Next |
-| 23 | A library of real drones, to fly, compare and start from | Planned |
+| 21 | Course editor: a course built in 3D with the mouse, checked and flown on the spot | ✅ Done |
+| 22 | Hangar: a drone built from parts (frame, motors, propellers, battery, load) | ✅ Built; the author has to try its screen on Windows |
+| 23 | A library of real drones, to fly, compare and start from | Next |
 | 24 | The first real drone (21 until December 2026) | Waits until the author has one |
 
 Each phase's step plan is drawn up with the author at its start and written here.
@@ -3361,7 +3385,8 @@ built it whole with the choices of section 6 for the author to try and change.
    bar of a gate too short, a late answer taken for the last one's, a change not
    marked as unsaved, a part dragged on the floor's plane instead of its own); the
    one left, a random course not judged again, never matters in 40 seeds.
-5. **To do: the author tries it** on Windows (loose end 99) and says what to change.
+5. ✅ **The author tried it on Windows**: it works as it is, nothing to change. The
+   phase is closed (loose end 99).
 
 **Phases 22 to 24 — agreed with the author (December 2026): their order, and
 what the hangar starts with.** The steps of each are drawn up with him at its
@@ -3370,36 +3395,66 @@ start, as always.
 **Phase 22 — the hangar.** A screen of the app where a drone is put together from
 parts, as a rocket in Kerbal Space Program, and written as a drone file, so the
 checks, the course editor's Fly, the teacher and the training take it like any
-other.
-- It starts small (agreed): quadrotors in X only, four or five sizes, and a short
-  list of motors, propellers and batteries. Hexarotors and other shapes, later.
-- From the parts to the file's numbers, each formula tested against a case worked
-  by hand: mass, centre of mass and inertia (simple solids and the parallel axis
-  theorem); thrust T = C_T rho n^2 D^4 and torque from the propeller's table; the
-  largest rotor speed from the motor and the battery; landing gear and hitbox from
-  the geometry. While it is built: weight, thrust-to-weight, hover thrust.
-- **It leans on Setuav/Studio** (agreed; MIT, looked at in 4f812f5), a parametric
-  designer of fixed-wing aircraft in PySide6. Nothing for multirotors was found in
-  it, and its windows cannot go into Jineta's page, but its calculations are Python.
-  - **First step of the phase: read it properly**, which has not been done: mass,
-    centre of mass and inertia (`src/setuav_studio/utilities/mass_balance.py`,
-    `model/mass.py`), motor, propeller and battery
-    (`src/plugins/electrical_propulsion/`: `powertrain.py`, `propulsor.py`,
-    `battery.py`, `catalog.py`), anchors (`utilities/transform.py`). Then decide
-    with the author, piece by piece, what is adapted and what is written here.
-    Adapted code keeps its MIT notice and gets this project's tests.
-  - **Its way of working**: a tree of components, a panel with the properties of the
-    chosen one, a catalogue with a search box, parts that attach to anchors, and
-    results that follow every change.
-  - **Jineta's own**: the quadrotor's geometry, the 3D screen (on the course
-    editor's), the drone file and PX4's gains.
-- Catalogue: Studio's package setuav-pythrust 0.4.2 (Apache 2.0) brings 7,880 motors
-  and 441 APC propellers with their tables (0.6.0 and 0.7.0 do not). The motors do
-  not say where their numbers come from, and here every number has its source: each
-  motor offered is checked against its maker's.
-- To decide at its start: the gains of PX4's rate loop for a drone nobody has tuned
-  (they depend on its inertia and its rotors' torque; the hardest part), and
-  whether the battery's voltage falls during the flight (loose end 95).
+other. Quadrotors in X only, five sizes, a short list of parts, each number with its
+source. Its plan was drawn up after reading Setuav/Studio (4f812f5, MIT) and agreed
+with the author, who took Claude's recommendation on every choice.
+
+What was taken from Studio and what was written here:
+
+| Piece | From |
+|---|---|
+| LiPo discharge curve (`lipo.json`) and where a cell charged to 4.2 V starts on it | Adapted (MIT; the measurement, SINTEF, CC BY 4.0) |
+| Mass, centre and inertia of the whole | Written here in this project's axes; a test holds it to the numbers Studio's own code gives |
+| Way of working: parts, properties, a filter, results that follow every change | Followed, not its code |
+| Motor and propeller | Written here: `jinete.propulsion`'s model, fitted to the makers' bench tests |
+| Catalogue | Written here: setuav-pythrust's motors do not say their source |
+| Geometry of a quadrotor, landing gear, hitbox, PX4's gains, drone file, 3D screen | Written here |
+
+1. ✅ **Masses** (`guarnes/solids.py`): boxes, tubes and propellers as textbook solids,
+   and the parallel axis theorem. Tests: a dumbbell, a box cut in two, four motors in
+   X, and four parts off the centre through Studio's code (equal to 1e-8). (18)
+2. ✅ **Motor, propeller, battery** (`battery.py`, `powertrain.py`): the winding's
+   resistance alone gives 14 to 29 % too much speed at full throttle, so the
+   resistance is the one of the bench's full-throttle row (2.3 to 3 times the
+   winding's) and the rows at part throttle check it: within 17 % in speed and 9 % in
+   thrust from half throttle up. The battery sags under the four motors together.
+   X500 V2 with a 4S 5 Ah: 16 to 21 min of hover worked out, about 18 by its maker.
+   (8 and 34)
+3. ✅ **Catalogue** (`catalog.yaml`): 5 frames, 7 motor-propeller pairs, 7 batteries, 2
+   loads, the autopilot, and 5 drones to start from.
+4. ✅ **PX4's gains and the motors' lag** (`tuning.py`): the loop's linear part, step by
+   step at 100 Hz; the largest P that keeps a gain margin of 3 and a phase margin of
+   50 degrees. Checked against PX4's own controller run with its gains turned up:
+   it breaks within 8 % of the margin worked out, on the five drones and the Iris,
+   about the three axes. (35)
+5. ✅ **The drone file** (`build.py`): gear, hitbox, gains, ranges and the recipe to
+   open it again. The X500 loaded to the weight of PX4's model has its inertia within
+   7 % in roll and pitch and 21 % less in yaw. (69)
+6. ✅ **The hangar's questions** (`estribo/hangar.py`): the drone judged in 33 to 68 ms
+   in Claude's workspace, so the numbers follow a part while it is dragged.
+7. ✅ **The screen** (`tribuna/app/src/hangar/`): `recipe.js` (the drone as data),
+   `hangar.js` (state and actions), `HangarScene.jsx`, `Hangar.jsx`. (13 with
+   step 6, one of them building, saving and flying a drone in a real browser with the
+   mouse, and 5 in JavaScript.)
+8. ✅ **Fly and train, one of each size** (Claude's workspace, two cores, first course,
+   Quick, seed 0, 256 drawn drones; 156 to 204 s each):
+
+   | Drone | Weight | Thrust / weight | Motor lag | Teacher | Policy |
+   |---|---|---|---|---|---|
+   | 5 inch | 0.578 kg | 9.90 | 27 ms | 256, 5.00 s | 256, 4.95 s |
+   | 7 inch | 1.340 kg | 6.51 | 35 ms | 256, 5.29 s | 256, 5.23 s |
+   | 10 inch | 1.752 kg | 3.10 | 99 ms | 246, 6.69 s | 244, 6.68 s |
+   | 14 inch | 2.488 kg | 3.30 | 44 ms | 256, 6.36 s | 256, 6.27 s |
+   | 15 inch | 3.244 kg | 2.83 | 94 ms | 247, 6.79 s | 254, 6.76 s |
+
+   The 5 inch was the one in doubt: it stays. Those of 10 inches that fail cross the
+   finish and do not come to rest: they are the ones drawn with the slowest motors
+   (the third over 1.2 times the estimated lag finishes 87 %, the others 100 %).
+
+59 deliberate mistakes: 46 caught at once, 10 after getting their tests, one on a
+line that did nothing (taken out), 2 equivalent (a search that would stop later at
+the same P; a ref no part has).
+**To do: the author tries the screen on Windows** (loose end 101).
 
 **Phase 23 — the library.** Real drones as drone files, every number with its
 source, to fly, compare and open in the hangar. What a maker does not publish
@@ -3409,6 +3464,43 @@ source, to fly, compare and open in the hangar. What a maker does not publish
 nothing changed but its place: `riendas/FIRST_FLIGHTS.md`, loose ends 92 and 95.
 
 ## 6. Decision log
+
+Phase 22 (the hangar; the plan and its choices approved by the author, who took
+Claude's recommendation on each):
+- **PX4's gains are worked out for each drone**: the fastest rate loop with a gain
+  margin of 3 and a phase margin of 50 degrees, at the simulator's 100 Hz, slower
+  than PX4's own and so the stricter one. I and D follow P in the proportions of
+  PX4's airframes; the gyro's filters are those airframes', by propeller. They are
+  designed, not flown: the file says so.
+- **The battery's voltage does not fall during a flight.** The largest speed is a full
+  battery's, already sagging with every motor at full throttle. A lap uses about 1 %
+  of the charge, and the ranges draw the largest speed down to 0.9, left until 5 to
+  8 % of the charge. What it leaves out is in loose end 95.
+- **Only pairs a maker tested together**: a thrust in the hangar is one somebody
+  measured. Free combinations would need propeller tables whose source is known.
+- **No number where the bench did not go.** A hover under the slowest row says "not
+  measured" (the 5 inch): the motor's model is too kind there.
+- **What is left over of a frame's weight** (joints, screws, nylon) goes in thirds to
+  the arms' ends, the legs and the middle on a frame of tubes; all in the middle on
+  flat plates. A guess, held to PX4's X500.
+- **How it flies above the rate loop**, chosen with the teacher: attitude gain 6 1/s,
+  at most 2.5 rad/s, and a lean of 25 to 37 degrees, less the slower its rate loop
+  (`tuning.py` has the numbers). With the Iris's (5, 3.5 and 45) the large ones
+  crash on the first course (77, 36 and 44 % finish): they have thrust to spare and slow motors, the opposite of the Iris and the
+  X500, so nothing else held their tilt back. On the first course and 12 random
+  ones, six of them not used to choose, the teacher finishes 99, 100, 94, 93 and 89 %
+  on average (5 to 15 inches; the X500 file, 93 %).
+- **`drones/x500.yaml` is not touched.** The hangar's X500 is another drone: the bench
+  gives its motors half as much thrust again as PX4's model (2.63 against 1.69 times
+  the weight, at the same 2.064 kg).
+- **The recipe lives in the drone's file**, not beside it: one file to keep. Numbers
+  changed by hand in Builder fly as they are; the hangar says which sections they
+  are before writing its own over them.
+- **A drone without a recipe is not guessed**: the hangar says it was not built there
+  and offers the five to start from.
+- **The parts that do not fit are dimmed, not hidden**, and choosing one says why.
+- Kept out: moving the motors or the arms, parts at an angle, frames of one's own,
+  hexarotors, a price list, the current of anything but the motors.
 
 The roadmap after phase 20 (agreed with the author, December 2026):
 - **The real drone goes last (24)**: there is none yet. Before it, what lets anyone
@@ -5626,6 +5718,27 @@ Phase 6c (Kalman filter):
 - `tribuna/app/src/editor/` — its screen (phase 21): `course.js`, `editor.js`,
   `EditorScene.jsx`, `CourseEditor.jsx` (section 5); `window.pista` is what its keys
   and its test read of the camera.
+- `jineta/guarnes/` (phase 22) — `solids.py`: `Solid(name, kind, size, position, mass,
+  yaw, upright, role)` (`volume`, `rotation`, `inertia`, `half`), `MassProperties`,
+  `parallel_axis`, `mass_properties(solids)`. `battery.py`: `usable_curve()`,
+  `Battery(cells, capacity, rating)` (`resistance`, `max_current`, `voltage(used)`,
+  `energy(used)`). `powertrain.py`: `Row`, `Pair` (`resistance`,
+  `working_resistance`, `thrust_coefficient`, `moment_constant`, `coefficients()`,
+  `speed(volts, throttle, extra)`, `current(speed)`, `inertia`, `lag(speed)`),
+  `full_speed`, `full_current`, `sag`, `charge_left_at`, `hover_speed`,
+  `hover_power`, `hover_minutes`, `ROTOR_DRAG`. `tuning.py`: `authority(params)`,
+  `Margins`, `margins(params, px4, axis, step)`, `design(params)`,
+  `max_tilt(crossover)`, `thrust_floor(thrust_to_weight)`. `catalog.py`:
+  `read_catalog(data)`, `catalog()` -> `Catalog(frames, pairs, batteries, loads,
+  autopilot, builds)`. `build.py`: `Place`, `Load`, `Recipe` (`to_dict()`),
+  `recipe_from_dict`, `assemble(recipe)` -> `Assembly` (`solids`, `body`, `params`,
+  `rate_loop`, `roll`, `problems`, `thrust_to_weight`), `hover_shares`,
+  `contents(made, name)`, `drone_yaml(data, comments)`.
+- `estribo/hangar.py` — what the hangar asks (phase 22): `QUESTIONS` ("hangar:parts",
+  "hangar:open", "hangar:judge").
+- `tribuna/app/src/hangar/` — its screen (phase 22; section 5); `editor/widgets.jsx`
+  has the field and the button both screens use; `window.nave` is what its keys and
+  its test read of the camera.
 - `drones/iris.yaml` — the Iris as a drone file (the template; equal to the
   code's); `drones/x500.yaml` — the Holybro X500 (phase 15).
 - `policies/first_course.npz` — the policy of phase 11 on the first course
@@ -5650,7 +5763,7 @@ Phase 6c (Kalman filter):
   examples.demo` (phase 17, filmed again in phase 18).
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1515 at the end of phase 21, including the page's JavaScript tests as
+- Tests (1692 at the end of phase 22, including the page's JavaScript tests as
   one pytest test, with optional dependencies as in section 2):
   - integrators (2): RK4 exact on free fall; Euler's error shrinks with dt.
   - rotation (5): 90° about z maps North to East; proper orthogonal matrix; steady
@@ -6191,6 +6304,9 @@ Phase 6c (Kalman filter):
   - the course editor (9, phase 21): its questions against the checks, the planner
     and the files; a flight that does not hold the window; the solids drawn on the
     collision model's surfaces; a course built with the mouse in a real browser.
+  - the hangar (phase 22): solids (18), battery (8), powertrain (34),
+    PX4's gains (35), catalogue, assembly and drone file, with a lap of every
+    size (69), its questions and its screen (13).
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -6760,7 +6876,11 @@ Phase 6c (Kalman filter):
   95. The hover thrust a policy sees stays the same during the lap, with an error
       of at most 3 % in training. The hover measures it far better, but a real
       battery sags in the lap, more at full thrust than in a hover: how much is
-      to be measured on the real drone (phase 24).
+      to be measured on the real drone (phase 24). By phase 22's batteries, full
+      throttle takes 3 to 29 % of the thrust by sag, a hover almost none: a hover
+      thrust measured in a hover makes a drone look stronger than it is at full
+      thrust. To be corrected in `riendas` before the
+      first real drone.
   96. The weakest eighth of the drawn X500s (thrust-to-weight below 1.40) has
       almost no reserve: its schedule is the weakest drone's, as before phase 20,
       and nearly every crash is one of them. Slower schedules for them would be
@@ -6774,13 +6894,30 @@ Phase 6c (Kalman filter):
       against 91.0 %, the only one of its 12 trainings clearly worse than
       before. A reserve that depends on
       the course is to be tried.
-  99. The course editor has not been used in the Windows app (WebView2, its bridge,
-      native dialogs, a real graphics card): checked in Chrome on Linux with the
-      test's bridge. `docs/WINDOWS.md` has the steps.
+  99. (Closed: the author used the course editor in the Windows app, December 2026,
+      and it works.)
   100. The rule for a gate's place in the room (`campo.course`) takes its farthest
       corner in every direction: a gate 2.6 x 1.4 m cannot have its centre under
       1.62 m, though its frame would stand on the floor at 0.8. Cautious and simple
       (phase 8); it shows now that gates are dragged about.
+  101. The hangar has not been used in the Windows app: checked in Chrome on Linux
+      with the test's bridge. `docs/WINDOWS.md` has the steps.
+  102. Nobody has measured the motors' lag the hangar gives (27 to 99 ms, from masses
+      and sizes). It decides the gains and how far a drone leans, and it is several
+      times what PX4's models use for the Iris and the X500 (12.5 ms up, 25 down).
+      One step of thrust on a bench would settle it, before any other estimate.
+  103. The gains of PX4 the hangar writes are designed, not flown (margins of 3 and 50
+      degrees on a linear loop). On a real drone they are where to start its tuning.
+  104. Estimated in the catalogue, and said on screen: the landing gears of the Tarot
+      650 and the X650, tube walls, wiring, battery resistances; the 7 inch frame,
+      whose front arms are swept back, is a true X here.
+  105. `drones/x500.yaml` does not stand quite still: its friction on legs 22 cm tall
+      is too stiff for RK4 at 100 Hz (a mode grows 3.3 times a step until it slides
+      at 1.3 cm/s on the floor). Found with the hangar's drones, which are kept
+      from it. It only shows before take-off; a slip speed of 0.3 m/s instead of
+      0.2 ends it, but the policies kept were trained with the file as it is.
+  106. The 10 inch leaves 4 % of its drawn drones moving after the finish, all with
+      slow motors (step 8): a stop that depends on the lag is to be tried.
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -6856,13 +6993,15 @@ Phase 6c (Kalman filter):
   author's computer in two deliveries (steps 1 to 6 together, then 7) with the
   full test run after each; its long trainings and surveys run by him, the last
   ones read from his computer (read-only) with the two policies kept.
-- Phase 21 written and checked in Claude's workspace (December 2026); not yet tried
-  on the author's computer. Phases 22 to 24 agreed with him (section 5).
-- Next: the author tries the course editor, and what he finds is changed; then
-  phase 22, its steps drawn up with him at its start. New chat in the Project:
-  "Seguimos con Jineta, fase 22: el hangar". The first real drone (24;
-  `riendas/FIRST_FLIGHTS.md`; loose ends 95 and 92 first) waits for a drone: which
-  one, which place and which positioning system decide everything else.
+- Phase 21 written and checked in Claude's workspace (December 2026); tried by the
+  author on Windows and closed. Phases 22 to 24 agreed with him (section 5).
+- Phase 22 written and checked in Claude's workspace (December 2026): Studio read at
+  4f812f5, the makers' pages for every part, the five trainings run there.
+- Next: the author tries the hangar on Windows, and what he finds is changed; then
+  phase 23, its steps drawn up with him at its start. New chat in the Project:
+  "Seguimos con Jineta, fase 23: la biblioteca de drones reales". The first real
+  drone (24; `riendas/FIRST_FLIGHTS.md`; loose ends 95, 102 and 92 first) waits for a
+  drone: which one, which place and which positioning system decide everything else.
 
 ## 8. Working with Claude and Codex
 

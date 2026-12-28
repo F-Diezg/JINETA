@@ -32,6 +32,12 @@ path is drawn and **Fly** shows 16 different drones trying it, in seconds. **Key
 lists the shortcuts. New starts from an empty room, a random course or a copy of
 the first one.
 
+In **Hangar**, build a drone from parts: a frame, a motor with its propeller, a
+battery and what it carries, dragged over its shelves. Its weight, its thrust and
+what it needs to hover follow every change, and what does not fit says why. Save it
+and **Fly** takes it to the course; **Train** teaches a policy to fly it. New starts
+from a drone of 5, 7, 10, 14 or 15 inches.
+
 In **Builder**, the same course and the drone are text: edit a copy of the included course and drone or open
 your YAML files. Save, check the pair and preview the teacher's path.
 **Training** starts one independent job. Choose Custom and request 1 step
@@ -162,6 +168,11 @@ flowchart LR
   and never slower than the weakest drone the drone file's ranges allow (thrust,
   tilt, drag, how fast it can tilt); flown with the drone's own loops; coming
   to rest after the finish.
+- **The hangar** (`jineta/guarnes`): a drone's mass, centre and inertia from its parts,
+  its thrust from the bench tests its motor's maker published, its largest speed on
+  a battery that sags, and gains for PX4's rate loop with a gain margin of 3 and a
+  phase margin of 50 degrees, checked by running that loop until it breaks. Every
+  part says where its numbers come from and which are estimated.
 - **Learning** (`jineta/doma`): PPO written in NumPy in this project (neural
   networks with backpropagation by hand, no PyTorch), checked against the
   optimal regulator of a double integrator.
@@ -193,6 +204,17 @@ They give the same numbers in Claude's workspace.
 | X500, a random course (`teacher_x500_random.npz`, 0.74 M) | 98.0 %, 7.62 s | 97.7 %, 7.63 s |
 | Iris, first course (`teacher_iris_first.npz`, 0.74 M) | 93.8 %, 5.92 s | 96.9 %, 5.92 s |
 
+Drones built in the hangar, with nothing tuned for them (first course, a Quick
+training of each, 0.74 M steps, seed 0, in Claude's workspace):
+
+| Drone | Thrust / weight | Teacher | Policy |
+|---|---|---|---|
+| 5 inch, 0.58 kg | 9.9 | 100 %, 5.00 s | 100 %, 4.95 s |
+| 7 inch, 1.34 kg | 6.5 | 100 %, 5.29 s | 100 %, 5.23 s |
+| 10 inch, 1.75 kg | 3.1 | 96.1 %, 6.69 s | 95.3 %, 6.68 s |
+| 14 inch, 2.49 kg | 3.3 | 100 %, 6.36 s | 100 %, 6.27 s |
+| 15 inch, 3.24 kg | 2.8 | 96.5 %, 6.79 s | 99.2 %, 6.76 s |
+
 On 1024 drawn drones, 99.4 % of the X500s finish in 6.12 s knowing their
 thrust and 99.2 % in 6.81 s without it; the strongest third takes 5.61 s
 against 6.57 s (`python -m examples.thrust_report`). Through PX4 itself, in
@@ -213,6 +235,9 @@ classical controller with the same limits.
 - **No real drone has flown it yet.** The X500's numbers are PX4's Gazebo
   model's, not a measured X500 (`riendas/FIRST_FLIGHTS.md` says how to
   measure one and fly it safely).
+- **A drone from the hangar is an estimate until it is measured.** Its thrust is the
+  maker's, but how fast its motors answer and part of its inertia are worked out from
+  sizes and masses, and its PX4 gains have never flown.
 - **The drone's thrust has to be measured well.** 5 % wrong costs the X500's
   policy up to 1 drone in 50, 10 % up to 1 in 8, and policies of other seeds up
   to 1 in 3. A real battery sags during the lap: how much is not known yet.
@@ -235,6 +260,8 @@ jineta/jinete/    vehicles: multirotor (motor lag, ground effect), fixed wing,
                   their autopilots, PX4's rate loop, profiles
 jineta/atalaya/   estimation: Kalman filter, sensors and the onboard estimate
 jineta/escuadron/ batch engine: many drones at once, checked against the above
+jineta/guarnes/   the hangar: a drone's numbers from its parts, the catalogue,
+                  PX4's gains for it
 jineta/doma/      learning: neural network, Gaussian policy, PPO (NumPy)
 jineta/picadero/  training: environment, classical baseline, the automatic
                   teacher (path, schedule, controller, recipe), training and
@@ -315,9 +342,9 @@ also need Playwright and a local Chrome, Chromium or Edge executable.
 | 18 | New viewer, X500 and Iris models, Run and Preview screens ✅ |
 | 19 | Windows app with a native menu and training from the window ✅ |
 | 20 | The drone's thrust as an input: each drone at its own pace ✅ |
-| 21 | A course editor in 3D: build it with the mouse, see it checked and flown (being tried) |
-| 22 | The hangar: a drone built from parts (next) |
-| 23 | A library of real drones |
+| 21 | A course editor in 3D: build it with the mouse, see it checked and flown ✅ |
+| 22 | The hangar: a drone built from parts, ready to fly and train ✅ |
+| 23 | A library of real drones (next) |
 | 24 | The first real drone |
 
 ## License
@@ -326,5 +353,7 @@ Jineta is MIT licensed. See [LICENSE](LICENSE) and the viewer's
 [third-party licences](tribuna/web/LICENSES.txt). The
 [model catalogue](tribuna/models/models.json) records the source and
 licence information for each drone. See the [X500 licence](tribuna/models/LICENSE-x500.txt).
+The hangar's battery model is adapted from Setuav Studio (MIT; see
+[its notice](jineta/guarnes/LICENSE-setuav.txt)).
 The upstream Iris package says BSD and its repository lacks a licence
 file (DESIGN, open item 88).

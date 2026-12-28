@@ -57,6 +57,12 @@ before public distribution.
    red and the bar says why; Ctrl+Z brings it back. Press Fly and close the
    window while the teacher flies: it asks about the unsaved course at once.
    Again, save with Ctrl+S and find the same course in Builder.
+   Then open Hangar with x500.yaml: it says it was not built there. Start from
+   10 inch. Drag the computer on the top plate and watch the centre of mass;
+   press F: it goes under, over the battery, both turn red and the bar says why.
+   Ctrl+Z. Click a Load, change its weight, then a 14 in motor: it says it does
+   not fit. Undo, save, press Fly, and Fly again in Course. Change a gain of that
+   file in Builder, save, and Hangar tells it was changed by hand.
 3. Restart to use the original samples. Select Training, Custom, 1 step,
    2 workers, seed 0. Expect one complete update of 30,720 steps. Watch
    live. Processes in Task Manager must stay in the background. Check the
