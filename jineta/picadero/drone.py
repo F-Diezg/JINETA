@@ -70,6 +70,9 @@ keys are marked):
       preset: narrowed          # narrowed, phase12 or none (optional)
       mass: [0.95, 1.05]        # factors on the profile's numbers; latency
                                 #   in seconds (see picadero.randomization)
+    build:                      # optional: the parts the hangar made it from
+      frame: ...                #   (phase 22, guarnes.build). Only the hangar
+                                #   uses them: what flies is the numbers above
 
 Left out, the gains are the Iris's (they are expressed per unit of angular
 acceleration and of acceleration, not of torque or force, so they carry over),
@@ -95,6 +98,7 @@ import yaml
 from jineta.core import strict
 from jineta.core.inertia import inertia_tensor
 from jineta.core.strict import FileError
+from jineta.guarnes.build import recipe_from_dict
 from jineta.jinete.contact import LandingGear, box_bottom_corners
 from jineta.jinete.control import (
     PX4_POSITION_GAINS,
@@ -209,8 +213,10 @@ def _drone(data: Any, folder: Path | None) -> Drone:
         data,
         "drone",
         ["name", "frame", "vehicle", "landing_gear", "hitbox"],
-        ["center_of_mass", "gains", "px4", "ranges"],
+        ["center_of_mass", "gains", "px4", "ranges", "build"],
     )
+    if "build" in f:  # the hangar's: read as strictly, and flown without it
+        recipe_from_dict(f["build"])
     name = strict.text(f["name"], "name")
     frame = f["frame"]
     if frame not in ("frd", "flu"):
