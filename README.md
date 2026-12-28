@@ -344,7 +344,9 @@ also need Playwright and a local Chrome, Chromium or Edge executable.
 | 20 | The drone's thrust as an input: each drone at its own pace ✅ |
 | 21 | A course editor in 3D: build it with the mouse, see it checked and flown ✅ |
 | 22 | The hangar: a drone built from parts, ready to fly and train ✅ |
-| 23 | A library of real drones (next) |
+| 22b | Parts that look like what they are, wherever a drone is drawn (next) |
+| 22c | Loose ends |
+| 23 | A library of real drones |
 | 24 | The first real drone |
 
 ## License

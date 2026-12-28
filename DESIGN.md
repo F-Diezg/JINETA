@@ -143,8 +143,10 @@ battery and a load make a quadrotor, its weight, thrust and hover follow every
 change, and what is saved is a drone file like any other, with PX4 gains designed
 for it. Five sizes to start from, 5 to 15 inches: a Quick training of each on the
 first course finishes and stops 256, 256, 244, 256 and 254 of 256 drawn drones, in
-5.0 to 6.8 s, with nothing tuned by hand. Next: a library of real drones (23); the
-first real drone (24) waits until the author has one.
+5.0 to 6.8 s, with nothing tuned by hand. Next, as agreed with the author: parts
+that look like what they are, wherever a drone is drawn (22b), a short phase for
+the loose ends (22c), and a library of real drones (23); the first real drone (24)
+waits until he has one.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -774,7 +776,9 @@ The engine, viewer and command-line trainer have no desktop dependency.
 | 20 | The drone's thrust as an observation: each drone at its own pace | ✅ Done |
 | 21 | Course editor: a course built in 3D with the mouse, checked and flown on the spot | ✅ Done |
 | 22 | Hangar: a drone built from parts (frame, motors, propellers, battery, load) | ✅ Built; the author has to try its screen on Windows |
-| 23 | A library of real drones, to fly, compare and start from | Next |
+| 22b | Parts that look like what they are: carbon, motors, blades, wherever a drone is drawn | Next |
+| 22c | Loose ends: the ones worth fixing now, and the list put in order | Planned |
+| 23 | A library of real drones, to fly, compare and start from | Planned |
 | 24 | The first real drone (21 until December 2026) | Waits until the author has one |
 
 Each phase's step plan is drawn up with the author at its start and written here.
@@ -3456,14 +3460,80 @@ line that did nothing (taken out), 2 equivalent (a search that would stop later 
 the same P; a ref no part has).
 **To do: the author tries the screen on Windows** (loose end 101).
 
+**Phase 22b — parts that look like what they are** (asked for by the author, December
+2026). The hangar draws a drone as grey tubes and boxes, and the other screens draw
+it as a generic one. Agreed with him:
+
+- **Shape before texture.** What makes a part look real is its geometry; a carbon
+  weave on a plain cylinder still looks like a cylinder.
+  - Frames: cut carbon plates, standoffs and screws on the 5 and 7 inch; tubes of
+    woven carbon with their clamps on the large ones. Openings (his triangles) where
+    the frame in the catalogue has them: no invented trusses, or the drawing would
+    stop being that frame.
+  - Motors: a bell with its windows, copper windings, the shaft.
+  - Propellers: twisted blades with a real section, two or three as the model has.
+  - Battery with its wrap, leads and connector; Pixhawk; Jetson with its heat sink.
+- **The parts are made by code**, from the sizes in the catalogue, not downloaded
+  from each maker: light, they follow any size, and no licence to clear.
+- **Only the drawing changes.** Weight, inertia, hitbox and flight stay as they are,
+  and tests say so. A part is drawn within the size its physics has.
+- **The same drone everywhere**: the hangar, the course editor's Fly, the preview,
+  the viewer and the films. **A light version when there are many**: 64 drones are
+  drawn at once (phase 18), and must stay as smooth as now.
+- What a colour says is kept: chosen in steel, wrong in red, and the propellers'
+  sense of turning. The interface around stays sober.
+
+Steps (Claude's proposal; to be approved by the author before any code):
+1. What a drone is made of, for whoever draws it: the recipe's parts go from the
+   drone file to the hangar, the editor, the preview and the recordings. Recordings
+   made before still open, with the generic drone.
+2. Propellers and motors, by code; tests of their sizes and of the blades' sense
+   against the rotors' spin.
+3. Frames: plates, tubes, clamps, legs; the carbon weave. The real frames' openings
+   are looked up in their makers' pages first.
+4. Battery, Pixhawk, Jetson, a load of one's own; how a chosen and a wrong part look.
+5. The light version and when it is used, by measured frame times with 1, 16 and 64
+   drones; then every screen and the films.
+6. The author tries it on Windows, on his graphics card; documentation and closing.
+
+To decide with him at its start: whether the bundled X500 and Iris keep PX4's models
+(they are those vehicles' own; Claude would keep them).
+
+**Phase 22c — loose ends** (agreed with the author, December 2026). Short, and before
+the library, which will have the X500 in it. The list in section 7 has about eighty
+entries, and most are not tasks:
+
+1. **The X500 that slides on the floor** (105): its slip speed changed, and the
+   policies kept flown again with the new file. If one flies worse, the author
+   decides before anything is replaced.
+2. **The drones of slow motors that do not come to rest** (106): a stop, or gains,
+   that depend on the lag; the five sizes measured before and after.
+3. **The list put in order**, each entry in one of three places: to do, with its
+   phase; waits for the real drone, all in phase 24; and known limits, accepted, in a
+   list of their own. Numbers are kept, as other entries name them.
+4. Whatever small ones the sorting finds worth doing: proposed to the author, not
+   added on the way.
+
 **Phase 23 — the library.** Real drones as drone files, every number with its
 source, to fly, compare and open in the hangar. What a maker does not publish
 (inertia, motor lag) is estimated as the hangar does it, and said so.
 
 **Phase 24 — the first real drone.** What phase 21 was until December 2026, with
 nothing changed but its place: `riendas/FIRST_FLIGHTS.md`, loose ends 92 and 95.
+Phase 22 adds two: the motors' lag, to be measured (102), and the gains of PX4, to be
+flown (103). Where it flies, and what tells it where it is, are still open (54).
 
 ## 6. Decision log
+
+After phase 22 (agreed with the author, December 2026):
+- **Realistic parts come before the library** (22b, his idea): the library's drones
+  are drawn with the same parts.
+- **They change one decision of phase 18**, "plain colours, no textures": it was
+  taken so that 64 drones could be drawn at once and the page work offline. Both
+  still hold: textures are made by code, and many drones get a light version.
+- **The same drone in every screen** (his choice), not only in the hangar.
+- **Loose ends get a phase** (22c) between the parts and the library: two are worth
+  fixing now; the rest are sorted, so that the list says what is left to do.
 
 Phase 22 (the hangar; the plan and its choices approved by the author, who took
 Claude's recommendation on each):
@@ -3486,8 +3556,9 @@ Claude's recommendation on each):
 - **How it flies above the rate loop**, chosen with the teacher: attitude gain 6 1/s,
   at most 2.5 rad/s, and a lean of 25 to 37 degrees, less the slower its rate loop
   (`tuning.py` has the numbers). With the Iris's (5, 3.5 and 45) the large ones
-  crash on the first course (77, 36 and 44 % finish): they have thrust to spare and slow motors, the opposite of the Iris and the
-  X500, so nothing else held their tilt back. On the first course and 12 random
+  crash on the first course (77, 36 and 44 % finish): they have thrust to spare and
+  slow motors, the opposite of the Iris and the X500, so nothing else held their
+  tilt back. On the first course and 12 random
   ones, six of them not used to choose, the teacher finishes 99, 100, 94, 93 and 89 %
   on average (5 to 15 inches; the X500 file, 93 %).
 - **`drones/x500.yaml` is not touched.** The hangar's X500 is another drone: the bench
@@ -6915,9 +6986,11 @@ Phase 6c (Kalman filter):
       is too stiff for RK4 at 100 Hz (a mode grows 3.3 times a step until it slides
       at 1.3 cm/s on the floor). Found with the hangar's drones, which are kept
       from it. It only shows before take-off; a slip speed of 0.3 m/s instead of
-      0.2 ends it, but the policies kept were trained with the file as it is.
+      0.2 ends it, but the policies kept were trained with the file as it is
+      (phase 22c).
   106. The 10 inch leaves 4 % of its drawn drones moving after the finish, all with
-      slow motors (step 8): a stop that depends on the lag is to be tried.
+      slow motors (step 8): a stop that depends on the lag is to be tried (phase
+      22c).
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -6997,11 +7070,15 @@ Phase 6c (Kalman filter):
   author on Windows and closed. Phases 22 to 24 agreed with him (section 5).
 - Phase 22 written and checked in Claude's workspace (December 2026): Studio read at
   4f812f5, the makers' pages for every part, the five trainings run there.
-- Next: the author tries the hangar on Windows, and what he finds is changed; then
-  phase 23, its steps drawn up with him at its start. New chat in the Project:
-  "Seguimos con Jineta, fase 23: la biblioteca de drones reales". The first real
-  drone (24; `riendas/FIRST_FLIGHTS.md`; loose ends 95, 102 and 92 first) waits for a
-  drone: which one, which place and which positioning system decide everything else.
+- Phase 22 applied on the author's computer (December 2026, `cb111ba`): the same
+  files as in Claude's workspace, by the block that commits only if ruff and the
+  tests pass. Its screen is still to be tried in the Windows app (loose end 101).
+- Next: the author says how the hangar works on Windows, and what he finds is
+  changed; then phase 22b, whose steps (section 5) he approves before any code. New
+  chat in the Project: "Seguimos con Jineta, fase 22b: piezas realistas". After it,
+  22c (loose ends) and 23 (the library). The first real drone (24;
+  `riendas/FIRST_FLIGHTS.md`; loose ends 95, 102 and 92 first) waits for a drone:
+  which one, which place and which positioning system decide everything else.
 
 ## 8. Working with Claude and Codex
 
