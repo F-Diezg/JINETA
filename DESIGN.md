@@ -3424,8 +3424,8 @@ The roadmap after phase 20 (agreed with the author, December 2026):
   missing today; to be thought over if drones are ever trained from camera images,
   which would add a renderer, not another app.
 
-A sober look for the interface (asked for by the author, December 2026; on the
-branch `sober-ui` until he compares it):
+A sober look for the interface (asked for by the author and chosen by him over the
+one before, December 2026; the screens to come, the hangar first, follow it):
 - **Mantine stays** (his choice): the look is its theme (`theme.js`), a few CSS
   variables (`style.css`) and `desktop.css`. No new dependency, no function added or
   taken away.
