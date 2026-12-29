@@ -340,6 +340,7 @@ def assemble(recipe: Recipe, parts: Catalog | None = None) -> Assembly:
         box = Box(
             part.key, load.name or part.name, part.source, part.estimated,
             part.mass if load.mass is None else load.mass, load.size or part.size,
+            part.look,
         )  # fmt: skip
         loads.append(box)
         solids.append(_on(frame, load.place, box.size, box.mass, box.name, "load"))

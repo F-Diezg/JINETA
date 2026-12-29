@@ -13,6 +13,7 @@ import yaml
 from jineta.core.environment import GRAVITY
 from jineta.guarnes.build import assemble, recipe_from_dict
 from jineta.guarnes.catalog import catalog
+from jineta.guarnes.look import look_of
 from jineta.picadero.drone import drone_from_dict, load_drone
 from tests.test_desktop import desktop
 from tests.test_film import _browser
@@ -73,12 +74,9 @@ def test_a_drone_is_judged(tmp_path, monkeypatch):
     assert reply["text"].startswith("# Mine\n\nname: Mine\n")
     drone = drone_from_dict(yaml.safe_load(reply["text"]))
     assert drone.profile.params.mass == pytest.approx(made.body.mass, rel=1e-5)
-    # Everything with a shape is drawn, and nothing else.
-    drawn = [s["name"] for s in reply["solids"]]
-    assert drawn.count("Motor 1") == 1 and "ESC 4" not in drawn
-    assert not any(n.startswith(("Joint", "Mount", "Fittings")) for n in drawn)
-    assert {s["ref"] for s in reply["solids"]} >= {"battery", "load0", "motor", "arm"}
-    np.testing.assert_allclose(reply["center"], made.body.center)
+    # What is drawn is what was weighed (tests/test_look.py has the rest).
+    assert reply["look"] == look_of(made)
+    np.testing.assert_allclose(reply["look"]["center"], made.body.center, atol=1e-6)
 
 
 def test_every_change_changes_the_numbers(tmp_path, monkeypatch):
@@ -95,8 +93,9 @@ def test_every_change_changes_the_numbers(tmp_path, monkeypatch):
     (problem,) = after["problems"]
     assert "same place" in problem
     assert sorted(after["wrong"]) == ["battery", "load1"]
-    drawn = {s["name"]: s["ref"] for s in after["solids"]}
-    assert drawn["Jetson Orin Nano"] == "load0" and drawn["Camera"] == "load1"
+    computer, camera = after["look"]["loads"]
+    assert computer["kind"] == "computer" and camera["kind"] == "box"
+    assert camera["size"] == [0.04, 0.04, 0.03] and camera["at"][2] > 0.0
 
 
 def test_a_file_that_could_not_be_flown_is_not_given(tmp_path, monkeypatch):
@@ -248,7 +247,9 @@ def test_a_drone_is_built_with_the_mouse_saved_and_flown(tmp_path, monkeypatch):
             def at(ref):
                 """The middle of a part's top, on screen."""
                 solid = page.evaluate(
-                    "r => window.nave.get().verdict.solids.find(s => s.ref === r)", ref
+                    "r => { const l = window.nave.get().verdict.look;"
+                    "return r === 'battery' ? l.battery : l.loads[+r.slice(4)]; }",
+                    ref,
                 )
                 x, y, z = solid["at"]
                 return [x, y, z - solid["size"][2] / 2]

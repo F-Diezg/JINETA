@@ -47,5 +47,5 @@ def preview(course: Course, drone: Drone) -> Recording:
     )
     path, words = plan_words(course, drone)
     info = {"preview": True, "drone": drone.name, "plan": words}
-    shape = drone_shape(drone.profile)
+    shape = drone_shape(drone.profile, drone.build)
     return Recording(0, (course,), shape, (lap,), info, (path,))

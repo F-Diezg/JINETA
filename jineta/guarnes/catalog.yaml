@@ -4,6 +4,10 @@
 #
 # Units as the makers write them: mm, g, inches of a propeller, A, V. Positions are
 # not here: frames say where their parts go (jineta/guarnes/build.py).
+#
+# `look` is for whoever draws the part (phase 22b), with its own source: nothing in
+# it is weighed or flown (jineta/guarnes/look.py says what each key is). Where a
+# real part and the numbers above it disagree, it is drawn with the numbers above.
 
 frames:
   tbs_source_one_5:
@@ -22,6 +26,43 @@ frames:
     legs: null             # it rests on its arms
     escs: {mass: 13.8, size: [45, 37, 6], where: centre}   # Tekko32 F4 4in1 50A
     wiring: 40
+    look: &source_one
+      source: >-
+        TBS's plans of the Source One V5 (github.com/tbs-trappy/source_one, tag v5):
+        where its openings are and how large, measured on them; the outlines are drawn
+        here. The real top plate is 158.7 x 36 mm: drawn a little smaller, to fit the
+        plate above
+      estimated: colours
+      plates:
+        top:
+          outline: [[71.2, 3.5, 3], [79.3, 3.8, 1], [79.3, 13.5, 4.5], [34, 13.8, 12],
+                    [21, 18, 12], [-21, 18, 12], [-34, 14, 12], [-66, 14, 6],
+                    [-74, 15.2, 4], [-79.3, 14, 4], [-79.3, 7.2, 1.2], [-66.2, 6, 3]]
+          holes: [[74.8, 9.5, 3], [30.8, 9.5, 3], [-44.9, 10, 3], [-74.9, 11, 3]]
+          slots: [[63.8, 8.5, 43.8, 8.5, 2], [14, 12, -20, 12, 2],
+                  [77, 5.5, 74, 5.5, 1.5], [-56, 10.6, -63.8, 10.6, 2]]
+          openings:
+            - [[64.2, 2, 1.8], [38.8, 2.9, 1.5]]
+            - [[-47.9, 4.5, 2], [-54, 4.2, 2]]
+          trusses: [[20, 13.6, 11.6, 1.6], [-2, 14.5, 11.6, 1.6],
+                    [-28, 21.6, 11, 2]]
+        middle:
+          outline: [[74, 3.5, 3], [81.4, 3.8, 1], [81.4, 13.6, 3], [42, 13.6, 10],
+                    [24, 14.5, 14], [16, 20.5, 5], [9, 21.2, 4], [4, 15.6, 6],
+                    [-6, 15.6, 6], [-12.5, 21.2, 5], [-21.2, 16.5, 5], [-15.3, 9, 5]]
+          holes: [[0, 0, 7], [76.9, 9.5, 3], [65, 10, 4], [45, 10, 4], [32.9, 9.5, 3],
+                  [15.3, 15.2, 4.5], [10, 10, 4.5], [-10, 10, 4.5], [-15.3, 15.2, 4.5]]
+          slots: [[79, 5.5, 76, 5.5, 1.5]]
+          trusses: [[55.1, 20, 8.8, 2]]
+        bottom:
+          outline: [[15.3, 9, 5], [21.1, 16.5, 5], [12.8, 21.2, 5], [6, 15.5, 6],
+                    [-6, 15.5, 6], [-12.8, 21.2, 5], [-22, 17, 15], [-44, 14.2, 20],
+                    [-66, 14, 5], [-72.5, 15.3, 4], [-77.4, 13, 4], [-77.4, 6, 1.5],
+                    [-75.2, 4.8, 2]]
+          holes: [[0, 0, 7], [15.3, 15.2, 3], [10, 10, 3], [-10, 10, 3],
+                  [-15.3, 15.2, 3], [-42.9, 10, 3], [-72.9, 11, 3]]
+          slots: [[-54, 10.6, -61.8, 10.6, 2]]
+          trusses: [[-56.6, 21.4, 8.6, 2]]
 
   tbs_source_one_7:
     name: Source One V5 7"
@@ -40,6 +81,7 @@ frames:
     legs: null
     escs: {mass: 13.8, size: [45, 37, 6], where: centre}
     wiring: 50
+    look: *source_one
 
   holybro_x500_v2:
     name: Holybro X500 V2
@@ -59,6 +101,27 @@ frames:
     legs: {height: 227, half_track: 132, skid: 250, diameter: 16, skid_diameter: 10}
     escs: {mass: 84, size: [45, 22, 7], where: arms}
     wiring: 100
+    look:
+      source: >-
+        PX4's assembly guide of the kit (docs.px4.io, figures 1, 7, 9 and 10) and
+        getfpv.com's picture: an octagon with two slots, four square windows and
+        blue nylon joints
+      estimated: the openings' sizes, from the pictures (2 mm)
+      plates:
+        top: &x500_plate
+          outline: [[72, 52, 3], [52, 72, 3], [-52, 72, 3], [-72, 52, 3]]
+          holes: [[47, 45, 3.2], [-47, 45, 3.2], [36, 60, 2.6], [-36, 60, 2.6],
+                  [0, 66, 2.6], [25, 38, 2.6], [-25, 38, 2.6], [0, 38, 2.6]]
+          openings:
+            - [[62.7, 15.5, 4.6], [53.3, 15.5, 4.6]]
+            - [[-53.3, 15.5, 4.6], [-62.7, 15.5, 4.6]]
+          cuts:
+            - [[61, 54, 1.5], [54, 61, 1.5], [47.5, 54, 1.5], [54, 47.5, 1.5]]
+            - [[-61, 54, 1.5], [-54, 61, 1.5], [-47.5, 54, 1.5], [-54, 47.5, 1.5]]
+        bottom: *x500_plate
+      mount: {length: 48, width: 40, sleeve: 36, top: nylon}
+      joints: {front: 1b6ea3, back: 1b6ea3}
+      foam: a3262f
 
   tarot_650_sport:
     name: Tarot 650 Sport
@@ -78,6 +141,39 @@ frames:
     legs: {height: 230, half_track: 140, skid: 260, diameter: 16, skid_diameter: 10}
     escs: {mass: 48, size: [34, 17, 6], where: arms}
     wiring: 120
+    look:
+      source: >-
+        The frame's pictures and those of its parts (flyingtech.co.uk): a circuit
+        board with a gilt edge above, carbon below, six windows and red joints in front
+      estimated: the openings' sizes, from the pictures (3 mm)
+      board: top             # the plate that is a circuit board
+      plates:
+        top:
+          outline: &tarot_outline
+            [[95, 57, 2], [84, 62, 3], [60, 84, 4], [22, 93, 3], [18, 100, 2],
+             [-18, 100, 2], [-22, 93, 3], [-60, 84, 4], [-84, 62, 3], [-95, 57, 2]]
+          holes: &tarot_holes
+            [[86, 40, 3], [-86, 40, 3], [30, 86, 3], [-30, 86, 3], [70, 62, 3],
+             [-70, 62, 3]]
+          openings:
+            - [[70, 13, 4], [66, 21, 4], [52, 21, 4], [44, 13, 4]]
+            - [[23, 10, 6], [10, 23, 6], [-10, 23, 6], [-23, 10, 6]]
+            - [[-44, 13, 4], [-52, 21, 4], [-66, 21, 4], [-70, 13, 4]]
+          cuts: &tarot_cuts
+            - [[13, 70, 4], [21, 64, 4], [21, 52, 4], [13, 43, 4], [-13, 43, 4],
+               [-21, 52, 4], [-21, 64, 4], [-13, 70, 4]]
+            - [[52, 41, 3], [45, 51, 4], [36, 45, 4], [41, 36, 3]]
+            - [[-52, 41, 3], [-45, 51, 4], [-36, 45, 4], [-41, 36, 3]]
+        bottom:
+          outline: *tarot_outline
+          holes: *tarot_holes
+          openings:
+            - [[70, 13, 4], [66, 21, 4], [52, 21, 4], [44, 13, 4]]
+            - [[-44, 13, 4], [-52, 21, 4], [-66, 21, 4], [-70, 13, 4]]
+          cuts: *tarot_cuts
+      mount: {length: 76, width: 42, sleeve: 30, top: carbon}
+      joints: {front: 8f1d24, back: 1c1e20}
+      foam: null
 
   holybro_x650:
     name: Holybro X650
@@ -97,6 +193,24 @@ frames:
     legs: {height: 250, half_track: 145, skid: 280, diameter: 16, skid_diameter: 10}
     escs: {mass: 48, size: [34, 17, 5], where: arms}
     wiring: 120
+    look:
+      source: >-
+        Holybro's drawing of the X650 (docs.holybro.com, Dimensions) and its pictures
+        (holybro.com): an octagon with a slot at each end, black folding joints
+      estimated: the openings' sizes, from the pictures (3 mm)
+      plates:
+        top: &x650_plate
+          outline: [[80, 57, 3], [57, 80, 3], [-57, 80, 3], [-80, 57, 3]]
+          holes: [[52, 52, 3.2], [-52, 52, 3.2], [40, 70, 2.6], [-40, 70, 2.6],
+                  [0, 72, 2.6], [30, 40, 2.6], [-30, 40, 2.6], [66, 40, 2.6],
+                  [-66, 40, 2.6]]
+          openings:
+            - [[72, 15, 3], [65, 15, 3]]
+            - [[-65, 15, 3], [-72, 15, 3]]
+        bottom: *x650_plate
+      mount: {length: 40, width: 40, sleeve: 16, top: nylon}
+      joints: {front: 1a1b1d, back: 1a1b1d}
+      foam: 9c2741
 
 # A motor and a propeller its maker tested together. bench: throttle [%], V, A, rpm,
 # thrust [g] and, when measured, torque [N m].
@@ -116,6 +230,15 @@ pairs:
       - [80, 23.01, 23.34, 25759, 1314.22]
       - [90, 22.68, 29.75, 27458, 1514.68]
       - [100, 22.26, 36.64, 29021, 1681.04]
+    look:
+      source: >-
+        T-Motor's pictures of the V2207 V2 (getfpv.com): its height above holds the
+        threaded shaft; 12N14P
+      estimated: the bell's height, on a picture; blades' width
+      motor: {body: 18.5, stator: [22, 7], poles: [12, 14], shaft: 5, spokes: 6,
+              base: lobes, shell: 12694f, ring: b4b6b4}
+      propeller: {pitch: 4.7, blades: 3, chord: 0.30, fix: nut, made: plastic,
+                  colour: 2a2e33}
 
   v2207_kv1950_t5146:
     name: V2207 V2 KV1950 + T5146
@@ -132,6 +255,13 @@ pairs:
       - [80, 22.80, 28.54, 27370, 1453.04]
       - [90, 22.37, 36.11, 29274, 1610.97]
       - [100, 21.91, 44.09, 30751, 1798.78]
+    look:
+      source: as the KV1750's; the T5146, of 4.6 in of pitch
+      estimated: the bell's height, on a picture; blades' width
+      motor: {body: 18.5, stator: [22, 7], poles: [12, 14], shaft: 5, spokes: 6,
+              base: lobes, shell: 12694f, ring: b4b6b4}
+      propeller: {pitch: 4.6, blades: 3, chord: 0.35, fix: nut, made: plastic,
+                  colour: 2a2e33}
 
   f90_kv1300_gf7042:
     name: F90 KV1300 + GF 7042
@@ -151,6 +281,15 @@ pairs:
       - [80, 23.83, 24.52, 18809, 1783.25]
       - [90, 23.71, 32.06, 20211, 1969.91]
       - [100, 23.54, 41.26, 21357, 2116.55]
+    look:
+      source: >-
+        T-Motor's picture of the F90 (getfpv.com): its height above holds the
+        threaded shaft; 2806.5, 12N14P
+      estimated: the bell's height, on a picture; blades' width
+      motor: &f90 {body: 20.3, stator: [28, 6.5], poles: [12, 14], shaft: 5,
+                   spokes: 5, base: lobes, shell: 4a4e52, ring: 1f2123}
+      propeller: {pitch: 4.2, blades: 2, chord: 0.23, fix: nut, made: plastic,
+                  colour: 41464c}
 
   f90_kv1300_hq7x4x3:
     name: F90 KV1300 + HQ 7x4x3
@@ -169,6 +308,12 @@ pairs:
       - [80, 23.78, 27.73, 17739, 1865.32]
       - [90, 23.63, 36.73, 18865, 2210.20]
       - [100, 23.48, 45.11, 19617, 2360.61]
+    look:
+      source: as the pair before; the HQ 7x4x3, three blades of 4 in of pitch
+      estimated: the bell's height, on a picture; blades' width
+      motor: *f90
+      propeller: {pitch: 4.0, blades: 3, chord: 0.29, fix: nut, made: plastic,
+                  colour: 1b1e21}
 
   air2216_kv920_t1045:
     name: AIR2216II KV920 + T1045
@@ -188,6 +333,16 @@ pairs:
       - [80, 16, 10.59, 8468, 993, 0.14]
       - [90, 16, 13.81, 9257, 1191, 0.16]
       - [100, 16, 16.37, 9857, 1332, 0.18]
+    look:
+      source: >-
+        T-Motor's drawing of the AIR2216II (ligpower.com): 27.7 mm across, 31 mm high
+        without its thread, three spokes; the T1045 screws itself on, in nylon with
+        glass fibre
+      estimated: blades' width
+      motor: {body: 30, stator: [22, 16], poles: [12, 14], shaft: 6, spokes: 3,
+              base: disc, shell: 232528, ring: 17181a}
+      propeller: {pitch: 4.5, blades: 2, chord: 0.24, fix: self, made: plastic,
+                  colour: 1d2023}
 
   mn3508_kv380_p14x48:
     name: MN3508 KV380 + P14x4.8
@@ -204,6 +359,15 @@ pairs:
       - [75, 22.2, 7.5, 5700, 1350]
       - [85, 22.2, 9.8, 6000, 1580]
       - [100, 22.2, 11.5, 6500, 1730]
+    look:
+      source: >-
+        T-Motor's drawing and picture of the MN3508 (store.tmotor.com): six spokes,
+        the propeller under a plate of 20 mm with two screws; 12N14P
+      estimated: blades' width
+      motor: {body: 26.5, stator: [35, 8], poles: [12, 14], shaft: 4, spokes: 6,
+              base: disc, shell: 8d9196, ring: 232427}
+      propeller: {pitch: 4.8, blades: 2, chord: 0.17, fix: plate, made: carbon,
+                  colour: 1d2023}
 
   mn4006_kv380_p15x5:
     name: MN4006 KV380 + P15x5
@@ -222,6 +386,15 @@ pairs:
       - [75, 24, 8.30, 5215, 1561, 0.29]
       - [85, 24, 10.70, 5627, 1823, 0.33]
       - [100, 24, 15.00, 6177, 2228, 0.40]
+    look:
+      source: >-
+        T-Motor's data sheet of the MN4006 (18N24P, black, getfpv.com); the propeller
+        held as the MN3508's
+      estimated: its spokes, as the MN3508's; blades' width
+      motor: {body: 21, stator: [40, 6], poles: [18, 24], shaft: 4, spokes: 6,
+              base: disc, shell: 2a2c2f, ring: 17181a}
+      propeller: {pitch: 5.0, blades: 2, chord: 0.18, fix: plate, made: carbon,
+                  colour: 1d2023}
 
 # size: length, width, height [mm]; rating: C, continuous. Their resistance is
 # estimated (jineta/guarnes/battery.py).
@@ -298,6 +471,7 @@ loads:
       100 x 79 x 21 mm (mindkits.co.nz)
     mass: 174
     size: [100, 79, 21]
+    look: computer
   own:
     name: Load
     source: weighed and measured by whoever builds the drone

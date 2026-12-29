@@ -12,6 +12,9 @@ with the same spins. Recordings made before phase 18 find their model the
 same way; a drone with no model (any other drone file) is drawn from its
 shape as before.
 
+A drone built in the hangar (phase 22b) is drawn from its parts instead, by code
+(`look_for`, tribuna/app/src/parts/): its recording keeps which they are.
+
 A .glb (binary glTF) is a 12-byte header, a JSON chunk (the scene: nodes,
 meshes, materials, and accessors that say where each array is) and a binary
 chunk (the arrays). `read_glb` reads both and `node_vertices` a node's
@@ -21,11 +24,15 @@ vertex positions, with NumPy only: the tests check the models with it.
 import json
 import struct
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from jineta.core.strict import FileError
+from jineta.guarnes.build import Recipe, assemble
+from jineta.guarnes.look import look_of
 from jineta.picadero.recording import DroneShape
 
 MODELS = Path(__file__).resolve().parent / "models"
@@ -88,6 +95,37 @@ def model_for(shape: DroneShape, models: list[Model] | None = None) -> Model | N
         if model.fits(shape):
             return model
     return None
+
+
+@lru_cache(maxsize=16)
+def _built(recipe: Recipe) -> tuple[dict[str, Any], np.ndarray, np.ndarray, float]:
+    made = assemble(recipe)
+    rotors = made.params.rotors
+    return (
+        look_of(made),
+        np.array([rotor.position for rotor in rotors]),
+        np.array([rotor.spin for rotor in rotors]),
+        float(made.params.propeller_radius),
+    )
+
+
+def look_for(shape: DroneShape) -> dict[str, Any] | None:
+    """What the parts of a drone look like (`guarnes.look`), or None: it was not built
+    from parts, one of them is no longer in the catalogue, or the numbers it flies
+    were changed by hand and are no longer those of its parts."""
+    if shape.build is None:
+        return None
+    try:
+        look, rotors, spins, radius = _built(shape.build)
+    except FileError:
+        return None
+    same = (
+        rotors.shape == shape.rotors.shape
+        and bool(np.all(np.abs(rotors - shape.rotors) <= MATCH))
+        and bool(np.array_equal(spins, shape.spins))
+        and abs(radius - shape.propeller_radius) <= MATCH
+    )
+    return look if same else None
 
 
 def read_glb(path: Path) -> tuple[dict[str, Any], bytes]:

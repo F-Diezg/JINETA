@@ -10,8 +10,9 @@
 //
 // Drawn in NED, as the simulator computes: x North, y East, z down. A drone is
 // drawn from its 3D model when one fits its shape (tribuna/models, phase 18:
-// the .glb is in the drone's body axes, FRD from its centre of mass), else from
-// its shape as before (body and arms, rotor discs turning each way).
+// the .glb is in the drone's body axes, FRD from its centre of mass); from its parts
+// when it was built from them in the hangar (parts/, phase 22b); else from its shape
+// as before (body and arms, rotor discs turning each way).
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -27,6 +28,7 @@ import {
   result,
   threeQuaternion,
 } from "./playback.js";
+import { DETAIL, assembled, detailOf } from "./parts/drone.js";
 import { surface } from "./scene/Course.jsx";
 import { view } from "./store.js";
 import { COLORS } from "./theme.js";
@@ -88,17 +90,18 @@ export function model(file) {
   return models.get(file);
 }
 
-/** The body of a drone: a copy of its model (sharing its meshes), with its
- * rotors' nodes to spin, or its shape's meshes when no model fits it. */
-export function body(data) {
+/** The body of a drone: its parts, as closely as `detail` says, or a copy of its
+ * model, either sharing its meshes and with its rotors' nodes to spin; or its
+ * shape's meshes when it has neither. */
+export function body(data, detail = DETAIL.close) {
   const group = new THREE.Group();
   const rotors = [];
   let modelName = null;
   const loaded = data.model ? model(data.model.file) : null;
-  if (loaded) {
-    const copy = loaded.clone(true);
+  const copy = data.look ? assembled(data.look, detail) : loaded?.clone(true);
+  if (copy) {
     group.add(copy);
-    modelName = data.model.name;
+    modelName = data.look ? "parts" : data.model.name;
     for (let k = 0; ; k++) {
       const rotor = copy.getObjectByName(`rotor_${k}`);
       if (!rotor) break;
@@ -160,8 +163,8 @@ export class Engine {
 
   // ---- drawing a recording ----
 
-  makeDrone(data) {
-    const made = body(data);
+  makeDrone(data, detail) {
+    const made = body(data, detail);
     const pathMaterial = new LineMaterial({
       color: COLORS.flying,
       linewidth: 2.5,
@@ -256,13 +259,19 @@ export class Engine {
     const data = this.feed.drone(entry.shape, player.index);
     if (!data) return false;
     if (data.model && !model(data.model.file)) return false;
-    const key = `${entry.shape}|${data.model ? data.model.file : ""}`;
+    // Its parts are drawn more lightly the more drones there are (detailOf).
+    const count = frame.drones.length;
+    const details = data.look ? frame.drones.map((_, k) => detailOf(k, count)).join("") : "";
+    const key = `${entry.shape}|${data.model ? data.model.file : ""}|${details}`;
     if (this.droneKey !== key) {
       this.drones.forEach((drone) => this.removeDrone(drone));
       this.drones = [];
       this.droneKey = key;
     }
-    while (this.drones.length < frame.drones.length) this.drones.push(this.makeDrone(data));
+    while (this.drones.length < frame.drones.length) {
+      const k = this.drones.length;
+      this.drones.push(this.makeDrone(data, detailOf(k, count)));
+    }
     while (this.drones.length > frame.drones.length) this.removeDrone(this.drones.pop());
     frame.drones.forEach((drone, k) => {
       const lap = recording.laps[drone.lap];

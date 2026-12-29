@@ -19,7 +19,8 @@ computer only (127.0.0.1) and answers it:
                                (`geometry`: the shapes the collision model
                                uses) and the camera that sees the whole room
     /api/drone?index=i         the drone of recording i, in its body axes, and
-                               its 3D model if one fits it (phase 18)
+                               its 3D model if one fits it (phase 18), or what
+                               its parts look like (phase 22b)
     /models/<file>             the drones' 3D models (tribuna/models/)
     /api/log                   the training's log on the run's axis
 
@@ -61,7 +62,7 @@ from tribuna.geometry import (
     overview_camera,
     surface_json,
 )
-from tribuna.models import MODELS, model_for
+from tribuna.models import MODELS, look_for, model_for
 from tribuna.run import Run
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -106,6 +107,7 @@ def shape_id(shape: DroneShape) -> str:
             shape.propeller_radius,
             shape.hitbox_centers.tolist(),
             shape.hitbox_radii.tolist(),
+            *([] if shape.build is None else [shape.build.to_dict()]),
         ]
     )
 
@@ -177,10 +179,12 @@ def course_json(course: Course) -> dict[str, Any]:
 def drone_json(shape: DroneShape) -> dict[str, Any]:
     """A drone in its body axes (FRD [m]): body and arms, the rotor discs that
     turn each way, the collision spheres, the rotors' spins (+1
-    counter-clockwise from above); the 3D model that draws it, if one
-    fits its shape (`tribuna.models`), else None."""
+    counter-clockwise from above). `look`: its parts, if it was built from
+    them (phase 22b); `model`: the 3D model that draws it, if one fits its
+    shape (`tribuna.models`); None and None, it is drawn from its shape."""
     meshes = drone_meshes(shape)
-    model = model_for(shape)
+    look = look_for(shape)
+    model = model_for(shape) if look is None else None
     return {
         "id": shape_id(shape),
         "frame": surface_json(meshes.frame),
@@ -188,6 +192,7 @@ def drone_json(shape: DroneShape) -> dict[str, Any]:
         "cw": surface_json(meshes.discs_cw),
         "hitbox": surface_json(hitbox_mesh(shape)),
         "spins": [int(s) for s in shape.spins],
+        "look": look,
         "model": None
         if model is None
         else {"file": f"models/{model.file}", "name": model.name},

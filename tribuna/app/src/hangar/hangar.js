@@ -1,7 +1,7 @@
 // The hangar's state and what can be done to it (phase 22), as the course editor's
 // (editor/editor.js): the drone being built and its history, outside React. Every
 // change goes one way: `commit` keeps it as a step that can be undone and asks
-// Python to judge it (estribo/hangar.py); the answer brings the solids to draw, the
+// Python to judge it (estribo/hangar.py); the answer brings what to draw, the
 // numbers, the problems and the text of the drone's file, which goes into the
 // document that Builder, Fly and a training share. While a part is dragged it is
 // only `live`: judged too, so the numbers follow it, but not yet a step.

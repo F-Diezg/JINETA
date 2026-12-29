@@ -153,7 +153,7 @@ def main() -> None:
         agent,
         (course,),
         [lap],
-        drone_shape(profile),
+        drone_shape(profile, world.drone.build),
         {
             "flown_by": "riendas",
             "connection": args.connection,

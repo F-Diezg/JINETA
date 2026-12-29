@@ -36,7 +36,8 @@ In **Hangar**, build a drone from parts: a frame, a motor with its propeller, a
 battery and what it carries, dragged over its shelves. Its weight, its thrust and
 what it needs to hover follow every change, and what does not fit says why. Save it
 and **Fly** takes it to the course; **Train** teaches a policy to fly it. New starts
-from a drone of 5, 7, 10, 14 or 15 inches.
+from a drone of 5, 7, 10, 14 or 15 inches. Each part is drawn as the real one, from its
+sizes, and the drone looks the same wherever it flies.
 
 In **Builder**, the same course and the drone are text: edit a copy of the included course and drone or open
 your YAML files. Save, check the pair and preview the teacher's path.
@@ -177,7 +178,8 @@ flowchart LR
   networks with backpropagation by hand, no PyTorch), checked against the
   optimal regulator of a double integrator.
 - **The viewer** (`tribuna`) draws the X500 and Iris with their 3D models
-  from PX4's Gazebo repositories. Other shapes use the geometry in the
+  from PX4's Gazebo repositories, and the drones built in the hangar from their
+  parts (`tribuna/app/src/parts/`). Other shapes use the geometry in the
   recording. React and Mantine show the controls and lap list, Recharts
   plots the training log and react-three-fiber draws the scene with
   three.js. `python -m examples.demo` filmed the video above.
@@ -344,8 +346,8 @@ also need Playwright and a local Chrome, Chromium or Edge executable.
 | 20 | The drone's thrust as an input: each drone at its own pace ✅ |
 | 21 | A course editor in 3D: build it with the mouse, see it checked and flown ✅ |
 | 22 | The hangar: a drone built from parts, ready to fly and train ✅ |
-| 22b | Parts that look like what they are, wherever a drone is drawn (next) |
-| 22c | Loose ends |
+| 22b | Parts that look like what they are, wherever a drone is drawn ✅ |
+| 22c | Loose ends (next) |
 | 23 | A library of real drones |
 | 24 | The first real drone |
 

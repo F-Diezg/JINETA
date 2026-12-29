@@ -14,6 +14,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 import { body, model, SPIN } from "../engine.js";
+import { detailOf } from "../parts/drone.js";
 import { ending, poseAt, threeQuaternion } from "../playback.js";
 import { NumberLabel, Walls } from "../scene/Course.jsx";
 import { Sun, UP } from "../scene/Scene.jsx";
@@ -417,7 +418,7 @@ function Flight({ laps, shape }) {
   useFrame((_, delta) => {
     if (!drones.current) {
       if (shape.model && !model(shape.model.file)) return;
-      drones.current = laps.map(() => body(shape));
+      drones.current = laps.map((_, k) => body(shape, detailOf(k, laps.length)));
       root.current.add(...drones.current.map((drone) => drone.group));
     }
     clock.current += Math.min(delta, 0.1);

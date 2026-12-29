@@ -100,8 +100,8 @@ def teacher_flight(world: World) -> tuple[Recording, float, float, float]:
     laps = laps_from_flight(lap, keep, [f"drawn drone {i + 1}" for i in keep])
     path = teacher.schedule.plan.polyline()
     recording = Recording(
-        0, (world.course,), drone_shape(world.drone.profile), tuple(laps),
-        {"teacher": True}, (path,),
+        0, (world.course,), drone_shape(world.drone.profile, world.drone.build),
+        tuple(laps), {"teacher": True}, (path,),
     )  # fmt: skip
     return recording, share, mean, teacher.schedule.finish_time
 
@@ -115,7 +115,8 @@ def policy_flight(agent: Agent, world: World, path) -> tuple[Recording, float, f
     share, mean = shares(result.statuses, result.lap_times)
     recording = Recording(
         int(agent.info.get("steps", 0)), (world.course,),
-        drone_shape(world.drone.profile), result.laps, {"swarm": True}, (path,),
+        drone_shape(world.drone.profile, world.drone.build), result.laps,
+        {"swarm": True}, (path,),
     )  # fmt: skip
     return recording, share, mean
 

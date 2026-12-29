@@ -11,7 +11,7 @@ number of its own.
     hangar:open     {text} -> the recipe in a drone file, its name and comments, and
                     the sections somebody changed by hand; recipe null: the file was
                     not made here
-    hangar:judge    {name, recipe, comments} -> the file's text, the solids to draw,
+    hangar:judge    {name, recipe, comments} -> the file's text, what to draw of it,
                     the numbers, every problem, what is estimated, what fits
 """
 
@@ -32,6 +32,7 @@ from jineta.guarnes.build import (
     recipe_from_dict,
 )
 from jineta.guarnes.catalog import Frame, Pack, Power, catalog
+from jineta.guarnes.look import look_of
 from jineta.jinete.px4 import hover_thrust
 from jineta.picadero.drone import drone_from_dict
 
@@ -200,28 +201,6 @@ def _weights(made: Assembly) -> list[dict[str, Any]]:
     return [dict(ref=ref, name=name, grams=1000.0 * kg) for ref, name, kg in rows]
 
 
-def _solids(made: Assembly) -> list[dict[str, Any]]:
-    """What the page draws; the weights without a shape of their own, not."""
-    drawn, loads = [], 0
-    for solid in made.solids:
-        ref = solid.role
-        if ref == "load":
-            ref, loads = f"load{loads}", loads + 1
-        if ref:
-            drawn.append(
-                dict(
-                    ref=ref,
-                    name=solid.name,
-                    kind=solid.kind,
-                    size=[float(v) for v in solid.size],
-                    at=[float(v) for v in solid.position],
-                    yaw=float(solid.yaw),
-                    upright=solid.upright,
-                )
-            )
-    return drawn
-
-
 def _wrong(made: Assembly) -> list[str]:
     """The refs of the parts a problem is about, to mark them."""
     refs = {"propellers": "pair", "motors": "pair", "battery": "battery"}
@@ -266,9 +245,7 @@ def judge(app, arg) -> dict[str, Any]:
     sources = [made.frame, made.power, made.pack, *made.loads]
     return dict(
         text=drone_yaml(data, arg.get("comments", "")),
-        solids=_solids(made),
-        ground=float(made.ground),
-        center=[float(v) for v in made.body.center],
+        look=look_of(made),
         plate=[float(v) for v in made.frame.plate[:2]],
         reach=float(made.frame.wheelbase / 2 + made.power.pair.diameter / 2),
         numbers=_numbers(made),

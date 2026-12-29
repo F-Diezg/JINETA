@@ -156,7 +156,7 @@ def teach_one(job: Job) -> dict:
     )
     after = endings(lap["status"], lap["crossed"])
     row["teacher_crashed_after"] = crashed_after(after, job.drones)
-    shape = drone_shape(drone.profile)
+    shape = drone_shape(drone.profile, drone.build)
     label = realism_label(realism, stop)
     paths = (teacher.schedule.plan.polyline(),)
     if record:

@@ -227,7 +227,7 @@ def _train(
 ):  # fmt: skip
     stop = StopAfterFinish()
     realism = teacher_lab(drone, thrust)
-    shape = drone_shape(drone.profile)
+    shape = drone_shape(drone.profile, drone.build)
     label = realism_label(realism, stop)
     effects = {"realism": realism, "profile": drone.profile, "stop": stop}
 

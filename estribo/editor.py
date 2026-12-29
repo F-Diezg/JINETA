@@ -153,7 +153,7 @@ def drone(app, arg) -> dict[str, Any]:
     return dict(
         name=chosen.name,
         rest=resting_height(gear, params.mass),
-        shape=drone_json(drone_shape(chosen.profile)),
+        shape=drone_json(drone_shape(chosen.profile, chosen.build)),
     )
 
 
@@ -192,7 +192,7 @@ def fly_lap(app, arg) -> dict[str, Any]:
     finally:
         _flying.release()
     laps = laps_from_flight(result, range(FLOWN), [str(i + 1) for i in range(FLOWN)])
-    shape = drone_shape(chosen.profile)
+    shape = drone_shape(chosen.profile, chosen.build)
     recording = Recording(0, (course,), shape, tuple(laps), {"teacher": True})
     written = recording_to_dict(recording)["laps"]
     for lap, data in zip(laps, written, strict=True):

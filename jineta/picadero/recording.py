@@ -32,6 +32,10 @@ The file format (version 1):
                "attitudes": [[w, x, y, z], ...]}, ...],
      "paths": [[[N, E, D], ...] | null per course]}
 
+"shape" may also hold "build" (phase 22b): the parts the hangar made the drone from
+(`guarnes.build`, a drone file's section), to draw it as it is. Files without it, and
+readers from before, draw it from its rotors.
+
 "paths" (phase 17, optional: files without it are read as before, and older
 readers skip it) is the path the laps were taught to follow on each course,
 the automatic teacher's (`picadero.plan`), as points to draw; null on a
@@ -50,6 +54,7 @@ import numpy.typing as npt
 
 from jineta.campo.course import Course, course_from_dict, course_to_dict
 from jineta.escuadron.referee import STATUS_NAMES
+from jineta.guarnes.build import Recipe, recipe_from_dict
 from jineta.jinete.profiles import MultirotorProfile
 
 FORMAT = "jineta-recording"
@@ -72,13 +77,15 @@ def _read_only(value: npt.ArrayLike, dtype: Any = float) -> np.ndarray:
 @dataclass(frozen=True)
 class DroneShape:
     """What a viewer needs to draw a multirotor: its rotors (body axes, FRD [m])
-    and their spins, the propeller radius [m] and the hitbox spheres."""
+    and their spins, the propeller radius [m] and the hitbox spheres; `build`,
+    the parts it was built from in the hangar, if it was."""
 
     rotors: np.ndarray
     spins: np.ndarray
     propeller_radius: float
     hitbox_centers: np.ndarray
     hitbox_radii: np.ndarray
+    build: Recipe | None = None
 
     def __post_init__(self) -> None:
         rotors = _read_only(self.rotors)
@@ -99,8 +106,8 @@ class DroneShape:
         object.__setattr__(self, "hitbox_radii", radii)
 
 
-def drone_shape(profile: MultirotorProfile) -> DroneShape:
-    """The shape of a profile's drone."""
+def drone_shape(profile: MultirotorProfile, build: Recipe | None = None) -> DroneShape:
+    """The shape of a profile's drone; `build`, its parts (`Drone.build`)."""
     params, _, _, hitbox = profile
     return DroneShape(
         rotors=np.array([rotor.position for rotor in params.rotors]),
@@ -108,6 +115,7 @@ def drone_shape(profile: MultirotorProfile) -> DroneShape:
         propeller_radius=float(params.propeller_radius),
         hitbox_centers=hitbox.centers,
         hitbox_radii=hitbox.radii,
+        build=build,
     )
 
 
@@ -303,6 +311,7 @@ def recording_to_dict(recording: Recording) -> dict[str, Any]:
                 "centers": _numbers(shape.hitbox_centers),
                 "radii": _numbers(shape.hitbox_radii),
             },
+            **({} if shape.build is None else {"build": shape.build.to_dict()}),
         },
         "courses": [course_to_dict(course) for course in recording.courses],
         "laps": [
@@ -357,6 +366,11 @@ def recording_from_dict(data: Any) -> Recording:
             propeller_radius=float(shape_data["propeller_radius"]),
             hitbox_centers=shape_data["hitbox"]["centers"],
             hitbox_radii=shape_data["hitbox"]["radii"],
+            build=(
+                recipe_from_dict(shape_data["build"], "shape.build")
+                if "build" in shape_data
+                else None
+            ),
         )
         courses = tuple(course_from_dict(c) for c in data["courses"])
         laps = tuple(

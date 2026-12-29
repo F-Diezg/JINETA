@@ -3,7 +3,8 @@
 The list is short on purpose. Every part says where its numbers come from
 (`source`), and what of it is estimated because nobody publishes it (`estimated`).
 A motor is offered only with a propeller its maker tested on it: a thrust here is a
-thrust somebody measured.
+thrust somebody measured. A part's `look` is for drawing it (`guarnes.look`): no number
+of the drone comes from there.
 """
 
 from dataclasses import dataclass, field
@@ -15,6 +16,7 @@ import yaml
 
 from jineta.core import strict
 from jineta.guarnes.battery import Battery
+from jineta.guarnes.look import read_frame, read_pair
 from jineta.guarnes.powertrain import Pair, Row
 
 MM, G, INCH = 1e-3, 1e-3, 0.0254
@@ -63,14 +65,17 @@ class Frame(Part):
     esc_size: Size = (0.0, 0.0, 0.0)
     escs_on_arms: bool = False
     wiring: float = 0.0
+    look: dict = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
 class Box(Part):
-    """Something carried: an autopilot, a computer, a load [kg, m]."""
+    """Something carried: an autopilot, a computer, a load [kg, m]. `look`: what it is
+    drawn as, "box" or "computer"."""
 
     mass: float = 0.0
     size: Size = (0.0, 0.0, 0.0)
+    look: str = "box"
 
 
 @dataclass(frozen=True)
@@ -81,6 +86,7 @@ class Pack(Box):
 @dataclass(frozen=True)
 class Power(Part):
     pair: Pair = None  # type: ignore[assignment]
+    look: dict = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -118,7 +124,7 @@ def _frame(key: str, data: Any) -> Frame:
         data,
         w,
         [*ABOUT, "inches", "wheelbase", "mass", "propeller", "plates", "arm",
-         "arm_height", "legs", "escs", "wiring"],
+         "arm_height", "legs", "escs", "wiring", "look"],
         ["estimated"],
     )  # fmt: skip
     plates = strict.keys(f["plates"], f"{w}.plates", ["size", "thickness", "gap"])
@@ -155,12 +161,15 @@ def _frame(key: str, data: Any) -> Frame:
         esc_size=_size(escs["size"], f"{w}.escs.size"),
         escs_on_arms=escs["where"] == "arms",
         wiring=positive("wiring") * G,
+        look=read_frame(f["look"], f"{w}.look", flat),
     )
 
 
 def _pair(key: str, data: Any) -> Power:
     w = f"pairs.{key}"
-    f = strict.keys(data, w, [*ABOUT, "motor", "propeller", "bench"], ["estimated"])
+    f = strict.keys(
+        data, w, [*ABOUT, "motor", "propeller", "bench", "look"], ["estimated"]
+    )
     m = strict.keys(
         f["motor"],
         f"{w}.motor",
@@ -190,7 +199,7 @@ def _pair(key: str, data: Any) -> Power:
         ),
         w,
     )
-    return Power(**_about(key, f, w), pair=pair)
+    return Power(**_about(key, f, w), pair=pair, look=read_pair(f["look"], f"{w}.look"))
 
 
 def _pack(key: str, data: Any) -> Pack:
@@ -209,11 +218,14 @@ def _pack(key: str, data: Any) -> Pack:
 
 
 def _box(key: str, data: Any, where: str) -> Box:
-    f = strict.keys(data, where, [*ABOUT, "mass", "size"], ["estimated"])
+    f = strict.keys(data, where, [*ABOUT, "mass", "size"], ["estimated", "look"])
+    if f.get("look", "box") not in ("box", "computer"):
+        raise strict.FileError(f"{where}.look: must be box or computer")
     return Box(
         **_about(key, f, where),
         mass=strict.positive(f["mass"], f"{where}.mass") * G,
         size=_size(f["size"], f"{where}.size"),
+        look=f.get("look", "box"),
     )
 
 

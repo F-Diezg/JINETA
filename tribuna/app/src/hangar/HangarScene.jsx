@@ -1,13 +1,14 @@
-// The drone being built, in 3D (phase 22): the solids Python gives, the shelf the
-// carried parts are dragged over, and its centre of mass. In the drone's axes, x
-// forward, y right and z down, from the middle of its plates; the floor is under
-// its legs.
+// The drone being built, in 3D (phase 22): its parts as they look (../parts, phase
+// 22b), the shelf the carried parts are dragged over, and its centre of mass. In the
+// drone's axes, x forward, y right and z down, from the middle of its plates; the
+// floor is under its legs.
 
 import { Line, OrbitControls } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
+import { DETAIL, drawn as meshesOf, partsOf } from "../parts/drone.js";
 import { Sun, UP } from "../scene/Scene.jsx";
 import { useStore } from "../store.js";
 import { COLORS } from "../theme.js";
@@ -16,69 +17,68 @@ import { carried } from "./recipe.js";
 
 const CLICK = 5; // [px] a pointer may move and still be a click
 const FLOOR = 2; // [m] of floor shown, a line every 10 cm
-const CHOSEN = 0x5188b1; // the theme's steel
-const GREYS = {
-  frame: 0x59606a,
-  arm: 0x474d55,
-  leg: 0x474d55,
-  motor: 0x9aa0a6,
-  propeller: 0xa9aeb3,
-  board: 0x6d7a70,
-  battery: 0x7d8793,
-  load: 0x9c9384,
-};
+const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 
 // ---- the parts -----------------------------------------------------------------------
 
-function Shape({ kind, size, upright, children }) {
-  if (kind === "box") {
-    return (
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={size} />
-        {children}
-      </mesh>
-    );
-  }
-  if (kind === "tube") {
-    const [length, radius] = size;
-    // three.js's cylinder stands along y.
-    return (
-      <mesh rotation={upright ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2]} castShadow receiveShadow>
-        <cylinderGeometry args={[radius, radius, length, 28]} />
-        {children}
-      </mesh>
-    );
-  }
-  const [radius] = size;
+/** A plain solid round a part, not drawn: what the pointer finds, quicker than among
+ * the part's own triangles. */
+function Hit({ box, tube, at = [0, 0, 0] }) {
   return (
-    <>
-      <mesh castShadow>
-        <boxGeometry args={[2 * radius, 0.11 * radius, 0.002]} />
-        {children}
-      </mesh>
-      <mesh rotation={[Math.PI, 0, 0]} raycast={() => null}>
-        <circleGeometry args={[radius, 64]} />
-        <meshBasicMaterial color={GREYS.propeller} transparent opacity={0.09} side={THREE.DoubleSide} depthWrite={false} />
-      </mesh>
-    </>
+    <mesh position={at} rotation={tube ? [Math.PI / 2, 0, 0] : [0, 0, 0]} material={HIDDEN}>
+      {box ? <boxGeometry args={box} /> : <cylinderGeometry args={[tube[0], tube[0], tube[1], 20]} />}
+    </mesh>
   );
 }
 
-/** `look`: "plain", "chosen" or "wrong". */
-function Part({ solid, look, ...handlers }) {
-  const base = GREYS[solid.ref.startsWith("load") ? "load" : solid.ref];
-  const color = look === "wrong" ? COLORS.crashed : look === "chosen" ? CHOSEN : base;
+/** Everything of the drone that one click selects, placed. `look`: "plain", "chosen"
+ * or "wrong". */
+function Target({ target, parts, look, ...handlers }) {
   return (
-    <group name={solid.ref} position={solid.at} rotation={[0, 0, solid.yaw]} {...handlers}>
-      <Shape kind={solid.kind} size={solid.size} upright={solid.upright}>
-        <meshStandardMaterial
-          color={color}
-          emissive={color}
-          emissiveIntensity={look === "plain" ? 0.04 : 0.2}
-          roughness={0.55}
-        />
-      </Shape>
+    <group name={target} {...handlers}>
+      {parts.map((part, i) => (
+        <Part key={i} part={part} look={look} />
+      ))}
     </group>
+  );
+}
+
+function Part({ part, look }) {
+  // Kept by size (parts/drone.js): the same meshes while the part is the same.
+  const pieces = part.make(DETAIL.close);
+  const group = useMemo(() => {
+    const made = new THREE.Group();
+    made.add(...meshesOf(pieces, look));
+    made.traverse((object) => (object.raycast = () => null));
+    return made;
+  }, [pieces, look]);
+  return (
+    <group position={part.at}>
+      <primitive object={group} />
+      {part.hit && <Hit {...part.hit} />}
+    </group>
+  );
+}
+
+/** What there is to point at on the arms and the legs, plain tubes. */
+function Frame({ look }) {
+  const { frame, rotors } = look;
+  const thin = Math.max(...frame.arm, 0.012);
+  return (
+    <>
+      {rotors.map(({ at: [x, y] }, k) => (
+        <group key={k} rotation={[0, 0, Math.atan2(y, x)]}>
+          <Hit box={[Math.hypot(x, y), thin, thin]} at={[Math.hypot(x, y) / 2, 0, -frame.arm_height]} />
+        </group>
+      ))}
+      {frame.legs &&
+        [1, -1].map((side) => (
+          <group key={side}>
+            <Hit box={[0.03, 0.03, frame.legs.height]} at={[0, side * 0.75 * frame.legs.half_track, frame.legs.height / 2]} />
+            <Hit box={[frame.legs.skid, 0.03, 0.03]} at={[0, side * frame.legs.half_track, frame.legs.height - 0.01]} />
+          </group>
+        ))}
+    </>
   );
 }
 
@@ -243,20 +243,19 @@ function Camera({ reach, ground, free }) {
   return null;
 }
 
-/** What a click on a solid selects. */
-const TARGETS = { motor: "pair", propeller: "pair", arm: "frame", leg: "frame", board: "frame" };
-const targetOf = (ref) => TARGETS[ref] ?? ref;
-
 export default function HangarScene({ free }) {
   const state = useStore(hangar, (s) => s);
   const { selected, verdict, live } = state;
+  const { ground } = verdict.look;
   const { recipe } = drawn(state);
+  const parts = useMemo(() => partsOf(verdict.look), [verdict.look]);
+  const targets = [...new Set(parts.map((part) => part.ref))];
   // The part in hand is where the pointer has it, before Python has answered.
-  const placed = (solid) => {
-    const part = carried(recipe, solid.ref);
-    return live && part ? { ...solid, at: [part.forward, part.right, solid.at[2]] } : solid;
+  const placed = (part) => {
+    const now = live && carried(recipe, part.ref);
+    return now ? { ...part, at: [now.forward, now.right, part.at[2]] } : part;
   };
-  const look = (target) =>
+  const markOf = (target) =>
     verdict.wrong.includes(target) ? "wrong" : selected === target ? "chosen" : "plain";
   return (
     <Canvas
@@ -270,21 +269,32 @@ export default function HangarScene({ free }) {
     >
       <color attach="background" args={[COLORS.background]} />
       <hemisphereLight args={[0xffffff, 0x2c2c2c, 1.6]} position={UP} />
-      <group position={[-FLOOR / 2, -FLOOR / 2, verdict.ground]}>
+      <group position={[-FLOOR / 2, -FLOOR / 2, ground]}>
         <Sun room={[FLOOR, FLOOR, FLOOR / 2]} />
       </group>
-      <Floor z={verdict.ground} reach={verdict.reach} />
-      {verdict.solids.map((solid) => {
-        const target = targetOf(solid.ref);
-        return (
-          <Grabbed key={solid.name + solid.ref} target={target}>
-            {(grab) => <Part solid={placed(solid)} look={look(target)} {...grab} />}
-          </Grabbed>
-        );
-      })}
-      <Centre at={verdict.center} ground={verdict.ground} reach={verdict.reach} />
+      <Floor z={ground} reach={verdict.reach} />
+      {targets.map((target) => (
+        <Grabbed key={target} target={target}>
+          {(grab) => (
+            <>
+              <Target
+                target={target}
+                parts={parts.filter((part) => part.ref === target).map(placed)}
+                look={markOf(target)}
+                {...grab}
+              />
+              {target === "frame" && (
+                <group {...grab}>
+                  <Frame look={verdict.look} />
+                </group>
+              )}
+            </>
+          )}
+        </Grabbed>
+      ))}
+      <Centre at={verdict.look.center} ground={ground} reach={verdict.reach} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.15} minDistance={0.2} maxDistance={8} />
-      <Camera reach={verdict.reach} ground={verdict.ground} free={free} />
+      <Camera reach={verdict.reach} ground={ground} free={free} />
     </Canvas>
   );
 }

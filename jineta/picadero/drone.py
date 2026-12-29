@@ -71,8 +71,8 @@ keys are marked):
       mass: [0.95, 1.05]        # factors on the profile's numbers; latency
                                 #   in seconds (see picadero.randomization)
     build:                      # optional: the parts the hangar made it from
-      frame: ...                #   (phase 22, guarnes.build). Only the hangar
-                                #   uses them: what flies is the numbers above
+      frame: ...                #   (phase 22, guarnes.build), to open it there
+                                #   and to draw it: what flies is the numbers above
 
 Left out, the gains are the Iris's (they are expressed per unit of angular
 acceleration and of acceleration, not of torque or force, so they carry over),
@@ -98,7 +98,7 @@ import yaml
 from jineta.core import strict
 from jineta.core.inertia import inertia_tensor
 from jineta.core.strict import FileError
-from jineta.guarnes.build import recipe_from_dict
+from jineta.guarnes.build import Recipe, recipe_from_dict
 from jineta.jinete.contact import LandingGear, box_bottom_corners
 from jineta.jinete.control import (
     PX4_POSITION_GAINS,
@@ -143,13 +143,15 @@ class Drone:
     """A drone as Jineta flies and trains it: its profile (physical numbers,
     gains, landing gear, hitbox), PX4's rate-loop parameters it flies with,
     the ranges its numbers are drawn from in training, and where each part
-    comes from (`sources`, by section)."""
+    comes from (`sources`, by section). `build`: the parts the hangar made it
+    from, if it did (phase 22): to open it again and to draw it, never to fly."""
 
     name: str
     profile: MultirotorProfile
     px4: PX4RateParams = field(default_factory=PX4RateParams)
     ranges: Randomization = NARROWED
     sources: dict[str, str] = field(default_factory=dict)
+    build: Recipe | None = None
 
     def same_as(self, other: "Drone") -> bool:
         """The same drone (every number, every source)."""
@@ -215,8 +217,8 @@ def _drone(data: Any, folder: Path | None) -> Drone:
         ["name", "frame", "vehicle", "landing_gear", "hitbox"],
         ["center_of_mass", "gains", "px4", "ranges", "build"],
     )
-    if "build" in f:  # the hangar's: read as strictly, and flown without it
-        recipe_from_dict(f["build"])
+    # The hangar's: read as strictly, and flown without it.
+    build = recipe_from_dict(f["build"]) if "build" in f else None
     name = strict.text(f["name"], "name")
     frame = f["frame"]
     if frame not in ("frd", "flu"):
@@ -261,6 +263,7 @@ def _drone(data: Any, folder: Path | None) -> Drone:
         px4,
         ranges,
         {key: sources[key] for key in SECTIONS},
+        build,
     )
 
 
@@ -637,4 +640,5 @@ def drone_to_dict(drone: Drone) -> dict[str, Any]:
         "gains": gains_dict,
         "px4": {"source": sources["px4"], **drone.px4.to_px4()},
         "ranges": ranges,
+        **({} if drone.build is None else {"build": drone.build.to_dict()}),
     }

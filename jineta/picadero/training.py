@@ -35,6 +35,7 @@ from jineta.campo.course import Course
 from jineta.doma.policy import Agent
 from jineta.doma.ppo import PPO, PPOSettings
 from jineta.escuadron.referee import CRASHED, FINISHED, STATUS_NAMES, TIMEOUT
+from jineta.guarnes.build import Recipe
 from jineta.picadero.drone import IRIS_DRONE, Drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
@@ -396,12 +397,14 @@ def record_agent(
     out: str | Path,
     n: int = RECORDED_LAPS,
     seed: int = 0,
+    build: Recipe | None = None,
     **env_kwargs: Any,
 ) -> Path:
     """Fly an agent on a course as a training's evaluation does and record it
     (`save_recording`): the mean action's lap and n with the policy's noise, or,
     when the realism draws (sensors, randomised drones), the mean action on n
-    drawn drones. Returns the recording's path."""
+    drawn drones; `build`, the drone's parts, to draw it (`Drone.build`).
+    Returns the recording's path."""
     realism = env_kwargs.get("realism", IDEAL)
     if realism.randomization is None and realism.sensors is None:
         result: Any = evaluate(agent, course, n, seed, True, **env_kwargs)
@@ -409,7 +412,7 @@ def record_agent(
         result = evaluate_drawn(agent, course, n, seed, True, **env_kwargs)
     stop = env_kwargs.get("stop")
     info = {"replay": True, "flown_in": realism_label(realism, stop)}
-    shape = drone_shape(env_kwargs.get("profile", IRIS_DRONE.profile))
+    shape = drone_shape(env_kwargs.get("profile", IRIS_DRONE.profile), build)
     return save_recording(out, agent, (course,), result.laps, shape, info)
 
 
@@ -751,8 +754,8 @@ def train(
     }
     return run_training(
         env, total_steps, out, judge, seed, settings, evaluate_every, agent, info,
-        report, (course,), drone_shape(drone.profile), judge_initial=judge_initial,
-        paths=() if path is None else (path,),
+        report, (course,), drone_shape(drone.profile, drone.build),
+        judge_initial=judge_initial, paths=() if path is None else (path,),
     )  # fmt: skip
 
 
@@ -846,5 +849,5 @@ def train_random(
     }
     return run_training(
         env, total_steps, out, judge, seed, settings, evaluate_every, agent, info,
-        report, validation_courses, drone_shape(drone.profile),
+        report, validation_courses, drone_shape(drone.profile, drone.build),
     )  # fmt: skip

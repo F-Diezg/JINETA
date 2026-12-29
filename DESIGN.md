@@ -25,7 +25,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 22):** the physics engine is built and validated
+**Where it stands (end of phase 22b):** the physics engine is built and validated
 (phases 1–6c): integrators, rigid body, atmosphere and wind, a quadrotor with its
 cascaded autopilot, a fixed-wing aircraft with its own autopilot, and a Kalman
 filter. The indoor world is built (phase 8): rooms with obstacles and gates read
@@ -143,10 +143,12 @@ battery and a load make a quadrotor, its weight, thrust and hover follow every
 change, and what is saved is a drone file like any other, with PX4 gains designed
 for it. Five sizes to start from, 5 to 15 inches: a Quick training of each on the
 first course finishes and stops 256, 256, 244, 256 and 254 of 256 drawn drones, in
-5.0 to 6.8 s, with nothing tuned by hand. Next, as agreed with the author: parts
-that look like what they are, wherever a drone is drawn (22b), a short phase for
-the loose ends (22c), and a library of real drones (23); the first real drone (24)
-waits until he has one.
+5.0 to 6.8 s, with nothing tuned by hand. **They look like what they are (phase
+22b):** the frames cut as their makers cut them, motors with their windings, blades
+with their pitch, woven carbon, all of it worked out by code from the catalogue's
+sizes and drawn the same in every screen; no number of a drone changed. Next, as
+agreed with the author: a short phase for the loose ends (22c) and a library of real
+drones (23); the first real drone (24) waits until he has one.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -221,7 +223,7 @@ code should be clear and every concept explained before it is used.
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
 - The full test run uses `pytest -n auto` on the author's computer and
-  `python -m pytest -n 2` on the two cores here. Phase 22 has 1692 tests.
+  `python -m pytest -n 2` on the two cores here. Phase 22b has 1721 tests.
   Install Gymnasium, pymavlink, Node.js, the page's packages and Playwright
   with Chrome or Chromium on the PATH to run all of them. The viewer's
   browser tests include 64 models drawn in software here. Wait for the
@@ -337,9 +339,21 @@ code should be clear and every concept explained before it is used.
   units (mm, g, inches, rpm) and every part says its `source` and what of it is
   `estimated`; a motor is offered only with a propeller its maker tested on it. The
   parts are kept in the drone file's optional `build` section: read strictly, used
-  only by the hangar, never to fly. What flies is the numbers above it. The
-  hangar's questions ("hangar:...", `estribo.hangar.QUESTIONS`) follow the editor's
-  rule: they change nothing and take no lock, and the page works out no number.
+  by the hangar and to draw the drone, never to fly. What flies is the numbers above
+  it. The hangar's questions ("hangar:...", `estribo.hangar.QUESTIONS`) follow the
+  editor's rule: they change nothing and take no lock, and the page works out no
+  number.
+- **How a drone is drawn (phase 22b):** a drone has a `look`
+  (`guarnes.look.look_of`), plain data in metres, FRD from the middle of its plates:
+  where each part is and how large, from the same solids that are weighed, and what
+  only a drawing needs (openings, colours, blades), from each part's `look` in the
+  catalogue, with its source. No number that flies may come from a `look` (tested).
+  A recording and an agent's world keep the parts (`build`), not the look: it is
+  worked out when it is asked for, and a drone whose parts are gone from the catalogue,
+  or whose rotors are no longer theirs, is drawn from its shape. In order: parts, 3D
+  model, shape. The shapes are made in `tribuna/app/src/parts/`, z up, and handed over
+  in the drone's axes. Silver holds a propeller that turns counter-clockwise seen
+  from above, black a clockwise one.
 - **Standing still at 100 Hz (phase 22):** a drone's floor contact must be stable
   under RK4 at rest: its rocking on the dampers and its sliding on the friction, on
   the lever of its height, each under 130 1/s (`guarnes.build._gear`).
@@ -670,7 +684,8 @@ jineta/
 │   │               #   centre, inertia), battery, powertrain (motor and
 │   │               #   propeller from a bench test), tuning (PX4's gains and
 │   │               #   their margins), catalog (.yaml and its reader), build
-│   │               #   (a recipe -> a vehicle -> a drone file)
+│   │               #   (a recipe -> a vehicle -> a drone file), look (what to
+│   │               #   draw of it, phase 22b)
 │   ├── doma/       # learning: network (MLP, backpropagation, Adam), policy
 │   │               #   (Gaussian policy, critic, normaliser, Agent), ppo
 │   └── picadero/   # training layer: spaces (action, observation, surroundings),
@@ -690,7 +705,8 @@ jineta/
 │                   #   meshes), server (what the page asks for), __main__
 │                   #   (python -m tribuna: the server and the window), app/
 │                   #   (the page's sources, phase 18: App.jsx, playback.js, engine.js,
-│                   #   panels/, scene/; package.json), web/ (the compiled
+│                   #   panels/, scene/, parts/ (a drone's parts, by code,
+│                   #   phase 22b); package.json), web/ (the compiled
 │                   #   page and LICENSES.txt), models.py and models/ (the
 │                   #   drones' 3D models), preview (a course and a drone
 │                   #   before they fly, with the teacher's path), film (the
@@ -776,8 +792,8 @@ The engine, viewer and command-line trainer have no desktop dependency.
 | 20 | The drone's thrust as an observation: each drone at its own pace | ✅ Done |
 | 21 | Course editor: a course built in 3D with the mouse, checked and flown on the spot | ✅ Done |
 | 22 | Hangar: a drone built from parts (frame, motors, propellers, battery, load) | ✅ Built; the author has to try its screen on Windows |
-| 22b | Parts that look like what they are: carbon, motors, blades, wherever a drone is drawn | Next |
-| 22c | Loose ends: the ones worth fixing now, and the list put in order | Planned |
+| 22b | Parts that look like what they are: carbon, motors, blades, wherever a drone is drawn | ✅ Done |
+| 22c | Loose ends: the ones worth fixing now, and the list put in order | Next |
 | 23 | A library of real drones, to fly, compare and start from | Planned |
 | 24 | The first real drone (21 until December 2026) | Waits until the author has one |
 
@@ -3458,7 +3474,7 @@ What was taken from Studio and what was written here:
 59 deliberate mistakes: 46 caught at once, 10 after getting their tests, one on a
 line that did nothing (taken out), 2 equivalent (a search that would stop later at
 the same P; a ref no part has).
-**To do: the author tries the screen on Windows** (loose end 101).
+Tried by the author on Windows (loose end 101).
 
 **Phase 22b — parts that look like what they are** (asked for by the author, December
 2026). The hangar draws a drone as grey tubes and boxes, and the other screens draw
@@ -3483,21 +3499,44 @@ it as a generic one. Agreed with him:
 - What a colour says is kept: chosen in steel, wrong in red, and the propellers'
   sense of turning. The interface around stays sober.
 
-Steps (Claude's proposal; to be approved by the author before any code):
-1. What a drone is made of, for whoever draws it: the recipe's parts go from the
-   drone file to the hangar, the editor, the preview and the recordings. Recordings
-   made before still open, with the generic drone.
-2. Propellers and motors, by code; tests of their sizes and of the blades' sense
-   against the rotors' spin.
-3. Frames: plates, tubes, clamps, legs; the carbon weave. The real frames' openings
-   are looked up in their makers' pages first.
-4. Battery, Pixhawk, Jetson, a load of one's own; how a chosen and a wrong part look.
-5. The light version and when it is used, by measured frame times with 1, 16 and 64
-   drones; then every screen and the films.
-6. The author tries it on Windows, on his graphics card; documentation and closing.
+Steps, approved by the author, who liked a first trial of a motor, a propeller and an
+arm before any of it was written (and chose the makers' colours):
+1. ✅ **What a drone is made of, for whoever draws it.** `Drone.build` (it was read and
+   thrown away), `DroneShape.build`, `guarnes/look.py`: the parts go with the drone to
+   the hangar, the editor, the preview, an agent's world and the recordings.
+   Recordings made before open, with the generic drone. The five drones' files are,
+   number for number, those of phase 22 (`tests/data/hangar_builds.json`).
+2. ✅ **Motors and propellers** (`parts/rotor.js`): bell with its windows, magnets, a
+   coil round each tooth, a threaded shaft; blades of a NACA section twisted by their
+   pitch, tan = pitch / (2 pi r), the two senses. A blade of that shape, in its
+   material, weighs 76 to 101 % of what its maker says.
+3. ✅ **Frames** (`parts/frame.js`). Their openings, from the makers: the Source One's
+   measured on TBS's own plans (github.com/tbs-trappy/source_one, tag v5; the project
+   is GPL, so its sizes are used, its files are not here and the outlines are drawn
+   anew); the X500's, the Tarot's and the X650's from their pictures and Holybro's
+   drawing.
+4. ✅ **Battery, Pixhawk, speed controllers, Jetson, a load of one's own**
+   (`parts/boards.js`), each inside its size. A chosen or a wrong part keeps its
+   shape and takes the colour that says so.
+5. ✅ **As much detail as there is room for** (`parts/drone.js`, `detailOf`): about
+   100 000 triangles a drone looked at closely, 25 000 one of a few, 5 000 (one mesh
+   the body, one each rotor) when there are more than four; the first drone always
+   close. Time a picture in Claude's workspace (no graphics card, 1280 x 720), against
+   as many of the X500's model, which is how smooth the viewer was:
 
-To decide with him at its start: whether the bundled X500 and Iris keep PX4's models
-(they are those vehicles' own; Claude would keep them).
+   | Drones | X500's model | 10 inch, from its parts |
+   |---|---|---|
+   | 1 | 30 ms | 41 ms |
+   | 16 | 87 ms | 67 ms |
+   | 64 | 250 ms | 145 ms |
+
+   A training of the 10 inch (first course, one update) keeps its parts in every
+   recording; its teacher finishes 246 of 256, as in phase 22.
+6. The author tries it on Windows, on his graphics card (loose end 107).
+
+29 new tests, one of them the 44 of the shapes in JavaScript. 53 deliberate
+mistakes: 48 caught at once, 4 after their tests were made stronger, one on a line that
+did nothing (taken out).
 
 **Phase 22c — loose ends** (agreed with the author, December 2026). Short, and before
 the library, which will have the X500 in it. The list in section 7 has about eighty
@@ -3508,10 +3547,14 @@ entries, and most are not tasks:
    decides before anything is replaced.
 2. **The drones of slow motors that do not come to rest** (106): a stop, or gains,
    that depend on the lag; the five sizes measured before and after.
-3. **The list put in order**, each entry in one of three places: to do, with its
+3. **The numbers of the catalogue that phase 22b found wrong** (108 to 110; the author
+   agreed to leave them for here): where a racing motor's propeller is, the Source
+   One's arms and plates, the X650's legs. They change what flies, a little: the five
+   sizes measured before and after.
+4. **The list put in order**, each entry in one of three places: to do, with its
    phase; waits for the real drone, all in phase 24; and known limits, accepted, in a
    list of their own. Numbers are kept, as other entries name them.
-4. Whatever small ones the sorting finds worth doing: proposed to the author, not
+5. Whatever small ones the sorting finds worth doing: proposed to the author, not
    added on the way.
 
 **Phase 23 — the library.** Real drones as drone files, every number with its
@@ -3524,6 +3567,32 @@ Phase 22 adds two: the motors' lag, to be measured (102), and the gains of PX4, 
 flown (103). Where it flies, and what tells it where it is, are still open (54).
 
 ## 6. Decision log
+
+Phase 22b (parts that look like what they are; the first two the author's):
+- **The makers' colours**, not grey: the interface stays sober, the drones have the
+  colour. The X500's blue joints are near the steel of a chosen part, which is told by
+  the whole part turning lighter.
+- **PX4's models stay** for the bundled X500 and Iris: they are those vehicles' own.
+- **A propeller held by a nut is drawn on its motor**, 14 to 15 mm under where the
+  physics has it (108). It and the speed controllers of the 5 and 7 inch, drawn 6 mm
+  up on the plate that holds them, are what is drawn away from its numbers. The
+  numbers are corrected in 22c, not here: this phase changes only the drawing.
+- **Drawn at the size the physics has** where the real part and the catalogue differ
+  (109, 110): the Source One's plates 5 % smaller, the X650 on the shorter legs. What
+  has no size there (an arm's head, joints, a battery's leads) has the real one's.
+- **The look is worked out from the parts, not kept in the recording**: a better
+  drawing reaches old recordings, and a file stays small.
+- **Its own light.** Metals reflect a room with four lamps, worked out by code and
+  given to the parts alone, so the courses look as they did.
+- **One trap of three.js to remember**: its `toCreasedNormals` takes points nearer
+  than 1 cm for one. A motor came out faceted; the shapes are compared in units of
+  10 micrometres.
+- **`.gitignore` ignored `parts/`** (a line of its Python template), and with it
+  `tribuna/app/src/parts/`: everything passed in the working copy, and a clean copy of
+  the commit did not have the files. Seen because the whole test run is done on such a
+  copy; the line has its exception now.
+- Kept out: decals and brands, the cameras and antennas the catalogue does not have,
+  the X500's rails and the X650's upper plate (a battery or a load would cross them).
 
 After phase 22 (agreed with the author, December 2026):
 - **Realistic parts come before the library** (22b, his idea): the library's drones
@@ -5804,7 +5873,15 @@ Phase 6c (Kalman filter):
   autopilot, builds)`. `build.py`: `Place`, `Load`, `Recipe` (`to_dict()`),
   `recipe_from_dict`, `assemble(recipe)` -> `Assembly` (`solids`, `body`, `params`,
   `rate_loop`, `roll`, `problems`, `thrust_to_weight`), `hover_shares`,
-  `contents(made, name)`, `drone_yaml(data, comments)`.
+  `contents(made, name)`, `drone_yaml(data, comments)`. `look.py` (phase 22b):
+  `read_frame`, `read_pair` (a part's `look`), `look_of(assembly)`.
+- `tribuna/app/src/parts/` (phase 22b) — `shapes.js` (`loft`, `turned`, `bar`, `block`,
+  `sheet`, `rounded`, `finished`, `volume`, `Pieces`), `materials.js` (`material(name,
+  look)`, `twill`, `studio`, `paint`), `rotor.js` (`motor`, `propeller`, `twist`),
+  `frame.js` (`frame`, `openings`, `truss`), `boards.js` (`battery`, `autopilot`,
+  `controllers`, `computer`, `box`), `drone.js` (`partsOf(look)` for the hangar,
+  `assembled(look, detail)` for the others, `detailOf(k, count)`). Python's side:
+  `tribuna.models.look_for(shape)`.
 - `estribo/hangar.py` — what the hangar asks (phase 22): `QUESTIONS` ("hangar:parts",
   "hangar:open", "hangar:judge").
 - `tribuna/app/src/hangar/` — its screen (phase 22; section 5); `editor/widgets.jsx`
@@ -5834,7 +5911,7 @@ Phase 6c (Kalman filter):
   examples.demo` (phase 17, filmed again in phase 18).
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1692 at the end of phase 22, including the page's JavaScript tests as
+- Tests (1721 at the end of phase 22b, including the page's JavaScript tests as
   one pytest test, with optional dependencies as in section 2):
   - integrators (2): RK4 exact on free fall; Euler's error shrinks with dt.
   - rotation (5): 90° about z maps North to East; proper orthogonal matrix; steady
@@ -6378,6 +6455,10 @@ Phase 6c (Kalman filter):
   - the hangar (phase 22): solids (18), battery (8), powertrain (34),
     PX4's gains (35), catalogue, assembly and drone file, with a lap of every
     size (69), its questions and its screen (13).
+  - how a drone looks (phase 22b): its numbers those of phase 22, whatever a part
+    looks like; drawn where it is weighed; looks read strictly; its parts through
+    files, worlds and recordings; the shapes (29 with one in the viewer: sixteen
+    drones from their parts).
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -6971,8 +7052,8 @@ Phase 6c (Kalman filter):
       corner in every direction: a gate 2.6 x 1.4 m cannot have its centre under
       1.62 m, though its frame would stand on the floor at 0.8. Cautious and simple
       (phase 8); it shows now that gates are dragged about.
-  101. The hangar has not been used in the Windows app: checked in Chrome on Linux
-      with the test's bridge. `docs/WINDOWS.md` has the steps.
+  101. (Closed: the author used the hangar in the Windows app, December 2026, and it
+      works.)
   102. Nobody has measured the motors' lag the hangar gives (27 to 99 ms, from masses
       and sizes). It decides the gains and how far a drone leans, and it is several
       times what PX4's models use for the Iris and the X500 (12.5 ms up, 25 down).
@@ -6991,6 +7072,24 @@ Phase 6c (Kalman filter):
   106. The 10 inch leaves 4 % of its drawn drones moving after the finish, all with
       slow motors (step 8): a stop that depends on the lag is to be tried (phase
       22c).
+  107. The parts of phase 22b have not been seen on a graphics card: checked in Chrome
+      on Linux, drawn by the processor. How smooth a hangar's drone and 64 of them are
+      on Windows is the author's to say; `docs/WINDOWS.md` has the steps.
+  108. The three racing pairs' motor height in the catalogue (31.35 and 34.7 mm) holds
+      the threaded shaft, so `guarnes.build` puts the propeller 14 to 15 mm too high,
+      and the motor's weight with it. The bells are about 18.5 and 20.3 mm, on their
+      pictures. Worked out with that: the inertia grows 0.4 % in roll and pitch on the
+      5 inch, 1.6 and 1.1 % on the 7 inch, and the centre of mass is 2 and 1 mm lower
+      (phase 22c).
+  109. The Source One V5, on TBS's plans: its arms are at 40 degrees from the sideways
+      axis, not 45 (rotors 72.6 mm forward and 86.6 aside; here 79.9 both), its top
+      plate is 158.7 x 36 mm and the two below 102.6 and 98.7 x 42.5 (here two of
+      150 x 45), its arms 8.4 mm wide at the waist and 12 near the root (here 13)
+      (phase 22c).
+  110. The X650's legs, on Holybro's drawing (docs.holybro.com, Dimensions): about
+      329 mm from the middle of the plates to the floor, 317.8 mm between skids of
+      326 mm, plates 29 mm apart. The catalogue had estimated 250, 290, 280 and 34.
+      The AIR2216II is 27.7 x 31 mm (estimated 28 x 30) (phase 22c).
 - Phase 14 applied on the author's computer (December 2026): its full test
   run passed on Windows, after two Windows-only faults of UDP sockets that
   Claude's Linux workspace cannot show (WinError 10022 and 10054, step 4's
@@ -7073,10 +7172,13 @@ Phase 6c (Kalman filter):
 - Phase 22 applied on the author's computer (December 2026, `cb111ba`): the same
   files as in Claude's workspace, by the block that commits only if ruff and the
   tests pass. Its screen is still to be tried in the Windows app (loose end 101).
-- Next: the author says how the hangar works on Windows, and what he finds is
-  changed; then phase 22b, whose steps (section 5) he approves before any code. New
-  chat in the Project: "Seguimos con Jineta, fase 22b: piezas realistas". After it,
-  22c (loose ends) and 23 (the library). The first real drone (24;
+- Phase 22b written and checked in Claude's workspace (December 2026): the frames'
+  plans and pictures read at their makers', a trial shown to the author first, the
+  frame times measured there without a graphics card.
+- Next: the author says how the parts look and move on Windows (107); then phase
+  22c, whose steps (section 5) he approves before any code. New chat in the Project:
+  "Seguimos con Jineta, fase 22c: cabos sueltos". After it, 23 (the library). The first
+  real drone (24;
   `riendas/FIRST_FLIGHTS.md`; loose ends 95, 102 and 92 first) waits for a drone:
   which one, which place and which positioning system decide everything else.
 

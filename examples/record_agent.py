@@ -74,8 +74,9 @@ def main(argv: list[str] | None = None) -> Path:
         parser.error("the agent was trained on random courses: give --course")
     out = Path(args.out) if args.out else default_out(agent_path)
     path = record_agent(
-        agent, world.course, out, args.laps, args.seed, **world.env_kwargs()
-    )
+        agent, world.course, out, args.laps, args.seed, world.drone.build,
+        **world.env_kwargs(),
+    )  # fmt: skip
     recording = read_recording(path)
     print(f"Recorded {len(recording.laps)} laps of {agent_path} in {path}")
     for lap in recording.laps:

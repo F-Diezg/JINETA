@@ -63,6 +63,10 @@ before public distribution.
    Ctrl+Z. Click a Load, change its weight, then a 14 in motor: it says it does
    not fit. Undo, save, press Fly, and Fly again in Course. Change a gain of that
    file in Builder, save, and Hangar tells it was changed by hand.
+   In Hangar, open each of the five sizes, turn it and bring it close: the carbon's
+   weave, the windings inside the motors and the plates' openings are to be seen, and
+   it turns smoothly. In Course, Fly shows the same drone, sixteen times; after a
+   training of it, Run shows its 64 as smoothly as the X500's.
 3. Restart to use the original samples. Select Training, Custom, 1 step,
    2 workers, seed 0. Expect one complete update of 30,720 steps. Watch
    live. Processes in Task Manager must stay in the background. Check the

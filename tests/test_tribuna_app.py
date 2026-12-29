@@ -375,6 +375,44 @@ def test_a_preview_and_a_drone_with_no_model(tmp_path):
         page.close()
 
 
+@pytest.mark.skipif(_browser() is None, reason="no Playwright with a browser here")
+def test_a_drone_built_in_the_hangar_is_drawn_from_its_parts(tmp_path):
+    """Phase 22b: sixteen of the hangar's 10 inch. Each has its body and four rotors
+    that turn as their spins say; the first, close, has many more meshes than the
+    others, which are light. In a preview it is alone, and still."""
+    from jineta.guarnes.build import assemble, contents, recipe_from_dict
+    from jineta.guarnes.catalog import catalog
+    from jineta.picadero.drone import drone_from_dict
+    from jineta.picadero.recording import drone_shape
+    from tests.swarm_run import swarm_run
+
+    recipe = recipe_from_dict(catalog().builds["10 inch"])
+    drone = drone_from_dict(contents(assemble(recipe), "Mine"))
+    shape = drone_shape(drone.profile, drone.build)
+    page = Page(swarm_run(tmp_path / "built", drones=16, recordings=1, shape=shape))
+    try:
+        page.wait("window.tribuna.inspect().drones[0].rotors[0] !== 0")
+        drones = page.seen()["drones"]
+        assert len(drones) == 16 and all(d["model"] == "parts" for d in drones)
+        assert drones[0]["parts"] > 30
+        assert all(d["parts"] == 5 for d in drones[1:])
+        turns = np.array([d["rotors"] for d in drones])
+        # Spin +1 is counter-clockwise from above: a negative turn about z (down).
+        flying = np.all(turns != 0.0, axis=1)
+        assert flying[0] and np.all(np.sign(turns[flying]) == -np.sign(shape.spins))
+        assert page.errors == []
+    finally:
+        page.close()
+    page = Page(preview(FIRST, drone))
+    try:
+        (alone,) = page.seen()["drones"]
+        assert alone["model"] == "parts" and alone["rotors"] == [0, 0, 0, 0]
+        assert alone["parts"] == drones[0]["parts"]
+        assert page.errors == []
+    finally:
+        page.close()
+
+
 # ---- the app's screens (phase 18, step 5) -------------------------------------------
 
 

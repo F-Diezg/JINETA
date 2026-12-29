@@ -17,6 +17,8 @@ eggs/
 lib/
 lib64/
 parts/
+# (buildout's; not the drone's parts of the viewer's page)
+!tribuna/app/src/parts/
 sdist/
 var/
 wheels/
