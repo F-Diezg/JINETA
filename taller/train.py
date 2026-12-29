@@ -85,7 +85,7 @@ POLICY_FILE = "policy.npz"
 
 # More workers do not train faster: a step of 12 drones costs nearly what one of
 # 96 does, so each extra process adds messages and removes little work. Measured
-# on the author's computer (8 cores; DESIGN.md, loose end 81): 4 is the fastest.
+# on the author's computer (8 cores; HISTORY.md, loose end 81): 4 is the fastest.
 MOST_WORKERS = 4
 
 

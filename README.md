@@ -16,8 +16,8 @@ finish the lap and stop under control after it. The whole video (68 s):
 
 *Jineta* is a working name. It is a student's project (3rd-year aerospace
 engineering), built phase by phase with every physics module tested against
-known results; [`DESIGN.md`](DESIGN.md) is its full record: conventions,
-roadmap, every decision and what is still open.
+known results; [`DESIGN.md`](DESIGN.md) has its conventions, its roadmap and what
+is still open, and [`HISTORY.md`](HISTORY.md) every closed phase and decision.
 
 ## Windows desktop
 
