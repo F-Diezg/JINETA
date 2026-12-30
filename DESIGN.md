@@ -29,7 +29,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 22b):**
+**Where it stands (end of phase 22c):**
 - **The engine** (phases 1 to 9): a 6-DOF rigid body, a quadrotor with its autopilot, a
   fixed wing with its own, a Kalman filter; rooms with obstacles and gates read from
   course files, collisions, a referee that times the lap; and a batch engine that flies
@@ -46,14 +46,14 @@ simulated vehicle behaves like the real one.
 - **Towards PX4** (phases 14 and 20): `riendas` flies a policy over MAVLink, offboard;
   that policy finishes the first course through PX4 in software-in-the-loop, 9 of 9. No
   real drone has flown yet.
-- **A Windows program** (phases 13, 18, 19, 21, 22 and 22b): `Jineta.exe` writes, checks
+- **A Windows program** (phases 13, 18, 19, 21, 22, 22b and 22c): `Jineta.exe` writes, checks
   and shows courses and drones, trains, and plays what was learned. Courses are built in
   3D with the mouse, and drones from their parts, 5 to 15 inches; each part is drawn as
-  the real one, the same on every screen, with no effect on how it flies.
+  the real one, the same on every screen, with no effect on how it flies. The frames
+  are those of their makers' plans.
 
-Next, as agreed with the author: a short phase for the loose ends (22c) and a library of
-real drones (23); the first real drone (24) waits until he has one. What each phase left,
-with its numbers, is in `HISTORY.md`.
+Next, as agreed with the author: a library of real drones (23); the first real drone
+(24) waits until he has one. What each phase left, with its numbers, is in `HISTORY.md`.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -128,7 +128,7 @@ code should be clear and every concept explained before it is used.
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
 - The full test run uses `pytest -n auto` on the author's computer and
-  `python -m pytest -n 2` on the two cores here. Phase 22b has 1721 tests.
+  `python -m pytest -n 2` on the two cores here. Phase 22c has 1747 tests.
   Install Gymnasium, pymavlink, Node.js, the page's packages and Playwright
   with Chrome or Chromium on the PATH to run all of them. The viewer's
   browser tests include 64 models drawn in software here. Wait for the
@@ -245,7 +245,11 @@ code should be clear and every concept explained before it is used.
   `estimated`; a motor is offered only with a propeller its maker tested on it. The
   parts are kept in the drone file's optional `build` section: read strictly, used
   by the hangar and to draw the drone, never to fly. What flies is the numbers above
-  it. The hangar's questions ("hangar:...", `estribo.hangar.QUESTIONS`) follow the
+  it. A frame's motors are a square of its wheelbase unless its plans say where they are
+  (`motors`); a flat one holds its arms between a `middle` and a `bottom` plate. A
+  drone's `problems` keep it from flying or from being built; its `notes` do not: it
+  is saved and flown all the same (a propeller under 80 % of the largest its frame
+  takes, phase 22c). The hangar's questions ("hangar:...", `estribo.hangar.QUESTIONS`) follow the
   editor's rule: they change nothing and take no lock, and the page works out no
   number.
 - **How a drone is drawn (phase 22b):** a drone has a `look`
@@ -255,13 +259,16 @@ code should be clear and every concept explained before it is used.
   catalogue, with its source. No number that flies may come from a `look` (tested).
   A recording and an agent's world keep the parts (`build`), not the look: it is
   worked out when it is asked for, and a drone whose parts are gone from the catalogue,
-  or whose rotors are no longer theirs, is drawn from its shape. In order: parts, 3D
+  or whose rotors are no longer theirs (changed by hand, or the catalogue corrected
+  since), is drawn from its shape. In order: parts, 3D
   model, shape. The shapes are made in `tribuna/app/src/parts/`, z up, and handed over
   in the drone's axes. Silver holds a propeller that turns counter-clockwise seen
   from above, black a clockwise one.
 - **Standing still at 100 Hz (phase 22):** a drone's floor contact must be stable
   under RK4 at rest: its rocking on the dampers and its sliding on the friction, on
-  the lever of its height, each under 130 1/s (`guarnes.build._gear`).
+  the lever of its height, each under 130 1/s (`guarnes.build._gear`), which leaves
+  room for the drones drawn lighter than their file. `drones/x500.yaml` follows the
+  same rule (phase 22c; tested at the ends of its ranges).
 - **Course checks (phase 15):** besides the room, every gate's frame must
   be clear of the obstacles and of the other frames, and its way (its
   opening, `CLEAR_WAY` = 0.5 m in front and behind) clear of everything:
@@ -316,7 +323,9 @@ code should be clear and every concept explained before it is used.
   depends on the drone's state alone. Its numbers all come from the
   drone's profile and the ranges; the few rules that are choices (the
   half of the stop run kept as a buffer, a lap and a half of
-  demonstrations, the straightenings tried) are named constants with
+  demonstrations, the straightenings tried, 2/3 of the attitude gain after
+  the finish so that drones of slow motors do not swing for ever: never
+  before it, or they follow the path worse) are named constants with
   their reasons. A drone file's `gains.position` (optional) is PX4's
   MPC_XY_P and MPC_Z_P unless given.
 - **The teacher's recipe (phase 17, `picadero.teacher.learn`):** one place
@@ -569,7 +578,7 @@ code should be clear and every concept explained before it is used.
   `theme.js`, `style.css` and `desktop.css`; as a CAD program: neutral dark greys, square
   corners, thin lines, small type, docked panels. Colour only where it means something:
   steel blue for what is selected or acts, amber for the gates, green and red for how a
-  lap ended; the drones' parts have their makers' colours. Windows's own typefaces;
+  lap ended, grey for a note; the drones' parts have their makers' colours. Windows's own typefaces;
   nothing is loaded from the internet. In English. JavaScript, not TypeScript. Labels in
   the 3D scene are sprites, not DOM over it, so that they are filmed.
 - **Python judges, the page draws:** no rule of a course or of a drone is written again in
@@ -735,56 +744,32 @@ The engine, viewer and command-line trainer have no desktop dependency.
 | 21 | Course editor: a course built in 3D with the mouse, checked and flown on the spot | ✅ Done |
 | 22 | Hangar: a drone built from parts (frame, motors, propellers, battery, load) | ✅ Done |
 | 22b | Parts that look like what they are: carbon, motors, blades, wherever a drone is drawn | ✅ Done |
-| 22c | Loose ends: the ones worth fixing now, and the list put in order | Next |
-| 23 | A library of real drones, to fly, compare and start from | Planned |
+| 22c | Loose ends: the ones worth fixing now, and the list put in order | ✅ Done |
+| 23 | A library of real drones, to fly, compare and start from | Next |
 | 24 | The first real drone (21 until December 2026) | Waits until the author has one |
 
 Each phase's step plan is drawn up with the author at its start and written here.
 What the closed ones did, step by step, is in `HISTORY.md`, section 2.
 
-**Phases 22c to 24 — their order agreed with the author (December 2026).** The steps
+**Phases 23 and 24 — their order agreed with the author (December 2026).** The steps
 of each are drawn up with him at its start, as always.
-
-**Phase 22c — loose ends** (agreed with the author, December 2026). Short, and before
-the library, which will have the X500 in it. The list in section 7 has about eighty
-entries, and most are not tasks:
-
-1. **The X500 that slides on the floor** (105): its slip speed changed, and the
-   policies kept flown again with the new file. If one flies worse, the author
-   decides before anything is replaced.
-2. **The drones of slow motors that do not come to rest** (106): a stop, or gains,
-   that depend on the lag; the five sizes measured before and after.
-3. **The numbers of the catalogue that phase 22b found wrong** (108 to 110; the author
-   agreed to leave them for here): where a racing motor's propeller is, the Source
-   One's arms and plates, the X650's legs. They change what flies, a little: the five
-   sizes measured before and after.
-4. **The list put in order**, each entry in one of three places: to do, with its
-   phase; waits for the real drone, all in phase 24; and known limits, accepted, in a
-   list of their own. Numbers are kept, as other entries name them.
-5. Whatever small ones the sorting finds worth doing: proposed to the author, not
-   added on the way.
 
 **Phase 23 — the library.** Real drones as drone files, every number with its
 source, to fly, compare and open in the hangar. What a maker does not publish
 (inertia, motor lag) is estimated as the hangar does it, and said so.
 
 **Phase 24 — the first real drone.** What phase 21 was until December 2026, with
-nothing changed but its place: `riendas/FIRST_FLIGHTS.md`, loose ends 92 and 95.
-Phase 22 adds two: the motors' lag, to be measured (102), and the gains of PX4, to be
-flown (103). Where it flies, and what tells it where it is, are still open (54).
+nothing changed but its place: `riendas/FIRST_FLIGHTS.md` and the loose ends that wait
+for it, in a list of their own in section 7. Before the first flight, 95 (the battery's
+sag), 102 (the motors' lag) and 103 (the gains of PX4); where it flies, and what tells
+it where it is, are still open (54).
 
 ## 6. Decision log
 
 The decisions of the phase in course; those of the closed ones, with their reasons, are in
 `HISTORY.md`, section 3. What still holds of them is in section 3 here.
 
-Before phase 22c:
-- **This document was split** (agreed with the author, December 2026): it had grown to
-  509 kB, too much to be read whole in one chat, and most of it told how closed phases
-  went. That is in `HISTORY.md` now, word for word. Every decision was read again, and
-  the rules that were only in the log and still hold were added to section 3.
-- **`HISTORY.md` is only in the repo**, not as a document of the Project: it is looked up,
-  not read.
+None yet: phase 23's come here.
 
 ## 7. Current state
 
@@ -1118,7 +1103,8 @@ Before phase 22c:
     `teacher_lab(drone)`, `TEACHER_PPO`, `TEACHER_EXPLORATION`,
     `TEACHER_WEIGHTS`, `DEMONSTRATORS` (96), `TEACHER_SEED` (17),
     `MEASURE_SEED` (12345); phase 20: `demonstrators(realism)`,
-    `PACED_DEMONSTRATORS` (384).
+    `PACED_DEMONSTRATORS` (384); phase 22c: `STOPPING` (2/3 of the attitude
+    gain after the finish).
   - `gymnasium_adapter.py` — `CourseGymEnv(course, **env)` (`gymnasium.Env`,
     one drone), `CourseVectorEnv(course, n, **env)` (`VectorEnv`, same-step
     autoreset), `to_box`, `EPISODE_KEYS`. Needs Gymnasium; nothing imports it.
@@ -1286,9 +1272,9 @@ Before phase 22c:
   `Margins`, `margins(params, px4, axis, step)`, `design(params)`,
   `max_tilt(crossover)`, `thrust_floor(thrust_to_weight)`. `catalog.py`:
   `read_catalog(data)`, `catalog()` -> `Catalog(frames, pairs, batteries, loads,
-  autopilot, builds)`. `build.py`: `Place`, `Load`, `Recipe` (`to_dict()`),
+  autopilot, builds)`; `Frame.motor(x, y)`, `Plate` (phase 22c). `build.py`: `Place`, `Load`, `Recipe` (`to_dict()`),
   `recipe_from_dict`, `assemble(recipe)` -> `Assembly` (`solids`, `body`, `params`,
-  `rate_loop`, `roll`, `problems`, `thrust_to_weight`), `hover_shares`,
+  `rate_loop`, `roll`, `problems`, `notes`, `thrust_to_weight`), `hover_shares`,
   `contents(made, name)`, `drone_yaml(data, comments)`. `look.py` (phase 22b):
   `read_frame`, `read_pair` (a part's `look`), `look_of(assembly)`.
 - `tribuna/app/src/parts/` (phase 22b) — `shapes.js` (`loft`, `turned`, `bar`, `block`,
@@ -1327,9 +1313,8 @@ Before phase 22c:
   examples.demo` (phase 17, filmed again in phase 18).
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1721 at the end of phase 22b, the page's JavaScript tests among them; how to
-  run them all is in section 2). What each group checks, up to that phase, is in
-  `HISTORY.md`, section 5.
+- Tests (1747 at the end of phase 22c, the page's JavaScript tests among them; how to
+  run them all is in section 2). What each group checks is in `HISTORY.md`, section 5.
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
   - `density_comparison.py` — constant vs exponential vs ISA density (~1.7 km apogee:
@@ -1407,8 +1392,132 @@ Before phase 22c:
   (~ln(10)/λ ≈ 2 s per 10× smaller for I = diag(1,2,3), Ω = 2); it shrinks with
   faster spin and larger λ. Exactly zero perturbation never flips. Spin about the
   smallest or largest axis is stable.
-- Loose ends still open, on purpose (each has its moment). The numbers that are missing
-  are closed: `HISTORY.md`, section 4.
+- Loose ends, each with the number it has always had, as other entries name them
+  (put in order in phase 22c). The numbers that are missing are closed: `HISTORY.md`,
+  section 4.
+
+  **To do**, with its phase or whose it is:
+
+  9. [phase 23] An agile multirotor profile (thrust-to-weight around 5–10, as data with open
+     sources): the Iris (1.9) is enough to start, not to race. (Phase 15: a
+     drone file can hold one; the X500, the second drone, is slower: 1.69.)
+  40. [a long training] The policy on random courses is undertrained (step 6: 1 of 20 test
+      courses after 23 M steps): it needs more experience, and more courses per
+      update, than Claude's workspace gives in a session; `python -m examples.train_random` on the
+      author's computer (8 courses of 128 drones) is the next measurement.
+  62. [a long training] The policy over PX4's loop was trained in Claude's workspace (2
+      workers, 512 drones): in the randomised lab it stopped at ~20 of the
+      training's 64 drones after ~4 M steps. The author's run of the recipe
+      (10 M of warm-up, 20 M in the lab, 1024 drones, 8 workers) is to be
+      measured (`examples.sensitivity --px4-loop`) and flown through the
+      stand-in (`--lab --px4-loop`) and SITL. Run on the author's computer
+      (December 2026, the recipe as written): the warm-up finished laps from
+      6.5 M steps on (best 3.466 s, 10.1 cm); the randomised lab took its
+      evaluations from 7 to 16 of 64 drones by 10 M and back to ~12 by 20 M,
+      its return still rising (more gates crossed, not more laps). On 1024
+      drones never flown its last agent flies 10.0 %, its best 15.6 %,
+      against 31.0 % for `policies/px4_course.npz`, which stays. Both
+      warm-ups start alike (7.3 % and 7.4 % of the same 1024 drones), so the
+      difference grew in the lab: one run of each (other seed, 1024 drones
+      against 512) cannot tell why; RL runs differ a lot. The author's agents
+      fail the same numbers, harder: the least rotor drag (0 %) and the
+      lowest thrust-to-weight (0-0.6 %). To try when it matters: the lab
+      stage again from the author's warm-up with `--drones 512` and another
+      `--seed`, to see whether the drone count or chance made the
+      difference.
+  87. [the author, on Windows] Progress on every update and explicit replacement implemented.
+      Linux tests cover refusal, rollback, backups and the final run axis.
+      Replacing a run on Windows while the viewer has it open: loose end 92.
+  88. [phase 23] The Iris's 3D model (PX4-SITL_gazebo-classic, `models/iris`) comes
+      from a repository with no licence file; its `package.xml` says BSD.
+      The portable build omits iris.glb and uses the shape until verified.
+  90. [a trial] The simulation is ~75 % of a training update and does not speed up
+      with processes at 96 drones. The batch engine does more drone-steps
+      a second with more drones (`HISTORY.md`, section 3, phase 10's table), so more
+      drones with fewer steps each could train the same amount sooner. It
+      changes the learning recipe: to try with its own measurements, not in
+      phase 19.
+  92. [the author, on Windows] Not tried on Windows in phase 19 (each has its tests on Linux):
+      `Jineta.exe` on a computer without Python and offline; editing and
+      saving in Builder with the native dialogs; replacing a run, also with
+      the viewer on it; closing the window while training; a recent file
+      that moved. `docs/WINDOWS.md` lists the steps.
+  98. [a trial] The strongest third of the drawn Iris still crashes on random4: 62 and 68 %
+      of it finish after PPO with 384 demonstrators (two seeds; 81.6 and 85.2 %
+      of all, 91 % as before phase 20 with one seed); the author's survey, 85.9 %
+      against 91.0 %, the only one of its 12 trainings clearly worse than
+      before. A reserve that depends on
+      the course is to be tried.
+  111. [a trial] The 14 and 15 inch still hit gates on random courses: of 96 drawn drones on each
+      of 12 courses their teacher takes 92 and 89 % round, and on the hardest 71 and
+      67 %. It is how they follow the path, not how they stop (phase 22c); a slower
+      schedule for drones that tilt slowly is to be tried.
+
+  **Waiting for the real drone** (phase 24):
+
+  46. (Narrowed in phase 14b, `randomization.NARROWED`: mass and thrust
+      within 5 %, the battery above 0.9, latency 5-30 ms, each a rule of the
+      flights in `FIRST_FLIGHTS.md`; thrust-to-weight from 1.39 to 2.10. What
+      is left: the rotor drag, which the policy over PX4's loop still fails
+      at its least (7.9 % of that third against 55 % of the most) and no rule
+      holds; a real drone's is to be measured; and the lowest third of the
+      narrowed thrust-to-weight, 13.8 %.) The randomisation ranges are chosen, and they compound (step 6): the
+      drawn thrust-to-weight ratio goes from 1.16 to 2.2 (median 1.61, the
+      profile's 1.9), and the rotor drag (x 0.5-2) alone leaves the classical
+      baseline 61 % of the drawn drones. Narrower ranges, or ranges measured on
+      the real drone (phase 14), would make the task easier and more honest.
+  51. No real drone yet (phase 14): its profile (mass, inertia, rotors'
+      thrust and torque on a stand, motor lag, hitbox), measured, and a
+      policy trained for it (`riendas/FIRST_FLIGHTS.md`).
+  52. No battery model (decided in phase 12 for phase 14, left out in phase
+      14 with the author's agreement): only a real drone's discharge can
+      give one; until then the drawn maximum rotor speed (85-100 %) covers it.
+  53. The latency of the real chain is not measured: the stand-in gives ~4 ms
+      from a sample to its command in Claude's workspace (two processes on
+      one computer), and on the author's Windows computer median 4.5 ms, 95 %
+      6.0 ms, max 26.7 ms (163 commands; December 2026); a real link (the
+      companion computer, a serial line, motion capture) adds its own. The
+      randomised 0-40 ms stays a choice (`NARROWED` draws 5-30 ms, phase
+      14b; the policy over PX4's loop flies its thirds alike).
+  54. Positioning indoors is not decided: no motion-capture lab is known.
+      The design assumes motion capture (phase 12); onboard vision (visual
+      odometry, optical flow) would have larger errors, and EKF2's external
+      vision and its delay are not set up yet.
+  55. (Closed in phase 14b: PX4's rate loop modelled, `jinete.px4`, checked
+      against PX4's log, trained over with its K drawn per drone; measured
+      from inside, its rise is 129-134 ms against Jineta's 64-67 ms, its
+      delay 19-21 ms against 15 ms.) What is left: a real drone's own PX4
+      parameters (`PX4RateParams`) for its training (phase 15: a drone file
+      reads them from its QGroundControl parameter file; the real drone's
+      file is still to come); the loop runs at the
+      environment's 100 Hz (250 Hz in SITL, 800 Hz on a flight controller:
+      100 Hz instead of 250 Hz moves the response by less than 1 ms).
+  57. The Windows parts of SITL are not run here: WSL2 with mirrored
+      networking, PX4's setup script, `python -m riendas` reaching PX4 in
+      WSL2 (`riendas/SITL.md`); the author's to run. PX4 was built here from
+      main (commit b5f21ea) with its Python tools taken from their sources.
+  65. The X500's numbers are PX4's Gazebo model's, not a measured X500 V2's:
+      its body drag is the generic rule (as the Iris's), its moment constant
+      (0.016) is not PX4's (0.05: normalised out of the mix, noted), its
+      thrust and motor lag are the model's. A real one is to be measured
+      (`riendas/FIRST_FLIGHTS.md`).
+  95. The hover thrust a policy sees stays the same during the lap, with an error
+      of at most 3 % in training. The hover measures it far better, but a real
+      battery sags in the lap, more at full thrust than in a hover: how much is
+      to be measured on the real drone (phase 24). By phase 22's batteries, full
+      throttle takes 3 to 29 % of the thrust by sag, a hover almost none: a hover
+      thrust measured in a hover makes a drone look stronger than it is at full
+      thrust. To be corrected in `riendas` before the
+      first real drone.
+  102. Nobody has measured the motors' lag the hangar gives (27 to 99 ms, from masses
+      and sizes). It decides the gains and how far a drone leans, and it is several
+      times what PX4's models use for the Iris and the X500 (12.5 ms up, 25 down).
+      One step of thrust on a bench would settle it, before any other estimate.
+  103. The gains of PX4 the hangar writes are designed, not flown (margins of 3 and 50
+      degrees on a linear loop). On a real drone they are where to start its tuning.
+
+  **Known limits, accepted**: nothing to do unless a task needs it.
+
   1. After `stop` fires, the last sample overshoots the event (e.g. ~v·dt below
      the floor). The events that matter give their moment interpolated inside the
      step (collisions, gate crossings, the lap time); the state at that moment is
@@ -1429,9 +1538,6 @@ Before phase 22c:
   7. Rotor effects left out: axial-inflow thrust loss, rolling moment, gyroscopic
      moments; rotor inertia (1–3 %) left out of the Iris inertia. (The ground
      effect came in phase 12, step 3; the ceiling effect is loose end 44.)
-  9. An agile multirotor profile (thrust-to-weight around 5–10, as data with open
-     sources): the Iris (1.9) is enough to start, not to race. (Phase 15: a
-     drone file can hold one; the X500, the second drone, is slower: 1.69.)
   10. No position loop in the autopilot: the velocity loop holds vertical speed,
       not altitude (the Iris climbs ~0.6 m during a 10 m/s cruise). The phase 10
       baseline closes it outside, by pure pursuit of its path; a vehicle asked to
@@ -1514,14 +1620,6 @@ Before phase 22c:
       a minimum-time trajectory through the gates with a tracking controller
       would set a harder time to beat. The sweep's robustness test (four copies
       at 2 %, 5 cm) is a choice, and the best lap is sensitive to it.
-  40. The policy on random courses is undertrained (step 6: 1 of 20 test
-      courses after 23 M steps): it needs more experience, and more courses per
-      update, than Claude's workspace gives in a session; `python -m examples.train_random` on the
-      author's computer (8 courses of 128 drones) is the next measurement.
-  41. (Measured in phase 12: the first course's policy does not survive the
-      realism. 20 ms of latency with the motor lag, or 40 ms alone, crash it;
-      10 % of the drawn drones of the randomised lab finish; it crashes after
-      the finish. It stays in the repository as phase 11's result.)
   42. A training repeats only on the same computer (the network's products
       round differently elsewhere, and a training amplifies it): a policy is
       kept as a file, and its regression tests allow for rounding. Measured: the
@@ -1532,63 +1630,6 @@ Before phase 22c:
       ground effect over the top of an obstacle, nor the multirotor terms of the
       ground effect (neighbouring rotors, the body). A drone flying close to a
       ceiling, or one with small propellers, would need them.
-  45. (Superseded in phase 14b for a drone flown through PX4: a policy
-      trained over Jineta's rate loop crashes over PX4's, so the policies to
-      train are over PX4's loop, `train_realism --px4-loop --warmup`, and
-      the first one is `policies/px4_course.npz`. What is left of this one:
-      its agent's sensitivity, `python -m examples.sensitivity --agent
-      runs/realism_course2/margin/best.npz`, the author's to run, and the
-      stop below.) The policies of phase 12 are not trained yet (step 8). On the author's
-      computer the first recipe (from scratch, then the stop) gave 0 % of drawn
-      drones, partly by a fault of the judge, now fixed (decision log, phase
-      12). Next recipe: `python -m examples.train_realism --start
-      policies/first_course.npz --no-stop --refine 20e6 --workers 8 --drones
-      1024 --out runs/realism_course2` (in Claude's workspace 8 M steps of it
-      took the phase 11 policy from 10 % to 22 %). Run on the author's computer
-      (November 2026): a first run stopped at 3.28 M steps (16 of 64 drawn
-      drones at its last evaluation); a second, whole run (20 M steps in 24
-      min with 8 workers, `runs/realism_course2`, which overwrote the first)
-      rose from 11 of 64 to 16-18 of 64 between 3 and 11 M steps (best: 18
-      of 64 at 7.2 M, `best.npz`, agent 24 903 680) and fell back to 11-13 of
-      64 by 20 M (64 drones: about +-3 by chance alone). Measured by Claude
-      on the 256 other drones of the training's own measure: the best agent
-      23.8 % finish (3.41 s on average, closest 0.8 cm), the last 21.5 %
-      (3.43 s), phase 11's 10.2 % (3.47 s). The randomised lab more than
-      doubles phase 11's share, then stops: more steps will not help;
-      narrower ranges (loose end 46) first. Not flown through PX4 yet.
-      Through the stand-in on Windows (no latency, no sensor noise, no motor
-      lag) the best agent crossed 3 gates and touched the last one, closest
-      1.7 cm, as the environment predicts with no lab effects (3 gates, the
-      last one touched at 3.07 s; also with the motor lag alone), while with
-      the lab's nominal effects (20 ms latency, sensors) it finishes in 3.293
-      s: trained only in the randomised lab, it flies best in what it was
-      trained in, and the stand-in, which has no latency or sensors of its
-      own, is not that. The stop on the first course
-      is open: its last agent hovers before the last gate rather than cross it
-      (1.5 m from the wall). To be decided with the author once the course is
-      flown: train the stop from that policy, give the finish room (a longer
-      room for the stop's trainings), or learn the stop on random courses.
-  46. (Narrowed in phase 14b, `randomization.NARROWED`: mass and thrust
-      within 5 %, the battery above 0.9, latency 5-30 ms, each a rule of the
-      flights in `FIRST_FLIGHTS.md`; thrust-to-weight from 1.39 to 2.10. What
-      is left: the rotor drag, which the policy over PX4's loop still fails
-      at its least (7.9 % of that third against 55 % of the most) and no rule
-      holds; a real drone's is to be measured; and the lowest third of the
-      narrowed thrust-to-weight, 13.8 %.) The randomisation ranges are chosen, and they compound (step 6): the
-      drawn thrust-to-weight ratio goes from 1.16 to 2.2 (median 1.61, the
-      profile's 1.9), and the rotor drag (x 0.5-2) alone leaves the classical
-      baseline 61 % of the drawn drones. Narrower ranges, or ranges measured on
-      the real drone (phase 14), would make the task easier and more honest.
-  47. The viewer's window (pywebview) cannot be opened in Claude's workspace
-      (no desktop there): the page was run in headless Chrome (Chromium, the
-      engine WebView2 is built on) and the start is tested with pywebview
-      replaced; the window itself is the author's to open. Its look is the
-      author's to judge.
-  48. The viewer's speed is not measured on the author's computer (headless
-      Chrome here draws in software, so its frame rate says nothing). Each
-      frame moves the drones and their paths (64 in phase 18's test) and,
-      when the recording changes, up to 10 trails. The panels read the
-      engine every 125 ms.
   49. Recordings grow with the time limit: a lap ended by the time limit (30 s)
       is ~10 times a 3 s lap, so an early training whose laps wait (phase 11's
       "waiting habit") writes ~1 MB per evaluation. Not a problem at the sizes
@@ -1596,32 +1637,6 @@ Before phase 22c:
   50. The viewer shows one course at a time (c for the next): on random
       courses each recording has one lap on each validation course, and their
       trails are those of the same course in earlier recordings.
-  51. No real drone yet (phase 14): its profile (mass, inertia, rotors'
-      thrust and torque on a stand, motor lag, hitbox), measured, and a
-      policy trained for it (`riendas/FIRST_FLIGHTS.md`).
-  52. No battery model (decided in phase 12 for phase 14, left out in phase
-      14 with the author's agreement): only a real drone's discharge can
-      give one; until then the drawn maximum rotor speed (85-100 %) covers it.
-  53. The latency of the real chain is not measured: the stand-in gives ~4 ms
-      from a sample to its command in Claude's workspace (two processes on
-      one computer), and on the author's Windows computer median 4.5 ms, 95 %
-      6.0 ms, max 26.7 ms (163 commands; December 2026); a real link (the
-      companion computer, a serial line, motion capture) adds its own. The
-      randomised 0-40 ms stays a choice (`NARROWED` draws 5-30 ms, phase
-      14b; the policy over PX4's loop flies its thirds alike).
-  54. Positioning indoors is not decided: no motion-capture lab is known.
-      The design assumes motion capture (phase 12); onboard vision (visual
-      odometry, optical flow) would have larger errors, and EKF2's external
-      vision and its delay are not set up yet.
-  55. (Closed in phase 14b: PX4's rate loop modelled, `jinete.px4`, checked
-      against PX4's log, trained over with its K drawn per drone; measured
-      from inside, its rise is 129-134 ms against Jineta's 64-67 ms, its
-      delay 19-21 ms against 15 ms.) What is left: a real drone's own PX4
-      parameters (`PX4RateParams`) for its training (phase 15: a drone file
-      reads them from its QGroundControl parameter file; the real drone's
-      file is still to come); the loop runs at the
-      environment's 100 Hz (250 Hz in SITL, 800 Hz on a flight controller:
-      100 Hz instead of 250 Hz moves the response by less than 1 ms).
   56. (Phase 15: `python -m riendas.sih --drone` sets SIH, the allocation and
       PX4's rate loop from any drone file.) SIH is simpler than Jineta's Iris: linear drag (the rotor drag at
       hover), one arm for roll (the mean of the Iris's 0.22 and 0.20 m), one
@@ -1635,10 +1650,6 @@ Before phase 22c:
       which Jineta passes at 4.3 cm: SIH's linear drag is the likeliest
       difference (the rotor drag is the number the policy is most sensitive
       to).
-  57. The Windows parts of SITL are not run here: WSL2 with mirrored
-      networking, PX4's setup script, `python -m riendas` reaching PX4 in
-      WSL2 (`riendas/SITL.md`); the author's to run. PX4 was built here from
-      main (commit b5f21ea) with its Python tools taken from their sources.
   58. The stand-in is not PX4: it checks nothing before arming, its estimate
       is the true state, its Hold and Land are Jineta's velocity autopilot,
       and its offboard-loss failsafe is Land (PX4's depends on
@@ -1656,34 +1667,9 @@ Before phase 22c:
       the gyro's notch filters (off by default), gain compression (off for a
       multirotor), the battery scale (off), airmode (off), PX4's estimate of
       the gyro's bias.
-  62. The policy over PX4's loop was trained in Claude's workspace (2
-      workers, 512 drones): in the randomised lab it stopped at ~20 of the
-      training's 64 drones after ~4 M steps. The author's run of the recipe
-      (10 M of warm-up, 20 M in the lab, 1024 drones, 8 workers) is to be
-      measured (`examples.sensitivity --px4-loop`) and flown through the
-      stand-in (`--lab --px4-loop`) and SITL. Run on the author's computer
-      (December 2026, the recipe as written): the warm-up finished laps from
-      6.5 M steps on (best 3.466 s, 10.1 cm); the randomised lab took its
-      evaluations from 7 to 16 of 64 drones by 10 M and back to ~12 by 20 M,
-      its return still rising (more gates crossed, not more laps). On 1024
-      drones never flown its last agent flies 10.0 %, its best 15.6 %,
-      against 31.0 % for `policies/px4_course.npz`, which stays. Both
-      warm-ups start alike (7.3 % and 7.4 % of the same 1024 drones), so the
-      difference grew in the lab: one run of each (other seed, 1024 drones
-      against 512) cannot tell why; RL runs differ a lot. The author's agents
-      fail the same numbers, harder: the least rotor drag (0 %) and the
-      lowest thrust-to-weight (0-0.6 %). To try when it matters: the lab
-      stage again from the author's warm-up with `--drones 512` and another
-      `--seed`, to see whether the drone count or chance made the
-      difference.
   63. The sensitivity splits drones by numbers drawn together: a third's share
       averages the other numbers, so it shows which number matters, not how
       much alone (one number at a time would need a flight per value).
-  65. The X500's numbers are PX4's Gazebo model's, not a measured X500 V2's:
-      its body drag is the generic rule (as the Iris's), its moment constant
-      (0.016) is not PX4's (0.05: normalised out of the mix, noted), its
-      thrust and motor lag are the model's. A real one is to be measured
-      (`riendas/FIRST_FLIGHTS.md`).
   66. The course checks are choices: a way is a straight 0.5 m in and out
       of a gate, sampled on the safe side (up to 5 cm too cautious); a drone
       must fit a gate level and centred (one that would fit only tilted is
@@ -1727,28 +1713,11 @@ Before phase 22c:
       (`docs/demo/`); GitHub plays a GIF in the README but not an MP4 from
       the repository (a video uploaded to an issue or release would play
       inline).
-  87. Progress on every update and explicit replacement implemented.
-      Linux tests cover refusal, rollback, backups and the final run axis.
-      Replacing a run on Windows while the viewer has it open: loose end 92.
-  88. The Iris's 3D model (PX4-SITL_gazebo-classic, `models/iris`) comes
-      from a repository with no licence file; its `package.xml` says BSD.
-      The portable build omits iris.glb and uses the shape until verified.
   89. The Iris's 3D model's legs reach 11 mm below the bottom of its
       Gazebo collision box, which is its landing gear in Jineta (the X500's
       pads, 2 mm below): standing on the floor it is drawn 1 cm into it.
       Gazebo's own model has the same difference; the model is not moved,
       as it must sit on the physics' centre of mass.
-  90. The simulation is ~75 % of a training update and does not speed up
-      with processes at 96 drones. The batch engine does more drone-steps
-      a second with more drones (`HISTORY.md`, section 3, phase 10's table), so more
-      drones with fewer steps each could train the same amount sooner. It
-      changes the learning recipe: to try with its own measurements, not in
-      phase 19.
-  92. Not tried on Windows in phase 19 (each has its tests on Linux):
-      `Jineta.exe` on a computer without Python and offline; editing and
-      saving in Builder with the native dialogs; replacing a run, also with
-      the viewer on it; closing the window while training; a recent file
-      that moved. `docs/WINDOWS.md` lists the steps.
   93. The automatic teacher without the hover thrust (`--no-thrust`) keeps a
       fault found in phase 20: past the finish, a drone that braked early speeds
       up again and can hit the wall behind the last gate (63 of 1024 drawn Iris).
@@ -1760,69 +1729,25 @@ Before phase 22c:
       only time; `taller train` does not do it by itself. The author's three
       seeds: 99.4, 98.5 and 97.9 % of 1024, and told a hover thrust 10 % too
       high, 98, 70 and 68 %: how much a wrong number costs is the seed's too.
-  95. The hover thrust a policy sees stays the same during the lap, with an error
-      of at most 3 % in training. The hover measures it far better, but a real
-      battery sags in the lap, more at full thrust than in a hover: how much is
-      to be measured on the real drone (phase 24). By phase 22's batteries, full
-      throttle takes 3 to 29 % of the thrust by sag, a hover almost none: a hover
-      thrust measured in a hover makes a drone look stronger than it is at full
-      thrust. To be corrected in `riendas` before the
-      first real drone.
   96. The weakest eighth of the drawn X500s (thrust-to-weight below 1.40) has
       almost no reserve: its schedule is the weakest drone's, as before phase 20,
       and nearly every crash is one of them. Slower schedules for them would be
       safer; they were kept no slower than before.
-  98. The strongest third of the drawn Iris still crashes on random4: 62 and 68 %
-      of it finish after PPO with 384 demonstrators (two seeds; 81.6 and 85.2 %
-      of all, 91 % as before phase 20 with one seed); the author's survey, 85.9 %
-      against 91.0 %, the only one of its 12 trainings clearly worse than
-      before. A reserve that depends on
-      the course is to be tried.
   100. The rule for a gate's place in the room (`campo.course`) takes its farthest
       corner in every direction: a gate 2.6 x 1.4 m cannot have its centre under
       1.62 m, though its frame would stand on the floor at 0.8. Cautious and simple
       (phase 8); it shows now that gates are dragged about.
-  102. Nobody has measured the motors' lag the hangar gives (27 to 99 ms, from masses
-      and sizes). It decides the gains and how far a drone leans, and it is several
-      times what PX4's models use for the Iris and the X500 (12.5 ms up, 25 down).
-      One step of thrust on a bench would settle it, before any other estimate.
-  103. The gains of PX4 the hangar writes are designed, not flown (margins of 3 and 50
-      degrees on a linear loop). On a real drone they are where to start its tuning.
-  104. Estimated in the catalogue, and said on screen: the landing gears of the Tarot
-      650 and the X650, tube walls, wiring, battery resistances; the 7 inch frame,
-      whose front arms are swept back, is a true X here.
-  105. `drones/x500.yaml` does not stand quite still: its friction on legs 22 cm tall
-      is too stiff for RK4 at 100 Hz (a mode grows 3.3 times a step until it slides
-      at 1.3 cm/s on the floor). Found with the hangar's drones, which are kept
-      from it. It only shows before take-off; a slip speed of 0.3 m/s instead of
-      0.2 ends it, but the policies kept were trained with the file as it is
-      (phase 22c).
-  106. The 10 inch leaves 4 % of its drawn drones moving after the finish, all with
-      slow motors (step 8): a stop that depends on the lag is to be tried (phase
-      22c).
-  107. The parts of phase 22b have not been seen on a graphics card: checked in Chrome
-      on Linux, drawn by the processor. How smooth a hangar's drone and 64 of them are
-      on Windows is the author's to say; `docs/WINDOWS.md` has the steps.
-  108. The three racing pairs' motor height in the catalogue (31.35 and 34.7 mm) holds
-      the threaded shaft, so `guarnes.build` puts the propeller 14 to 15 mm too high,
-      and the motor's weight with it. The bells are about 18.5 and 20.3 mm, on their
-      pictures. Worked out with that: the inertia grows 0.4 % in roll and pitch on the
-      5 inch, 1.6 and 1.1 % on the 7 inch, and the centre of mass is 2 and 1 mm lower
-      (phase 22c).
-  109. The Source One V5, on TBS's plans: its arms are at 40 degrees from the sideways
-      axis, not 45 (rotors 72.6 mm forward and 86.6 aside; here 79.9 both), its top
-      plate is 158.7 x 36 mm and the two below 102.6 and 98.7 x 42.5 (here two of
-      150 x 45), its arms 8.4 mm wide at the waist and 12 near the root (here 13)
-      (phase 22c).
-  110. The X650's legs, on Holybro's drawing (docs.holybro.com, Dimensions): about
-      329 mm from the middle of the plates to the floor, 317.8 mm between skids of
-      326 mm, plates 29 mm apart. The catalogue had estimated 250, 290, 280 and 34.
-      The AIR2216II is 27.7 x 31 mm (estimated 28 x 30) (phase 22c).
-- Next: the author says how the parts look and move on Windows (107); then phase
-  22c, whose steps (section 5) he approves before any code. New chat in the Project:
-  "Seguimos con Jineta, fase 22c: cabos sueltos". After it, 23 (the library). The first
-  real drone (24;
-  `riendas/FIRST_FLIGHTS.md`; loose ends 95, 102 and 92 first) waits for a drone:
+  104. Estimated in the catalogue, and said on screen: the landing gear of the Tarot
+      650, tube walls, wiring, battery resistances, how high the racing motors' bells
+      are. (Phase 22c: the X650's legs and the 7 inch frame, as their makers draw
+      them.)
+  112. A drone saved in the hangar before phase 22c, and the policies and recordings of
+      it, keep the numbers they had: they fly as before. The hangar says that those
+      numbers are not the parts', and the other screens draw it from its shape. Any
+      change in the hangar writes the new ones.
+- Next: phase 23 (the library), whose steps are drawn up with the author before any
+  code. New chat in the Project: "Seguimos con Jineta, fase 23: la biblioteca de
+  drones". The first real drone (24; `riendas/FIRST_FLIGHTS.md`) waits for a drone:
   which one, which place and which positioning system decide everything else.
 
 ## 8. Working with Claude and Codex

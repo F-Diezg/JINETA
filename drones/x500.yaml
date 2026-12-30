@@ -56,9 +56,12 @@ landing_gear:
     0.25 x 0.015 x 0.015 m at y = +-0.132 m, z = -0.2195 m): the four ends of
     their bottom edges, 0.227 m below base_link's origin; sink: the
     collisions' contact min_depth; friction: the SDF default (their
-    <friction><ode/> is empty); damping ratio and slip speed as the Iris's,
-    chosen so that RK4 at 100 Hz is stable on the ground (the springs scale
-    with the mass, so the bounce's frequency is the Iris's)
+    <friction><ode/> is empty); damping ratio as the Iris's (the springs scale
+    with the mass, so the bounce's frequency is the Iris's); slip speed by the
+    hangar's rule (jineta/guarnes/build.py, _gear), so that RK4 at 100 Hz is
+    stable on legs this tall, for every drone drawn from the ranges too:
+    mu g (1 + m h^2 / I) / 130 1/s = 0.417 m/s (with the Iris's 0.2 the drone
+    crept at 1.2 cm/s, phase 22c)
   points:
     - [0.125, 0.132, -0.227]
     - [0.125, -0.132, -0.227]
@@ -67,7 +70,7 @@ landing_gear:
   sink: 0.001
   damping_ratio: 0.5
   friction: 1.0
-  slip_speed: 0.2
+  slip_speed: 0.42
 
 hitbox:
   source: >-

@@ -69,6 +69,15 @@ there, it brakes from the speed it has to the same place of rest, at the
 schedule's braking times (v / v_schedule)^2 (v^2 = 2 a d). Without it, a drone
 that braked early found itself short of the end with a schedule still moving,
 sped up again and hit the wall behind the last gate.
+
+After the finish it also corrects its attitude more gently, with `STOPPING` of the
+drone's attitude gain in roll and pitch (phase 22c). A drone whose drawn motors are
+slow answers late: levelling off at the gain that follows a path it overshoots, tilts
+the other way and never stops (the 10 inch with motors 1.9 times slower than its file's:
+still swinging to 30 degrees 3 s after the finish). Before the finish the gain stays:
+with less of it in the whole flight the drones stop too, but follow the path worse and
+hit gates (the 15 inch, on 12 random courses: 82 % of the drawn ones finish against
+88 %). After it there is nothing left to follow.
 """
 
 import math
@@ -107,6 +116,9 @@ from jineta.picadero.world import realism_for
 
 WINDOW = 1.0  # m of path searched ahead for a drone's progress
 STEEP = 0.5  # a tangent with less horizontal part than this sets no heading
+# Of the attitude gain, roll and pitch, after the finish. Not a fine choice: from 1/2 to
+# 3/4 of it no 10 inch keeps moving on the first course.
+STOPPING = 2.0 / 3.0
 APART = 1e4  # s between two drones' clocks laid one after the other (`_Paces`)
 
 
@@ -236,6 +248,11 @@ class AutoTeacher:
             anti_windup=True,
         )
         self.attitude = BatchAttitudeController(gains.attitude)
+        # The teacher that knows no thrust is kept as it was before phase 20.
+        softer = STOPPING if self.knows_thrust else 1.0
+        self.stopping = BatchAttitudeController(
+            replace(gains.attitude, kp=gains.attitude.kp * [softer, softer, 1.0])
+        )
         self.lead = 1.0 / float(gains.attitude.kp[0])
         self.kick = int(np.searchsorted(schedule.time, self.lead))
         self.reserve = reserve
@@ -329,7 +346,11 @@ class AutoTeacher:
         states = env.flight.states if env.estimator is None else env.estimator.estimate
         velocity, yaw, feedforward = self.commands(states)
         attitude, thrust = self.velocity.update(velocity, yaw, states, feedforward)
-        rates = self.attitude.update(attitude, states)
+        rates = np.where(
+            (self.progress >= self.finish)[:, None],
+            self.stopping.update(attitude, states),
+            self.attitude.update(attitude, states),
+        )
         return env.limits.actions(thrust, rates)
 
 

@@ -43,15 +43,6 @@ export function openings(plate, detail) {
   return cut;
 }
 
-/** A plate made smaller to fit the size the physics has. */
-const scaled = (plate, k) =>
-  Object.fromEntries(
-    Object.entries(plate).map(([name, value]) => {
-      const shrink = (v) => (Array.isArray(v) ? v.map(shrink) : v * k);
-      return [name, shrink(value)];
-    }),
-  );
-
 const clothed = ({ faces, edge }) => {
   const { uv } = faces.attributes;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / CLOTH, uv.getY(i) / CLOTH);
@@ -152,43 +143,37 @@ function leg(p, { legs, floor, y, foam }, s, detail) {
   }
 }
 
-/** Where an arm's motor stands and which way the arm points, z up. */
-const spokes = (rotors) => rotors.map(({ at: [x, y] }) => ({ x, y: -y, turn: Math.atan2(-y, x) }));
+/** Where an arm's motor stands, how far from the middle and which way, z up. */
+const spokes = (rotors) => rotors.map(({ at: [x, y] }) => ({ x, y: -y, far: Math.hypot(x, y), turn: Math.atan2(-y, x) }));
 
 export function frame(look, rotors, detail = 2) {
   const p = new Pieces();
-  const { plate, gap, arm, arm_height: level } = look;
-  const [length, width, thick] = plate;
+  const { plate, gap, arm, arm_height: level, root } = look; // root: where arms start
+  const [, width, thick] = plate;
   const face = gap / 2; // the plates' middles are this far from it
-  const reach = look.wheelbase / 2;
-  const root = 0.3 * Math.min(length, width); // as the physics has it (guarnes/build.py)
   const bevel = detail === 2 ? 0.0002 : 0;
-  const cut = (name, thickness, k = 1) => {
-    const shape = scaled(look.plates[name], k);
-    return clothed(sheet(rounded(mirrored(shape.outline), [2, 4, 7][detail]), openings(shape, detail), thickness, bevel));
+  const cut = (name) => {
+    const shape = look.plates[name];
+    return clothed(sheet(rounded(mirrored(shape.outline), [2, 4, 7][detail]), openings(shape, detail), thick, bevel));
   };
   const plates = look.plates;
   const made = (name) => (look.board === name ? ["board:101214", "gilt"] : undefined);
 
   if (look.flat) {
-    const long = plates.top.outline.map(([x]) => x);
-    const side = Math.max(...plates.top.outline.map(([, y]) => y));
-    const k = Math.min(1, length / (Math.max(...long) - Math.min(...long)), width / (2 * side));
     const [armTop, armBottom] = [level + arm[1] / 2, level - arm[1] / 2];
-    p.sheet(cut("top", thick, k), face - thick / 2, made("top"));
-    p.sheet(cut("middle", thick, k), armTop, made("middle"));
-    // Between the arms and the floor there is a millimetre: the real one is thicker.
-    p.sheet(cut("bottom", 0.0009, k), armBottom - 0.0009, made("bottom"));
-    for (const { x, y, turn } of spokes(rotors)) p.at([x, y, armTop], turn, () => flatArm(p, reach - root, arm[0], arm[1], detail));
+    p.sheet(cut("top"), face - thick / 2, made("top"));
+    p.sheet(cut("middle"), armTop, made("middle"));
+    p.sheet(cut("bottom"), -face - thick / 2, made("bottom"));
+    for (const { x, y, far, turn } of spokes(rotors)) p.at([x, y, armTop], turn, () => flatArm(p, far - root, look.arm_root, arm[1], detail));
     const [low, high] = [armTop + thick, face - thick / 2];
     for (const [x, y] of plates.top.holes)
       for (const s of [-1, 1]) {
-        p.add("shell:3c4249", bar([k * x, s * k * y, x < 0 ? armBottom : low], [k * x, s * k * y, high], 0.0025, [5, 8, 14][detail]), 1);
-        if (detail === 2) p.screw(k * x, s * k * y, face + thick / 2 - 0.0006, 0.0026);
+        p.add("shell:3c4249", bar([x, s * y, x < 0 ? armBottom : low], [x, s * y, high], 0.0025, [5, 8, 14][detail]), 1);
+        if (detail === 2) p.screw(x, s * y, face + thick / 2 - 0.0006, 0.0026);
       }
     // The camera's two plates, in front, with their windows.
     if (detail) {
-      const [a, b] = [k * 0.0565, k * 0.079];
+      const [a, b] = [0.0565, 0.079];
       const h = high - low;
       const windows = [
         [[a + 0.003, 0.0035, 0.001], [b - 0.004, 0.0035, 0.001], [a + 0.003, 0.42 * h, 0.001]],
@@ -196,7 +181,7 @@ export function frame(look, rotors, detail = 2) {
       ].map((w) => rounded(w, 3));
       for (const s of [-1, 1]) {
         const side = clothed(sheet([[a, 0], [b, 0], [b, h], [a, h]], windows, 0.002, bevel));
-        const upright = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, s * k * 0.0125 + 0.001, low);
+        const upright = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, s * 0.0125 + 0.001, low);
         for (const g of [side.faces, side.edge]) g.applyMatrix4(upright);
         p.sheet(side);
       }
@@ -204,14 +189,14 @@ export function frame(look, rotors, detail = 2) {
     return p.done();
   }
 
-  p.sheet(cut("top", thick), face - thick / 2, made("top"));
-  p.sheet(cut("bottom", thick), -face - thick / 2, made("bottom"));
+  p.sheet(cut("top"), face - thick / 2, made("top"));
+  p.sheet(cut("bottom"), -face - thick / 2, made("bottom"));
   const R = arm[0] / 2;
   const far = Math.min(corner(plates.top), corner(plates.bottom));
   const inside = face - thick / 2;
-  for (const { x, y, turn } of spokes(rotors)) {
+  for (const { x, y, far: motor, turn } of spokes(rotors)) {
     const colour = x > 0 ? look.joints.front : look.joints.back;
-    p.at([x, y, level], turn, () => tubeArm(p, { length: reach - root, radius: R, mount: look.mount, colour }, detail));
+    p.at([x, y, level], turn, () => tubeArm(p, { length: motor - root, radius: R, mount: look.mount, colour }, detail));
     // The joint: a block between the plates, its screws through them.
     p.at([0, 0, 0], turn, () => {
       const w = R + 0.008;

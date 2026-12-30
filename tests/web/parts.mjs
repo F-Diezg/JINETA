@@ -9,7 +9,7 @@ import { test } from "node:test";
 
 import * as THREE from "../../tribuna/app/node_modules/three/build/three.module.js";
 import { autopilot, battery, box, computer, controllers } from "../../tribuna/app/src/parts/boards.js";
-import { DETAIL, assembled, detailOf, hubOf, partsOf } from "../../tribuna/app/src/parts/drone.js";
+import { DETAIL, assembled, detailOf, partsOf } from "../../tribuna/app/src/parts/drone.js";
 import { frame, openings, truss } from "../../tribuna/app/src/parts/frame.js";
 import { CLOTH, material, over, studio, twill } from "../../tribuna/app/src/parts/materials.js";
 import { motor, propeller, twist } from "../../tribuna/app/src/parts/rotor.js";
@@ -202,10 +202,11 @@ for (const [name, { look }] of Object.entries(DRONES)) {
       assert.ok(high[2] <= look.ground + 0.0004);
       // Its arms reach their motors, and no more than what holds them.
       const reach = Math.max(...[...points(pieces)].map(([x, y]) => Math.hypot(x, y)));
-      assert.ok(reach > f.wheelbase / 2 && reach < f.wheelbase / 2 + 0.03, `${reach}`);
+      const motor = Math.max(...look.rotors.map(({ at: [x, y] }) => Math.hypot(x, y)));
+      assert.ok(reach > motor && reach < motor + 0.03, `${reach}`);
       assert.ok(low[2] >= -(f.gap / 2 + thick / 2) - 0.0025, "nothing over the top plate but screws' heads");
     }
-    // The top plate, by itself: as large as the physics', or a little smaller.
+    // The top plate, by itself: as large as the physics', or a hair smaller.
     const top = [...points(frame(f, look.rotors, 2), (m) => m === "carbon" || m.startsWith("board"))].filter(([, , z]) => Math.abs(z + f.gap / 2 + thick / 2) < 1e-5);
     const [x, y] = [0, 1].map((axis) => Math.max(...top.map((p) => p[axis])) - Math.min(...top.map((p) => p[axis])));
     assert.ok(x <= length + 1e-6 && x > 0.99 * length, `long ${x}`);
@@ -329,9 +330,10 @@ for (const [name, { look, rotors }] of Object.entries(DRONES))
         close(rotor.position.x, x, 2e-6, "forward");
         close(rotor.position.y, y, 2e-6, "right");
         close(rotor.position.z, look.rotors[k].at[2] - look.center[2], 2e-6, "on its arm");
-        const hub = hubOf(look, look.rotors[k]) - look.center[2];
-        if (look.propeller.fix === "nut") assert.ok(hub - z > 0.01 && hub - z < 0.018, "on its motor, not on its thread");
-        else close(hub, z, 2e-6, "its height");
+        const hub = look.rotors[k].hub - look.center[2];
+        close(hub, z, 2e-6, "its height");
+        // On the bell, not up its thread.
+        close(look.rotors[k].at[2] - look.rotors[k].hub, look.motor.body + 0.004, 2e-6, "on its motor");
         // The blades turn about their own axis: the farthest is as far on each side.
         const box = new THREE.Box3().setFromObject(rotor);
         const at = [];

@@ -137,6 +137,10 @@ sizes and drawn the same in every screen; no number of a drone changed. Next, as
 agreed with the author: a short phase for the loose ends (22c) and a library of real
 drones (23); the first real drone (24) waits until he has one.
 
+**End of phase 22c:** the X500 stands still on the floor, drones of slow motors come to
+rest after the finish, the frames of 5, 7 and 15 inches are their makers' plans, the
+hangar tells a propeller too small for its frame, and the loose ends are in three lists.
+
 ## 2. The phases, step by step
 
 What each phase was meant to deliver, as planned (its result, in its own entry):
@@ -2875,9 +2879,121 @@ arm before any of it was written (and chose the makers' colours):
 mistakes: 48 caught at once, 4 after their tests were made stronger, one on a line that
 did nothing (taken out).
 
+**Phase 22c — loose ends** (agreed with the author, December 2026). Short, and before
+the library, which will have the X500 in it. As planned:
+
+1. **The X500 that slides on the floor** (105): its slip speed changed, and the
+   policies kept flown again with the new file. If one flies worse, the author
+   decides before anything is replaced.
+2. **The drones of slow motors that do not come to rest** (106): a stop, or gains,
+   that depend on the lag; the five sizes measured before and after.
+3. **The numbers of the catalogue that phase 22b found wrong** (108 to 110; the author
+   agreed to leave them for here): where a racing motor's propeller is, the Source
+   One's arms and plates, the X650's legs. They change what flies, a little: the five
+   sizes measured before and after.
+4. **The list put in order**, each entry in one of three places: to do, with its
+   phase; waits for the real drone, all in phase 24; and known limits, accepted, in a
+   list of their own. Numbers are kept, as other entries name them.
+5. Whatever small ones the sorting finds worth doing: proposed to the author, not
+   added on the way.
+
+The author added the note of a propeller too small (step 5), closed 107, and approved
+the steps with two changes, both measured first, and the 7 inch frame (part of 104).
+What was done:
+
+1. ✅ **The X500 stands still** (105). Its slip speed is 0.42 m/s, the hangar's rule, and
+   not the 0.3 the plan had: with 0.3 the drone of the file is stable, but those drawn
+   with the least inertia still slid (what a step of RK4 multiplies their creep by: 2.7;
+   at 0.2, 3.3 for the file's drone and 10.7 for them; at 0.42 all under 1). The three
+   policies of the X500 flown with it, 1024 drawn drones each: every drone ends as
+   before (99.4, 99.2 and 97.7 % finish) and the mean laps are the same to the
+   millisecond. Nothing to replace: a policy keeps the drone it was trained with.
+2. ✅ **Drones of slow motors come to rest** (106). They were not slow to stop: they
+   swung, up to 30 degrees and 4 rad/s, until the 3 s ran out. The teacher now levels
+   off with 2/3 of the drone's attitude gain, after the finish only (`STOPPING`).
+3. ✅ **The catalogue as the makers draw it** (108, 109, 110, and the 7 inch of 104).
+   Where a racing motor's propeller is; the Source One's motors, arms (a bar and a head
+   with the area of the plans, 13.6 g each and 75 mm out, where they had 12.4 and 63)
+   and its three plates, 22 and 30 mm apart; the 7 inch with its front arms swept back;
+   the X650 on legs of 329 mm. What it changes:
+
+   | Drone | Roll inertia | Pitch inertia | Yaw inertia | Centre of mass |
+   |---|---|---|---|---|
+   | 5 inch | +20 % | -8 % | +5 % | 1.2 mm lower |
+   | 7 inch | +23 % | -13 % | +1 % | 13 mm back |
+   | 10 inch | +0.1 % | +0.1 % | 0 | 0.1 mm higher |
+   | 14 inch | 0 | 0 | 0 | the same |
+   | 15 inch | +15 % | +13 % | +0.7 % | 4.5 mm lower |
+
+4. ✅ **The list in order**: 9 to do, 11 waiting for the real drone, 55 known limits;
+   10 closed.
+5. ✅ **A propeller too small is noted** in the hangar, in grey, under "Ready to fly".
+
+The five sizes before and after, 256 drawn drones on the first course; the policies, a
+Quick training each in Claude's workspace (before: seed 0 of phase 22 and seed 1; after:
+seeds 0 and 1 of the 10 and 15 inch, 0 of the others):
+
+| Drone | Teacher before | Teacher after | Policy before | Policy after |
+|---|---|---|---|---|
+| 5 inch | 256, 5.00 s | 256, 5.00 s | 256, 4.95 s | 256, 4.98 s |
+| 7 inch | 256, 5.29 s | 256, 5.28 s | 256, 5.23 s | 256, 5.19 s |
+| 10 inch | 246, 6.69 s | 255, 6.70 s | 244 and 247 | 256 and 254, 6.65 s |
+| 14 inch | 256, 6.36 s | 256, 6.36 s | 256, 6.27 s | 256, 6.30 s |
+| 15 inch | 247, 6.79 s | 250, 6.81 s | 254 and 249 | 247 and 249, 6.77 s |
+
+No drone is left moving after the finish, of the teacher's or of the policies'. The 15
+inch's policies are not better: what they fail is gates. On 12 random courses (96 drawn
+drones each; seeds 7 and 99), the teacher before and after: 5 inch 98.6 and 98.8 %, 7
+inch 99.9 and 100, 10 inch 93.7 and 95.0, 14 inch 92.3 both, 15 inch 88.3 and 88.6.
+
+22 deliberate mistakes: 20 caught at once, 2 after getting their tests.
+
 ## 3. Decision log
 
 The newest phase first.
+
+Phase 22c (loose ends; the plan and its two changes approved by the author):
+- **The X500's slip speed is the hangar's rule, not the least that works.** 0.3 m/s
+  settled the file's drone alone; a drone file must stand for every drone its ranges
+  draw.
+- **The policies kept are not touched**: each has its drone inside, floor contact
+  included, and flies with the new one just the same.
+- **The attitude gain is lowered after the finish, not in the whole flight.** Lowering it
+  everywhere looked right on the first course (the 10 inch from 96.9 to 99.6 %, the 15
+  from 96.9 to 100 %) and was wrong on 12 random ones: at 5 1/s instead of 6 the 15
+  inch fell from 88 to 82 % and the 14 from 92 to 87 %, by following the path worse. One
+  course would have misled.
+- **It does not depend on the lag**, as the plan had it: from 1/2 to 5/6 of the gain
+  nobody was left moving on the first course. A longer stop was not tried: it would have
+  hidden drones that swing.
+- **The teacher that knows no thrust keeps its old gain**: it stays the one the numbers
+  of before phase 20 are of (93).
+- **The bell of a motor is its size; its thread is only drawn.** `motor.size` is up to
+  where the propeller sits, and the maker's whole height went to the `look`: the rule
+  that nothing flown comes from a `look` holds.
+- **An arm of the Source One is a bar and a square head**: 9.5 mm wide from 7 mm out, and
+  20 x 20 mm under the motor. Both frames' arms come out of the same two numbers, within
+  1.5 % of the plans' area and 1 mm of where their middle is.
+- **The 7 inch's battery sits 15 mm back.** Its motors are 18 mm behind the middle on
+  average; further back the propellers behind would pass within 5 mm of the battery. The
+  front motors work 5 % over the mean.
+- **The X650's 29 mm are between faces**: 2 + 50 + 2 + 29 + 2 + 90 + 2 = 177 mm, the
+  drawing's own total.
+- **What the note goes by is the diameter, not the watts** (the author approved 80 %).
+  With the weight given, the power to hover goes as 1 / diameter (momentum theory; the
+  makers' benches agree within 3 % between 5.1 and 15 inches at 3.1 kg), and the watts
+  are not known where no bench went. In the catalogue the odd pairs are at 71 % or less
+  and the usual ones at 88 % or more.
+- **The hangar no longer says only "changed by hand"** of numbers that are not the
+  parts': a drone from before this phase has them too.
+
+Before phase 22c:
+- **This document was split** (agreed with the author, December 2026): it had grown to
+  509 kB, too much to be read whole in one chat, and most of it told how closed phases
+  went. That is in `HISTORY.md` now, word for word. Every decision was read again, and
+  the rules that were only in the log and still hold were added to section 3.
+- **`HISTORY.md` is only in the repo**, not as a document of the Project: it is looked up,
+  not read.
 
 Phase 22b (parts that look like what they are; the first two the author's):
 - **The makers' colours**, not grey: the interface stays sober, the drones have the
@@ -4710,8 +4826,60 @@ With the numbers they had; the open ones are in `DESIGN.md`, section 7.
       fast). A real finish needs the drone under control after the last gate (an
       episode that goes on to a hover, or a penalty on the attitude at the
       finish).
+  41. (Closed in phase 22c: nothing is left to do.) (Measured in phase 12: the first course's policy does not survive the
+      realism. 20 ms of latency with the motor lag, or 40 ms alone, crash it;
+      10 % of the drawn drones of the randomised lab finish; it crashes after
+      the finish. It stays in the repository as phase 11's result.)
   43. (Closed in phase 13, step 2: a training keeps the agent of every
       recording, `out/agents/<steps>.npz`.)
+  45. (Closed in phase 22c: the automatic teacher, phases 16 to 20, took its place, the
+      stop included.) (Superseded in phase 14b for a drone flown through PX4: a policy
+      trained over Jineta's rate loop crashes over PX4's, so the policies to
+      train are over PX4's loop, `train_realism --px4-loop --warmup`, and
+      the first one is `policies/px4_course.npz`. What is left of this one:
+      its agent's sensitivity, `python -m examples.sensitivity --agent
+      runs/realism_course2/margin/best.npz`, the author's to run, and the
+      stop below.) The policies of phase 12 are not trained yet (step 8). On the author's
+      computer the first recipe (from scratch, then the stop) gave 0 % of drawn
+      drones, partly by a fault of the judge, now fixed (decision log, phase
+      12). Next recipe: `python -m examples.train_realism --start
+      policies/first_course.npz --no-stop --refine 20e6 --workers 8 --drones
+      1024 --out runs/realism_course2` (in Claude's workspace 8 M steps of it
+      took the phase 11 policy from 10 % to 22 %). Run on the author's computer
+      (November 2026): a first run stopped at 3.28 M steps (16 of 64 drawn
+      drones at its last evaluation); a second, whole run (20 M steps in 24
+      min with 8 workers, `runs/realism_course2`, which overwrote the first)
+      rose from 11 of 64 to 16-18 of 64 between 3 and 11 M steps (best: 18
+      of 64 at 7.2 M, `best.npz`, agent 24 903 680) and fell back to 11-13 of
+      64 by 20 M (64 drones: about +-3 by chance alone). Measured by Claude
+      on the 256 other drones of the training's own measure: the best agent
+      23.8 % finish (3.41 s on average, closest 0.8 cm), the last 21.5 %
+      (3.43 s), phase 11's 10.2 % (3.47 s). The randomised lab more than
+      doubles phase 11's share, then stops: more steps will not help;
+      narrower ranges (loose end 46) first. Not flown through PX4 yet.
+      Through the stand-in on Windows (no latency, no sensor noise, no motor
+      lag) the best agent crossed 3 gates and touched the last one, closest
+      1.7 cm, as the environment predicts with no lab effects (3 gates, the
+      last one touched at 3.07 s; also with the motor lag alone), while with
+      the lab's nominal effects (20 ms latency, sensors) it finishes in 3.293
+      s: trained only in the randomised lab, it flies best in what it was
+      trained in, and the stand-in, which has no latency or sensors of its
+      own, is not that. The stop on the first course
+      is open: its last agent hovers before the last gate rather than cross it
+      (1.5 m from the wall). To be decided with the author once the course is
+      flown: train the stop from that policy, give the finish room (a longer
+      room for the stop's trainings), or learn the stop on random courses.
+  47. (Closed in phase 22c: the author uses the app's window.) The viewer's window (pywebview) cannot be opened in Claude's workspace
+      (no desktop there): the page was run in headless Chrome (Chromium, the
+      engine WebView2 is built on) and the start is tested with pywebview
+      replaced; the window itself is the author's to open. Its look is the
+      author's to judge.
+  48. (Closed in phase 22c: on the author's computer the hangar, Fly and Run with 64
+      drones move well.) The viewer's speed is not measured on the author's computer (headless
+      Chrome here draws in software, so its frame rate says nothing). Each
+      frame moves the drones and their paths (64 in phase 18's test) and,
+      when the recording changes, up to 10 trails. The panels read the
+      engine every 125 ms.
   64. (Closed in phase 15, step 1: the stand-in's latency is the total, each
       command due at its sample's time plus the latency; `--lab` is 20 ms in
       all, as the environment's.) The stand-in's `--lab` adds its 20 ms of latency on top of the
@@ -4829,12 +4997,42 @@ With the numbers they had; the open ones are in `DESIGN.md`, section 7.
       and it works.)
   101. (Closed: the author used the hangar in the Windows app, December 2026, and it
       works.)
+  105. (Closed in phase 22c, step 1: a slip speed of 0.42 m/s; at 0.3 the lightest drawn
+      drones still slid.) `drones/x500.yaml` does not stand quite still: its friction on legs 22 cm tall
+      is too stiff for RK4 at 100 Hz (a mode grows 3.3 times a step until it slides
+      at 1.3 cm/s on the floor). Found with the hangar's drones, which are kept
+      from it. It only shows before take-off; a slip speed of 0.3 m/s instead of
+      0.2 ends it, but the policies kept were trained with the file as it is
+      (phase 22c).
+  106. (Closed in phase 22c, step 2: they were swinging, not slow to stop.) The 10 inch leaves 4 % of its drawn drones moving after the finish, all with
+      slow motors (step 8): a stop that depends on the lag is to be tried (phase
+      22c).
+  107. (Closed: seen by the author on his graphics card, December 2026; the hangar, Fly and
+      Run with 64 drones go well.) The parts of phase 22b have not been seen on a graphics card: checked in Chrome
+      on Linux, drawn by the processor. How smooth a hangar's drone and 64 of them are
+      on Windows is the author's to say; `docs/WINDOWS.md` has the steps.
+  108. (Closed in phase 22c, step 3.) The three racing pairs' motor height in the catalogue (31.35 and 34.7 mm) holds
+      the threaded shaft, so `guarnes.build` puts the propeller 14 to 15 mm too high,
+      and the motor's weight with it. The bells are about 18.5 and 20.3 mm, on their
+      pictures. Worked out with that: the inertia grows 0.4 % in roll and pitch on the
+      5 inch, 1.6 and 1.1 % on the 7 inch, and the centre of mass is 2 and 1 mm lower
+      (phase 22c).
+  109. (Closed in phase 22c, step 3.) The Source One V5, on TBS's plans: its arms are at 40 degrees from the sideways
+      axis, not 45 (rotors 72.6 mm forward and 86.6 aside; here 79.9 both), its top
+      plate is 158.7 x 36 mm and the two below 102.6 and 98.7 x 42.5 (here two of
+      150 x 45), its arms 8.4 mm wide at the waist and 12 near the root (here 13)
+      (phase 22c).
+  110. (Closed in phase 22c, step 3: checked again on the drawing, whose 29 mm are between
+      the plates' faces.) The X650's legs, on Holybro's drawing (docs.holybro.com, Dimensions): about
+      329 mm from the middle of the plates to the floor, 317.8 mm between skids of
+      326 mm, plates 29 mm apart. The catalogue had estimated 250, 290, 280 and 34.
+      The AIR2216II is 27.7 x 31 mm (estimated 28 x 30) (phase 22c).
 
 ## 5. What each group of tests checks
 
-As it was at the end of phase 22b.
+As it was at the end of phase 22c.
 
-- Tests (1721 at the end of phase 22b, including the page's JavaScript tests as
+- Tests (1747 at the end of phase 22c, including the page's JavaScript tests as
   one pytest test, with optional dependencies as in section 2):
   - integrators (2): RK4 exact on free fall; Euler's error shrinks with dt.
   - rotation (5): 90° about z maps North to East; proper orthogonal matrix; steady
@@ -5382,6 +5580,11 @@ As it was at the end of phase 22b.
     looks like; drawn where it is weighed; looks read strictly; its parts through
     files, worlds and recordings; the shapes (29 with one in the viewer: sixteen
     drones from their parts).
+  - the loose ends of phase 22c: no drawn X500 or Iris slides on the floor (with the
+    X500's); the teacher levels off gently after the finish and drones of slow motors
+    come to rest (with its paces); the frames against their makers' plans, propellers
+    on their motors, neighbours that touch, the note of a small propeller and the
+    power it is about (with the hangar's).
 
 ## 6. Where each phase was written and tried
 
@@ -5472,3 +5675,6 @@ As it was at the end of phase 22b.
   frame times measured there without a graphics card.
 - Phase 22b applied on the author's computer (December 2026, `cf75fe8`): the same files
   as in Claude's workspace. How it looks and moves there is loose end 107, still open.
+- Phase 22c written and checked in Claude's workspace (December 2026): TBS's plans and
+  Holybro's drawing read again; the measures before and after, and the trainings, run
+  there. Not tried on Windows yet.

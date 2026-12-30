@@ -25,10 +25,13 @@ plane z = floor_z (NED; the room's floor is z = 0).
 
 Stability at a fixed step: the contact is the stiffest part of the model. With
 explicit RK4 a decaying mode with rate lambda stays stable only while |lambda dt|
-is below ~2.8. Two contact modes set the limit: the overdamped tilt of the body on
-its springs (grows with the damping ratio) and the yaw of the body braked by the
-friction of its feet (rate ~ mu N r^2 / (v_s I_zz), grows as v_s shrinks). The
-Iris gear is chosen inside that limit at 100 Hz, and a test checks it.
+is below ~2.8. Three contact modes set the limit: the overdamped tilt of the body on
+its springs (grows with the damping ratio), the yaw of the body braked by the
+friction of its feet (rate ~ mu N r^2 / (v_s I_zz), grows as v_s shrinks) and, on
+tall legs, its sliding: the friction at the feet also turns the body, on the lever of
+its height h (rate mu g (1 + m h^2 / I) / v_s: 5.5 times a point's on the X500). The
+gears of the Iris and of the X500 are chosen inside that limit at 100 Hz, for every
+drone drawn from their ranges, and tests check it.
 """
 
 from collections.abc import Sequence

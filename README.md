@@ -34,7 +34,8 @@ the first one.
 
 In **Hangar**, build a drone from parts: a frame, a motor with its propeller, a
 battery and what it carries, dragged over its shelves. Its weight, its thrust and
-what it needs to hover follow every change, and what does not fit says why. Save it
+what it needs to hover follow every change, what does not fit says why, and a
+propeller too small for its frame is noted. Save it
 and **Fly** takes it to the course; **Train** teaches a policy to fly it. New starts
 from a drone of 5, 7, 10, 14 or 15 inches. Each part is drawn as the real one, from its
 sizes, and the drone looks the same wherever it flies.
@@ -211,11 +212,11 @@ training of each, 0.74 M steps, seed 0, in Claude's workspace):
 
 | Drone | Thrust / weight | Teacher | Policy |
 |---|---|---|---|
-| 5 inch, 0.58 kg | 9.9 | 100 %, 5.00 s | 100 %, 4.95 s |
-| 7 inch, 1.34 kg | 6.5 | 100 %, 5.29 s | 100 %, 5.23 s |
-| 10 inch, 1.75 kg | 3.1 | 96.1 %, 6.69 s | 95.3 %, 6.68 s |
-| 14 inch, 2.49 kg | 3.3 | 100 %, 6.36 s | 100 %, 6.27 s |
-| 15 inch, 3.24 kg | 2.8 | 96.5 %, 6.79 s | 99.2 %, 6.76 s |
+| 5 inch, 0.58 kg | 9.9 | 100 %, 5.00 s | 100 %, 4.98 s |
+| 7 inch, 1.34 kg | 6.5 | 100 %, 5.28 s | 100 %, 5.19 s |
+| 10 inch, 1.75 kg | 3.1 | 99.6 %, 6.70 s | 100 %, 6.65 s |
+| 14 inch, 2.49 kg | 3.3 | 100 %, 6.36 s | 100 %, 6.30 s |
+| 15 inch, 3.24 kg | 2.8 | 97.7 %, 6.81 s | 96.5 %, 6.77 s |
 
 On 1024 drawn drones, 99.4 % of the X500s finish in 6.12 s knowing their
 thrust and 99.2 % in 6.81 s without it; the strongest third takes 5.61 s
@@ -347,8 +348,8 @@ also need Playwright and a local Chrome, Chromium or Edge executable.
 | 21 | A course editor in 3D: build it with the mouse, see it checked and flown ✅ |
 | 22 | The hangar: a drone built from parts, ready to fly and train ✅ |
 | 22b | Parts that look like what they are, wherever a drone is drawn ✅ |
-| 22c | Loose ends (next) |
-| 23 | A library of real drones |
+| 22c | Loose ends: a steadier X500, drones that stop, frames as their makers draw them ✅ |
+| 23 | A library of real drones (next) |
 | 24 | The first real drone |
 
 ## License

@@ -3,9 +3,11 @@ file: its numbers against PX4's Gazebo model by hand (the mass and inertia of
 body and rotors about their common centre of mass, the parallel-axis terms
 written out), its collision boxes inside its hitbox, its rotors as PX4's
 airframes allocate them, its rate loop the real X500 V2's; and it flies with
-Jineta's loops (the Iris's gains carry over): it stands on its skids, takes
-off and holds a hover."""
+Jineta's loops (the Iris's gains carry over): it stands on its skids without
+sliding, takes off and holds a hover."""
 
+from dataclasses import replace
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +21,7 @@ from jineta.jinete.control import Autopilot
 from jineta.jinete.multirotor import Multirotor
 from jineta.jinete.profiles import IRIS_GAINS
 from jineta.jinete.px4 import hover_thrust
+from jineta.jinete.stability import jacobian
 from jineta.picadero.drone import load_drone
 from jineta.picadero.px4_parameters import check_geometry, notes, rate_loop
 
@@ -150,6 +153,58 @@ def test_its_skids_stand_on_the_floor():
         gear.points[:, 2], center_of_mass()[2] - bottom, atol=1e-6
     )
     assert resting_height(gear, params.mass) == pytest.approx(0.22887 - 0.001, abs=1e-6)
+
+
+def standing(params, gear) -> tuple[Multirotor, np.ndarray]:
+    """A drone at rest on the floor, its rotors stopped."""
+    state = np.zeros(13)
+    state[2], state[6] = -resting_height(gear, params.mass), 1.0
+    return Multirotor(params, contact=GroundContact(gear)), state
+
+
+def drawn(drone):
+    """The drones at the ends of the ranges of what decides how one stands."""
+    params, ranges = drone.profile.params, drone.ranges
+    for mass, inertia in product(ranges.mass, ranges.inertia):
+        yield replace(params, mass=mass * params.mass, inertia=inertia * params.inertia)
+
+
+@pytest.mark.parametrize("name", ["x500", "iris"])
+def test_no_drawn_drone_slides_on_the_floor(name):
+    """Every way of rocking or sliding dies out in RK4 at 100 Hz: what a step
+    multiplies a mode of rate lambda by, 1 + z + z^2/2 + z^3/6 + z^4/24 with
+    z = lambda dt, stays under 1. With the slip speed at 0.2 m/s the X500's sideways
+    creep grew 3.3 times a step; at 0.3 it still did for its lightest inertia."""
+    drone = load_drone(ROOT / "drones" / f"{name}.yaml")
+    for params in (drone.profile.params, *drawn(drone)):
+        vehicle, still = standing(params, drone.profile.gear)
+        modes = np.linalg.eigvals(
+            jacobian(lambda y, v=vehicle: v.derivative(0.0, y), still)
+        )
+        z = modes * 0.01
+        grows = np.abs(1.0 + z + z**2 / 2 + z**3 / 6 + z**4 / 24)
+        assert np.all(grows[np.abs(modes) > 1e-6] < 0.95), name
+
+
+def test_a_nudge_dies_out():
+    """The same seen in flight time: pushed sideways and forward at 1 mm/s, the X500
+    that slides worst (the least inertia) is at rest in a second."""
+    lightest = min(drawn(X500), key=lambda p: p.inertia[0, 0] / p.mass)
+    vehicle, state = standing(lightest, X500.profile.gear)
+    state[3:5] = 1e-3
+    _, states = run(vehicle.derivative, state, 0.01, 1.0, post_step=normalize_attitude)
+    assert np.max(np.abs(states[-1][3:6])) < 1e-6
+    assert np.max(np.abs(states[-1][:2])) < 1e-3
+
+
+def test_its_slip_speed_is_the_hangars_rule():
+    """mu g (1 + m h^2 / I) / slip = 130 1/s, rounded up."""
+    params, gear = X500.profile.params, X500.profile.gear
+    height = gear.points[0, 2]
+    lever = params.mass * height**2 / params.inertia[0, 0]
+    slip = gear.friction * GRAVITY * (1.0 + lever) / 130.0
+    assert slip == pytest.approx(0.417, abs=1e-3)
+    assert slip < gear.slip_speed < 1.02 * slip
 
 
 def test_px4s_airframes_allocate_the_same_frame():

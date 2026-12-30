@@ -22,15 +22,12 @@ A frame's `look`:
         is under the motor (`top`: nylon or carbon); joints: the colours in front and
         behind; foam: the colour of the rings on the skids, null without them;
         board: a plate that is a circuit board (optional).
-A motor's: `body`, its height up to where the propeller sits (a racing motor's height
-    holds its shaft too); stator (diameter, height); poles (coils, magnets); shaft;
-    spokes; base (lobes or disc); the colours of its shell and of its ring.
+    arm_root (flat): how wide an arm is near its root.
+A motor's: `height`, its thread included, where it has one (up to the propeller it is
+    the physics'); stator (diameter, height); poles (coils, magnets); shaft; spokes;
+    base (lobes or disc); the colours of its shell and of its ring.
 A propeller's: pitch [in], blades, chord (its widest, over the radius), fix (nut,
     self: it is its own nut, or plate), made (plastic or carbon), colour.
-
-A propeller fixed with a nut is drawn where it is, on the bell. The physics has it at
-the end of the shaft, 12 mm higher or so (`build.assemble`): to be put right with the
-numbers (phase 22c).
 """
 
 from typing import TYPE_CHECKING, Any
@@ -99,10 +96,8 @@ def _plate(data: Any, where: str) -> dict[str, Any]:
 
 def read_frame(data: Any, where: str, flat: bool) -> dict[str, Any]:
     """A frame's `look`, read strictly, in metres."""
-    tubes = [] if flat else ["mount", "joints", "foam"]
-    f = strict.keys(
-        data, where, ["source", "plates", *tubes], ["estimated", "board"]
-    )  # fmt: skip
+    own = ["arm_root"] if flat else ["mount", "joints", "foam"]
+    f = strict.keys(data, where, ["source", "plates", *own], ["estimated", "board"])
     _about(f, where)
     names = list(PLATES) if flat else ["top", "bottom"]
     given = strict.keys(f["plates"], f"{where}.plates", names)
@@ -113,6 +108,7 @@ def read_frame(data: Any, where: str, flat: bool) -> dict[str, Any]:
         else _one_of(f["board"], PLATES, f"{where}.board"),
     )
     if flat:
+        look["arm_root"] = strict.positive(f["arm_root"], f"{where}.arm_root") * MM
         return look
     w = f"{where}.mount"
     mount = strict.keys(f["mount"], w, ["length", "width", "sleeve", "top"])
@@ -136,11 +132,10 @@ def read_pair(data: Any, where: str) -> dict[str, Any]:
     w = f"{where}.motor"
     m = strict.keys(
         f["motor"], w,
-        ["body", "stator", "poles", "shaft", "spokes", "base", "shell", "ring"],
+        ["stator", "poles", "shaft", "spokes", "base", "shell", "ring"], ["height"],
     )  # fmt: skip
     coils, magnets = strict.vector(m["poles"], 2, f"{w}.poles")
     motor = dict(
-        body=strict.positive(m["body"], f"{w}.body") * MM,
         stator=_row(m["stator"], 2, f"{w}.stator"),
         poles=[int(coils), int(magnets)],
         shaft=strict.positive(m["shaft"], f"{w}.shaft") * MM,
@@ -149,6 +144,8 @@ def read_pair(data: Any, where: str) -> dict[str, Any]:
         shell=_colour(m["shell"], f"{w}.shell"),
         ring=_colour(m["ring"], f"{w}.ring"),
     )
+    if "height" in m:
+        motor["height"] = strict.positive(m["height"], f"{w}.height") * MM
     w = f"{where}.propeller"
     p = strict.keys(
         f["propeller"], w, ["pitch", "blades", "chord", "fix", "made", "colour"]
@@ -184,9 +181,9 @@ def look_of(made: "Assembly") -> dict[str, Any]:
     of: dict[str, list] = {}
     for solid in made.solids:
         of.setdefault(solid.role, []).append(solid)
-    diameter, height = pair.motor_size
+    diameter, body = pair.motor_size  # up to where the propeller sits
     seen = made.power.look
-    motor = dict(diameter=diameter, height=height, **seen["motor"])
+    motor = {**dict(diameter=diameter, body=body, height=body), **seen["motor"]}
     propeller = dict(diameter=pair.diameter, **seen["propeller"])
     rotors = []
     for m, blades, rotor in zip(
@@ -195,7 +192,7 @@ def look_of(made: "Assembly") -> dict[str, Any]:
         x, y, z = m.position
         rotors.append(
             dict(
-                at=[x, y, z + height / 2.0],  # the arm's face the motor stands on
+                at=[x, y, z + body / 2.0],  # the arm's face the motor stands on
                 hub=blades.position[2],  # where the simulator has the propeller
                 spin=int(rotor.spin),
             )
@@ -214,10 +211,10 @@ def look_of(made: "Assembly") -> dict[str, Any]:
             ground=made.ground,
             frame=dict(
                 flat=frame.flat,
-                wheelbase=frame.wheelbase,
                 plate=list(frame.plate),
                 gap=frame.gap,
                 arm=list(frame.arm),
+                root=frame.root,
                 arm_height=frame.arm_height,
                 legs=None
                 if legs is None

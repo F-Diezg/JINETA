@@ -13,7 +13,8 @@ The frame's own weight is shared out by its shapes: carbon plates and tubes weig
 their volume, and what is left up to the maker's figure (joints, screws, nylon) goes
 where joints are. On a frame of tubes: a third at the arms' ends (motor mounts), a
 third where the legs are, a third in the middle; on one of flat plates, all in the
-middle. The thirds are a guess: with them the X500, loaded to the weight of PX4's
+middle, and its arms have the area of the maker's plans, as far out as there. The
+thirds are a guess: with them the X500, loaded to the weight of PX4's
 model of it, has that model's inertia within 7 % in roll and pitch, and 21 % less in
 yaw.
 """
@@ -55,6 +56,10 @@ ARMS = ((1, 1, 1), (-1, -1, 1), (1, -1, -1), (-1, 1, -1))
 LEAST_THRUST_TO_WEIGHT = 1.5
 MOST_HOVER_SHARE = 0.6  # of a rotor's thrust, at the hover
 CLEARANCE = 0.005  # [m] between two propellers, and from them to anything
+# A propeller smaller than this share of the largest the frame takes is worth a word: it
+# asks for 1 / 0.8 = 1.25 times the power to hover, at least (`_notes`). Of what the
+# catalogue lets one build, the odd pairs are under 0.71 and the usual ones over 0.88.
+SMALL_PROPELLER = 0.8
 
 
 @dataclass(frozen=True)
@@ -170,6 +175,7 @@ class Assembly:
     roll: Margins
     ground: float  # z of the floor under it [m]
     problems: tuple[str, ...]
+    notes: tuple[str, ...] = ()  # worth knowing; it flies all the same
 
     @property
     def weight(self) -> float:
@@ -202,19 +208,32 @@ def _frame_solids(frame: Frame) -> list[Solid]:
     """The frame, its wiring and ESCs: `frame.mass` + theirs."""
     length, width, thick = frame.plate
     z = frame.gap / 2.0
-    solids = [
-        Solid(f"{name} plate", "box", frame.plate, (0.0, 0.0, at), 0.0)
-        for name, at in (("Top", -z), ("Bottom", z))
-    ]
-    tip, root = frame.wheelbase / 2.0, 0.3 * min(length, width)
-    reach, middle = tip - root, (tip + root) / 2.0 / np.sqrt(2.0)
+    solids = [Solid("Top plate", "box", frame.plate, (0.0, 0.0, -z), 0.0)]
+    over = -frame.arm_height - frame.arm[1] / 2.0 - thick / 2.0  # on the arms
+    for name, lower, at in (
+        ("Middle", frame.middle, over),
+        ("Bottom", frame.bottom, z),
+    ):
+        if lower is not None:
+            where = (lower.forward, 0.0, at)
+            solids.append(Solid(f"{name} plate", "box", lower.size, where, 0.0))
+    if not frame.flat:
+        solids.append(Solid("Bottom plate", "box", frame.plate, (0.0, 0.0, z), 0.0))
+    ways = []  # of each arm: the middle of it and its heading
     for i, (x, y, _) in enumerate(ARMS):
-        at = (x * middle, y * middle, -frame.arm_height)
-        yaw = float(np.arctan2(y, x))
+        motor = frame.motor(x, y)
+        tip = float(np.hypot(*motor))
+        reach = tip - frame.root
+        at = (*(motor * (tip + frame.root) / 2.0 / tip), -frame.arm_height)
+        yaw = float(np.arctan2(motor[1], motor[0]))
+        ways.append((at, yaw))
         a, b = frame.arm
         size = (reach, a, b) if frame.flat else (reach, a / 2.0, a / 2.0 - b)
         kind = "box" if frame.flat else "tube"
         solids.append(Solid(f"Arm {i + 1}", kind, size, at, 0.0, yaw, role="arm"))
+        if frame.flat:
+            size, at = (frame.head, frame.head, b), (*motor, -frame.arm_height)
+            solids.append(Solid(f"Head {i + 1}", "box", size, at, 0.0, yaw, role="arm"))
     if frame.legs is not None:
         legs = frame.legs
         top, r, wall = z + thick / 2.0, legs.diameter / 2.0, 0.001
@@ -243,11 +262,10 @@ def _frame_solids(frame: Frame) -> list[Solid]:
     third = 0.0 if frame.flat or frame.legs is None else rest / 3.0
     if third:
         d = frame.arm[0]
-        spot = tip / np.sqrt(2.0)
         weighed += [
             Solid(
                 f"Mount {i + 1}", "box", (1.5 * d, 1.5 * d, d),
-                (x * spot, y * spot, -frame.arm_height), third / 4.0, role="",
+                (*frame.motor(x, y), -frame.arm_height), third / 4.0, role="",
             )
             for i, (x, y, _) in enumerate(ARMS)
         ]  # fmt: skip
@@ -273,16 +291,16 @@ def _frame_solids(frame: Frame) -> list[Solid]:
         Solid("Wiring", "box", inside, (0.0, 0.0, 0.0), frame.wiring, role="")
     )
     if frame.escs_on_arms:
-        for i, (x, y, _) in enumerate(ARMS):
-            at = (x * middle, y * middle, -frame.arm_height)
+        for i, (at, yaw) in enumerate(ways):
             weighed.append(
                 Solid(
                     f"ESC {i + 1}", "box", frame.esc_size, at, frame.esc_mass / 4.0,
-                    float(np.arctan2(y, x)), role="",
+                    yaw, role="",
                 )
             )  # fmt: skip
     else:
-        at = (0.0, 0.0, z - thick / 2.0 - frame.esc_size[2] / 2.0)
+        # On the plate over the arms.
+        at = (0.0, 0.0, over - thick / 2.0 - frame.esc_size[2] / 2.0)
         weighed.append(
             Solid("ESCs", "box", frame.esc_size, at, frame.esc_mass, role="board")
         )
@@ -303,12 +321,11 @@ def assemble(recipe: Recipe, parts: Catalog | None = None) -> Assembly:
     pair, battery = power.pair, pack.battery
 
     solids = _frame_solids(frame)
-    tip = frame.wheelbase / 2.0 / np.sqrt(2.0)
     arm_top = -frame.arm_height - frame.arm[1 if frame.flat else 0] / 2.0
     width, height = pair.motor_size
     hub = arm_top - height - HUB
     for i, (x, y, _) in enumerate(ARMS):
-        at = (x * tip, y * tip)
+        at = tuple(frame.motor(x, y))
         motor = (height, width / 2.0, 0.0)
         solids.append(
             Solid(
@@ -352,7 +369,7 @@ def assemble(recipe: Recipe, parts: Catalog | None = None) -> Assembly:
         mass=body.mass,
         inertia=body.inertia,
         rotors=tuple(
-            Rotor(np.array([x * tip, y * tip, hub]) - body.center, spin)
+            Rotor(np.array([*frame.motor(x, y), hub]) - body.center, spin)
             for x, y, spin in ARMS
         ),
         thrust_coefficient=pair.thrust_coefficient,
@@ -367,16 +384,13 @@ def assemble(recipe: Recipe, parts: Catalog | None = None) -> Assembly:
         propeller_radius=pair.diameter / 2.0,
     )
     loop = design(params)
-    ground = (
-        frame.legs.height
-        if frame.legs is not None
-        else -frame.arm_height + frame.arm[1] / 2.0 + 0.001
-    )
+    ground = frame.legs.height if frame.legs is not None else _shelf(frame, "bottom")
     made = Assembly(
         recipe, frame, power, pack, tuple(loads), tuple(solids), body, params, loop,
         margins(params, loop), ground, (),
     )  # fmt: skip
-    return Assembly(**{**made.__dict__, "problems": tuple(_problems(made))})
+    said = dict(problems=tuple(_problems(made)), notes=tuple(_notes(made)))
+    return Assembly(**{**made.__dict__, **said})
 
 
 # ---- what is wrong with it ---------------------------------------------------------
@@ -397,6 +411,14 @@ def _under_blades(part: Solid, blades: Solid) -> bool:
     return out < blades.size[0] + CLEARANCE and tall < CLEARANCE
 
 
+def _between(frame: Frame) -> float:
+    """How far apart the two nearest motors are [m]."""
+    motors = [frame.motor(x, y) for x, y, _ in ARMS]
+    return min(
+        float(np.hypot(*(a - b))) for i, a in enumerate(motors) for b in motors[:i]
+    )
+
+
 def _problems(made: Assembly):
     """What keeps it from flying, or from being built, in words."""
     frame, pair, battery = made.frame, made.power.pair, made.pack.battery
@@ -405,7 +427,7 @@ def _problems(made: Assembly):
             f"propellers: {pair.diameter / 0.0254:g} in, and the frame takes "
             f"{frame.propeller / 0.0254:g} in at most"
         )
-    elif frame.wheelbase / np.sqrt(2.0) < pair.diameter + CLEARANCE:
+    elif _between(frame) < pair.diameter + CLEARANCE:
         yield "propellers: neighbours touch each other"
     fewest, most = pair.cells
     if not fewest <= battery.cells <= most:
@@ -454,6 +476,21 @@ def _problems(made: Assembly):
             yield f"{part.name}: its middle is off the plate"
 
 
+def _notes(made: Assembly):
+    """What is worth knowing of a drone that can be built and flown, in words.
+
+    A small propeller holds the same weight with less air, thrown down faster: by
+    momentum theory each rotor's power is T sqrt(T / (2 rho A)), and with the weight
+    given it goes as 1 / diameter."""
+    diameter, largest = made.power.pair.diameter, made.frame.propeller
+    if diameter < SMALL_PROPELLER * largest:
+        yield (
+            f"propellers: {diameter / 0.0254:g} in is small for this frame; it flies, "
+            f"but hovers on about {largest / diameter:.1f} times the power of the "
+            f"{largest / 0.0254:g} in it can take"
+        )
+
+
 def hover_shares(params: MultirotorParams) -> np.ndarray:
     """Each rotor's share of its largest thrust, holding the drone level."""
     wanted = np.array([params.mass * GRAVITY, 0.0, 0.0, 0.0])
@@ -478,18 +515,24 @@ def _gear(made: Assembly) -> tuple[list[list[float]], float, float]:
 
     Standing, a drone rocks on its feet, and two things resist it: the dampers of
     the feet, at a rate c y^2 / I (c = 2 zeta m sqrt(g / sink) for all of them, y the
-    half track), and their friction, which at small speeds is one more damper,
-    mu m g / slip speed, on a lever h, the centre's height: a rate
-    mu g / slip (1 + m h^2 / I). The simulator's RK4 breaks beyond 2.8 / dt = 280 1/s
-    (`jinete.contact`). A light drone on wide feet reaches that by the first, one on
-    tall legs by the second: each is held to `MOST_ROCKING`."""
-    if made.frame.legs is not None:
-        x, y = made.frame.legs.skid / 2.0, made.frame.legs.half_track
-    else:
-        x = y = made.frame.wheelbase / 2.0 / np.sqrt(2.0)
-    points = [[sx * x, sy * y, made.ground] for sx in (1, -1) for sy in (1, -1)]
+    half track; the mean of y^2 where the feet behind are not as far), and their
+    friction, which at small speeds is one more damper, mu m g / slip speed, on a lever
+    h, the centre's height: a rate mu g / slip (1 + m h^2 / I). The simulator's RK4
+    breaks beyond 2.8 / dt = 280 1/s (`jinete.contact`). A light drone on wide feet
+    reaches that by the first, one on tall legs by the second: each is held to
+    `MOST_ROCKING`."""
+    legs = made.frame.legs
+    feet = [
+        np.array([x * legs.skid / 2.0, y * legs.half_track])
+        if legs is not None
+        else made.frame.motor(x, y)
+        for x in (1, -1)
+        for y in (1, -1)
+    ]
+    points = [[*foot, made.ground] for foot in feet]
     mass, inertia = made.body.mass, np.diag(made.body.inertia)
-    rock = max(y * y / inertia[0], x * x / inertia[1])
+    from_centre = np.mean((np.array(feet) - made.body.center[:2]) ** 2, axis=0)
+    rock = max(from_centre[1] / inertia[0], from_centre[0] / inertia[1])
     damper = 2.0 * mass * np.sqrt(GRAVITY / SINK) * rock
     height = made.ground - made.body.center[2]
     slide = FRICTION * GRAVITY * (1.0 + mass * height**2 / min(inertia[:2]))
@@ -510,6 +553,12 @@ def _hitbox(made: Assembly) -> dict[str, Any]:
     frame = made.frame
     height = frame.gap + frame.plate[2]
     boxes = [((*frame.plate[:2], height), (0.0, 0.0, 0.0))]
+    for lower in (frame.middle, frame.bottom):
+        if lower is not None:
+            top = -frame.arm_height - frame.arm[1] / 2.0 - lower.size[2]
+            deep = height / 2.0 - top  # from the plate over the arms down
+            size = (*lower.size[:2], deep)
+            boxes.append((size, (lower.forward, 0.0, height / 2.0 - deep / 2.0)))
     boxes += [
         (2.0 * s.half, s.position)
         for s in made.solids
@@ -526,19 +575,22 @@ def _hitbox(made: Assembly) -> dict[str, Any]:
     hub = next(s for s in made.solids if s.role == "propeller").position[2]
     above = -frame.arm_height - hub + arm
     chord = max((made.power.pair.diameter / 2.0) ** 2 - above**2, 0.0)
-    end = frame.wheelbase / 2.0 - float(np.sqrt(chord))
     if frame.flat:
-        start = frame.plate[1] / np.sqrt(2.0)  # the plate's side, on the diagonal
+        start = frame.bottom.size[1] / np.sqrt(2.0)  # the plate's side
     start -= arm  # some way into the body
-    if end > start:
-        steps = int(np.ceil((end - start) / 0.04))
-        radius = float(np.hypot(arm, (end - start) / steps / 2.0))
-        along = start + (np.arange(steps) + 0.5) * (end - start) / steps
-        spheres = [
-            dict(center=_digits([x * r, y * r, -frame.arm_height]), radius=radius)
-            for x, y, _ in ARMS
-            for r in along / np.sqrt(2.0)
-        ]
+    for x, y, _ in ARMS:
+        motor = frame.motor(x, y)
+        tip = float(np.hypot(*motor))
+        end = tip - float(np.sqrt(chord))
+        if end > start:
+            steps = int(np.ceil((end - start) / 0.04))
+            radius = float(np.hypot(arm, (end - start) / steps / 2.0))
+            along = start + (np.arange(steps) + 0.5) * (end - start) / steps
+            spheres += [
+                dict(center=_digits([*(motor * r / tip), -frame.arm_height]),
+                     radius=radius)
+                for r in along
+            ]  # fmt: skip
     data: dict[str, Any] = {
         "rotors": {"thickness": BLADE_HEIGHT},
         "boxes": [

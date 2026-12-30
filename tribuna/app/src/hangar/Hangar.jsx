@@ -242,6 +242,7 @@ function Inspector({ state, recipe }) {
 function Status({ state, doc, act }) {
   const { verdict, error } = state;
   const problems = error ? [error] : verdict.problems;
+  const notes = error ? [] : verdict.notes; // it flies all the same
   const kept = doc.path && !doc.dirty;
   const why = kept ? null : "Save the drone first";
   const go = (screen, label, Glyph, props) => (
@@ -255,15 +256,17 @@ function Status({ state, doc, act }) {
   return (
     <footer className="panel status">
       <div className="words" role="status">
-        {problems.length ? (
-          <ScrollArea.Autosize mah={38} type="auto">
-            {problems.map((text) => (
-              <Text size="sm" c="red.4" key={text} lh="18px">{text}</Text>
-            ))}
-          </ScrollArea.Autosize>
-        ) : (
-          <Text size="sm" c="green.5">{kept ? "Ready to fly" : "Nothing wrong · save it to fly it"}</Text>
-        )}
+        <ScrollArea.Autosize mah={38} type="auto">
+          {problems.map((text) => (
+            <Text size="sm" c="red.4" key={text} lh="18px">{text}</Text>
+          ))}
+          {!problems.length && (
+            <Text size="sm" c="green.5" lh="18px">{kept ? "Ready to fly" : "Nothing wrong · save it to fly it"}</Text>
+          )}
+          {notes.map((text) => (
+            <Text size="sm" c="dimmed" key={text} lh="18px">Note: {text}</Text>
+          ))}
+        </ScrollArea.Autosize>
       </div>
       {go("Course", "Fly", IconPlayerPlay, {})}
       {go("Training", "Train", IconWaveSine, { variant: "default" })}
@@ -430,7 +433,8 @@ export default function Hangar({ state: app, act, setState }) {
       <Status state={state} doc={doc} act={act} />
       {state.byHand.length > 0 && (
         <Alert className="hint" color="yellow" withCloseButton onClose={actions.quiet}>
-          Changed by hand in {state.byHand.join(", ")}: the next change here writes the parts' numbers over it.
+          Not the parts' numbers in {state.byHand.join(", ")}: changed by hand, or from before
+          the catalogue was corrected. It flies as it is; the next change here writes the parts' over it.
         </Alert>
       )}
     </div>

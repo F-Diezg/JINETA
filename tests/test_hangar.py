@@ -98,6 +98,20 @@ def test_every_change_changes_the_numbers(tmp_path, monkeypatch):
     assert camera["size"] == [0.04, 0.04, 0.03] and camera["at"][2] > 0.0
 
 
+def test_a_small_propeller_is_noted_and_flies(tmp_path, monkeypatch):
+    """The 5 inch's motors on the X500: a note, no problem, nothing marked in red, and
+    the file is a drone's (phase 22c)."""
+    app = desktop(tmp_path, monkeypatch)
+    recipe = builds(app)["10 inch"]
+    assert judged(app, recipe)["notes"] == []
+    recipe["pair"] = "v2207_kv1750_t5147"
+    recipe["battery"]["part"] = "tattu_6000_6s"
+    reply = judged(app, recipe)
+    assert reply["problems"] == [] and reply["wrong"] == []
+    assert ["5.1 in is small" in note for note in reply["notes"]] == [True]
+    assert drone_from_dict(yaml.safe_load(reply["text"])).name == "Mine"
+
+
 def test_a_file_that_could_not_be_flown_is_not_given(tmp_path, monkeypatch):
     """Whatever the parts, the text is read back as Fly will before it is shown."""
     app = desktop(tmp_path, monkeypatch)
@@ -139,7 +153,8 @@ def test_a_file_opens_as_it_was_built(tmp_path, monkeypatch):
 
 def test_what_was_changed_by_hand_is_told(tmp_path, monkeypatch):
     """A gain tuned in Builder would be lost with the next part: the hangar says
-    which sections are not its own. A source or a comment is not a change."""
+    which sections are not its own. A source or a comment is not a change. A drone
+    saved before the catalogue was corrected is told the same way."""
     app = desktop(tmp_path, monkeypatch)
     data = yaml.safe_load(judged(app, builds(app)["10 inch"])["text"])
     data["gains"]["source"] = "me"
@@ -298,6 +313,14 @@ def test_a_drone_is_built_with_the_mouse_saved_and_flown(tmp_path, monkeypatch):
             page.keyboard.press("Control+z")
             settled("!v.problems.length && s.h.future.length === 1")
 
+            # One much smaller than the frame takes: a note.
+            page.get_by_label("Filter the parts").fill("5.1 in")
+            page.get_by_role("button", name="V2207 V2 KV1750").click()
+            settled("v.notes.length === 1 && !v.wrong.includes('pair')")
+            page.get_by_text("Note: propellers: 5.1 in is small").wait_for()
+            page.keyboard.press("Control+z")
+            settled("!v.notes.length && s.h.future.length === 1")
+
             built = page.evaluate("window.nave.get().h.now")
             page.keyboard.press("Control+s")
             page.get_by_role("button", name="Save", exact=True).wait_for()
@@ -325,7 +348,7 @@ def test_a_drone_is_built_with_the_mouse_saved_and_flown(tmp_path, monkeypatch):
             page.get_by_text("Hangar", exact=True).click()
             page.wait_for_function("window.nave?.get().h.past.length === 5")
             page.get_by_role("button", name="Open", exact=True).click()
-            page.get_by_text("Changed by hand in gains").wait_for()
+            page.get_by_text("Not the parts' numbers in gains").wait_for()
             settled("s.h.past.length === 0")
             assert not app.builder.docs["drone"].dirty
             browser.close()

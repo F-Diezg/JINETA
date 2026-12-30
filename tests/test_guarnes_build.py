@@ -1,5 +1,6 @@
 """Drones made of parts (guarnes.catalog and guarnes.build, phase 22): the
-catalogue is read strictly and every part says where its numbers come from; a
+catalogue is read strictly and every part says where its numbers come from, and the
+frames are their makers' plans (phase 22c); a
 drone's mass is its parts', its centre and inertia move as they should when the
 battery does; the X500 comes out as PX4 has it; the drone file it becomes is read
 back as the same drone, stands still on the floor and has every part inside its
@@ -23,6 +24,7 @@ from jineta.guarnes.build import (
     Load,
     Place,
     Recipe,
+    _between,
     assemble,
     contents,
     drone_yaml,
@@ -91,6 +93,7 @@ def _wrong(path, value):
 
 
 F, P, B = "holybro_x500_v2", "air2216_kv920_t1045", "tattu_5200_4s"
+S = "tbs_source_one_5"
 
 
 @pytest.mark.parametrize(
@@ -100,6 +103,11 @@ F, P, B = "holybro_x500_v2", "air2216_kv920_t1045", "tattu_5200_4s"
         (("frames", F, "mass"), -1, f"frames.{F}.mass"),
         (("frames", F, "escs", "where"), "nose", f"frames.{F}.escs.where"),
         (("frames", F, "colour"), "red", "colour"),
+        (("frames", S, "motors", "front"), [80, 90], f"frames.{S}.motors.front"),
+        (("frames", S, "motors", "back"), [-72.6, 86.6], f"frames.{S}.motors.back"),
+        (("frames", S, "plates", "middle"), None, f"frames.{S}.plates"),
+        (("frames", S, "plates", "bottom", "size"), [0, 9], "plates.bottom.size"),
+        (("frames", S, "arm", "head"), 0, f"frames.{S}.arm.head"),
         (("pairs", P, "bench", 0), [30, 16], rf"pairs.{P}.bench\[0\]"),
         (("pairs", P, "motor", "kv"), 400, f"pairs.{P}"),
         (("batteries", B, "cells"), 0, f"batteries.{B}.cells"),
@@ -110,6 +118,86 @@ F, P, B = "holybro_x500_v2", "air2216_kv920_t1045", "tattu_5200_4s"
 def test_a_mistake_in_the_catalogue_says_where_it_is(path, value, message):
     with pytest.raises(FileError, match=message):
         read_catalog(_wrong(path, value))
+
+
+# ---- the makers' plans (phase 22c) --------------------------------------------------
+
+# TBS's plans (SO_V5_5inch_Arm_6mm.dxf and _7inch_, tag v5): of an arm, its motor, its
+# area less its holes and the middle of it [mm], ahead or behind and aside.
+PLANS = {
+    "5 inch": [((72.6, 86.6), 1421.2, (49.0, 57.5))] * 2,
+    "7 inch": [
+        ((77.2, 138.9), 1828.6, (50.2, 85.2)),
+        ((112.7, 113.4), 1827.8, (70.3, 70.7)),
+    ],
+}
+
+
+@pytest.mark.parametrize("name", PLANS)
+def test_the_source_one_is_its_plans(name):
+    """The motors where TBS has them, and each arm with the area of the plans and its
+    middle as far out, so that it weighs and turns as the real one."""
+    made = MADE[name]
+    for i, rotor in enumerate(made.params.rotors):
+        motor, area, middle = PLANS[name][0 if i in (0, 2) else 1]
+        at = 1e3 * (rotor.position + made.body.center)
+        np.testing.assert_allclose(np.abs(at[:2]), motor, atol=1e-3)
+        arm = [s for s in made.solids if s.name in (f"Arm {i + 1}", f"Head {i + 1}")]
+        assert len(arm) == 2
+        ours = 1e6 * sum(s.volume for s in arm) / 0.006
+        assert ours == pytest.approx(area, rel=0.015)
+        out = sum(s.mass * np.hypot(*s.position[:2]) for s in arm)
+        out *= 1e3 / sum(s.mass for s in arm)
+        assert out == pytest.approx(np.hypot(*middle), abs=1.0)
+
+
+def test_the_source_one_s_plates_hold_its_arms():
+    """From the top: a plate of 158.7 x 36 mm, 22 mm of standoff, a plate over the
+    arms, the arms and a plate under them, 30 mm below the first; it stands on it."""
+    made = MADE["5 inch"]
+    part = {s.name: s for s in made.solids}
+    face = {
+        name: (part[name].position[2] - part[name].half[2],
+               part[name].position[2] + part[name].half[2])
+        for name in ("Top plate", "Middle plate", "Arm 1", "Bottom plate")
+    }  # fmt: skip
+    top, middle, arm, bottom = face.values()
+    assert middle[0] - top[1] == pytest.approx(0.022)
+    assert middle[1] == pytest.approx(arm[0]) and arm[1] == pytest.approx(bottom[0])
+    assert bottom[0] - top[1] == pytest.approx(0.030)
+    assert made.ground == pytest.approx(bottom[1])
+    assert part["ESCs"].position[2] + part["ESCs"].half[2] == pytest.approx(middle[0])
+    # Ahead and behind, on the plans: one from -21.2 to 81.4 mm, one from -77.4 to 21.1.
+    for name, ends in (("Middle", (-21.2, 81.4)), ("Bottom", (-77.4, 21.1))):
+        plate = part[f"{name} plate"]
+        ours = [1e3 * (plate.position[0] + s * plate.half[0]) for s in (-1, 1)]
+        np.testing.assert_allclose(ours, ends, atol=0.2)
+
+
+def test_the_x650_stands_as_on_its_drawing():
+    """Holybro's drawing: 397.51 mm from the floor to the top of a plate that is 50 mm
+    over the drone's own (2 mm each), which are 29 mm apart."""
+    made = MADE["15 inch"]
+    top = 397.51 - 2 - 50
+    assert 1e3 * made.ground == pytest.approx(top - 2 - 29 / 2, abs=0.05)
+    legs = made.frame.legs
+    assert 2e3 * legs.half_track == pytest.approx(317.76, abs=0.1)
+    faces = [s for s in made.solids if s.name.endswith("plate")]
+    gap = abs(faces[0].position[2] - faces[1].position[2]) - 2 * faces[0].half[2]
+    assert gap == pytest.approx(0.029)
+
+
+@pytest.mark.parametrize("name", MADE)
+def test_a_propeller_sits_on_its_motor_not_on_its_thread(name):
+    """4 mm over the bell, which on the racing motors ends 13 to 14 mm under the end
+    of the threaded shaft (31.35 mm of motor, 18.5 of bell)."""
+    made = MADE[name]
+    motor = next(s for s in made.solids if s.role == "motor")
+    blades = next(s for s in made.solids if s.role == "propeller")
+    bell = motor.position[2] - motor.half[2]
+    assert bell - blades.position[2] == pytest.approx(0.004)
+    if name == "5 inch":
+        assert 2 * motor.half[2] == pytest.approx(0.0185)
 
 
 # ---- the drone ---------------------------------------------------------------------
@@ -130,10 +218,16 @@ def test_the_weight_is_the_parts():
 def test_the_five_builds_have_nothing_wrong(name):
     made = MADE[name]
     assert made.problems == ()
-    # All of them balanced: over the middle, every motor at the same thrust.
-    np.testing.assert_allclose(made.body.center[:2], 0.0, atol=1e-12)
+    # All of them balanced, every motor at the same thrust: over the middle, but on
+    # the 7 inch, whose propellers behind do not let the battery back to its motors'.
+    even = name != "7 inch"
+    np.testing.assert_allclose(made.body.center[1], 0.0, atol=1e-12)
+    # The Source One's lower plates are not quite even: 0.07 mm.
+    assert abs(made.body.center[0]) < (1e-4 if even else 0.015)
     np.testing.assert_allclose(
-        hover_shares(made.params), 1.0 / made.thrust_to_weight, rtol=1e-9
+        hover_shares(made.params),
+        1.0 / made.thrust_to_weight,
+        rtol=2e-3 if even else 0.05,
     )
 
 
@@ -275,7 +369,7 @@ def test_a_part_the_hangar_does_not_have(what):
 def test_it_stands_still_on_the_floor(name):
     """Put down on the floor from 2 mm, at the simulator's 100 Hz: it ends at rest
     at the height its file says, level, and no way of rocking or sliding grows (a
-    drone on tall legs would, with the X500 file's slip speed)."""
+    drone on tall legs would, with the Iris's slip speed)."""
     profile = through_the_file(MADE[name]).profile
     gear, params = profile.gear, profile.params
     rest = resting_height(gear, params.mass)
@@ -379,6 +473,65 @@ def test_every_part_is_inside_the_hitbox(name):
 def test_what_is_wrong_is_said(change, says):
     problems = assemble(replace(X500, **change)).problems
     assert any(says in p for p in problems), problems
+
+
+# ---- worth knowing -----------------------------------------------------------------
+
+
+def test_a_small_propeller_is_a_note_not_a_problem():
+    """The 5 inch's motors on the X500: built, saved and flown, and told that they
+    waste power: 11 / 5.1 = 2.2 times that of the largest propeller."""
+    five = replace(X500, pair="v2207_kv1750_t5147", battery="tattu_6000_6s")
+    made = assemble(five)
+    assert made.problems == ()
+    (note,) = made.notes
+    assert "5.1 in is small for this frame; it flies" in note
+    assert "about 2.2 times the power of the 11 in it can take" in note
+    assert through_the_file(made).profile.params.mass == pytest.approx(made.body.mass)
+
+
+def test_only_the_odd_pairs_are_noted():
+    """Every propeller that fits a frame: those meant for a smaller one are noted, the
+    frame's own size and the next one down are not."""
+    noted = {}
+    for frame in catalog().frames.values():
+        for key, power in catalog().pairs.items():
+            if power.pair.diameter <= frame.propeller:
+                recipe = replace(X500, frame=frame.key, pair=key, loads=())
+                inches = power.pair.diameter / 0.0254
+                noted[frame.inches, round(inches, 1)] = bool(assemble(recipe).notes)
+    assert {pair for pair, said in noted.items() if not said} == {
+        (5, 5.1), (7, 7.0), (10, 10.0), (14, 14.0), (14, 15.0), (15, 14.0), (15, 15.0)
+    }  # fmt: skip
+    assert sum(noted.values()) == 9
+    assert all(made.notes == () for made in MADE.values())
+
+
+def test_the_power_goes_as_one_over_the_diameter():
+    """What the note says, against the makers' bench tests: 3.1 kg held up by the
+    5.1 inch and by the 15 take 15 / 5.1 = 2.9 times the power, within 15 %."""
+    pairs = catalog().pairs
+    small, large = (
+        powertrain.hover_power(pairs[key].pair, 3.1)
+        for key in ("v2207_kv1750_t5147", "mn4006_kv380_p15x5")
+    )
+    assert small / large == pytest.approx(15.0 / 5.1, rel=0.15)
+
+
+def test_neighbours_that_would_touch():
+    """The nearest motors of the 7 inch are one in front and the one behind it, 189.9 mm
+    back and 25.5 further in: 191.6 mm. A frame said to take anything takes 7 inches
+    (178 mm) and not 10 (254)."""
+    stock = catalog()
+    any_size = replace(stock.frames["tbs_source_one_7"], propeller=0.3)
+    parts = replace(stock, frames={"tbs_source_one_7": any_size})
+    assert _between(any_size) == pytest.approx(np.hypot(0.1899, 0.0255), abs=1e-6)
+    said = [
+        assemble(replace(RECIPES["7 inch"], pair=pair), parts).problems
+        for pair in ("f90_kv1300_gf7042", P)
+    ]
+    touch = "propellers: neighbours touch each other"
+    assert [touch in problems for problems in said] == [False, True]
 
 
 def test_currents_that_are_too_much():

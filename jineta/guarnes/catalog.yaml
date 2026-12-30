@@ -15,14 +15,23 @@ frames:
     inches: 5
     source: >-
       Team BlackSheep Source One V5 5": wheelbase 226 mm, weight 123.5 g, arms 6 mm,
-      plates 2 and 2.5 mm, standoffs 30 and 22 mm (racedayquads.com, getfpv.com)
-    estimated: arms' width, plates' outline, wiring and receiver
+      plates 2 and 2.5 mm, standoffs 30 and 22 mm (racedayquads.com, getfpv.com);
+      where its motors are, its arms and its plates, on TBS's plans
+      (github.com/tbs-trappy/source_one, tag v5)
+    estimated: wiring and receiver
     wheelbase: 226
     mass: 123.5
     propeller: 5.2         # the largest [in]
-    plates: {size: [150, 45], thickness: 2.0, gap: 30}
-    arm: {width: 13, thickness: 6}
-    arm_height: -13        # of its middle below the plates' middle (- : lower)
+    # The arms are held between the two lower plates, one ahead and one behind.
+    # gap: between the outer plates' middles, 30 mm of standoff and a plate.
+    plates: {size: [158.7, 36], thickness: 2.0, gap: 32,
+             middle: {size: [102.6, 42.5], forward: 30.1},
+             bottom: {size: [98.7, 42.5], forward: -28.2}}
+    # A bar from `root` mm of the middle and, under the motor, a square head: with
+    # them an arm has the plans' area (1421 mm2) and its middle (75.5 mm out).
+    arm: {width: 9.5, thickness: 6, root: 7, head: 20}
+    arm_height: -12        # of its middle below the plates' middle (- : lower)
+    motors: {front: [72.6, 86.6], back: [72.6, 86.6]}   # not a square: 40 degrees
     legs: null             # it rests on its arms
     escs: {mass: 13.8, size: [45, 37, 6], where: centre}   # Tekko32 F4 4in1 50A
     wiring: 40
@@ -30,9 +39,9 @@ frames:
       source: >-
         TBS's plans of the Source One V5 (github.com/tbs-trappy/source_one, tag v5):
         where its openings are and how large, measured on them; the outlines are drawn
-        here. The real top plate is 158.7 x 36 mm: drawn a little smaller, to fit the
-        plate above
+        here
       estimated: colours
+      arm_root: 12           # how wide an arm is near its root
       plates:
         top:
           outline: [[71.2, 3.5, 3], [79.3, 3.8, 1], [79.3, 13.5, 4.5], [34, 13.8, 12],
@@ -69,15 +78,21 @@ frames:
     inches: 7
     source: >-
       Team BlackSheep Source One V5 7": wheelbase 320 mm, weight 143.5 g, arms 6 mm,
-      plates 2 and 2.5 mm, standoffs 30 and 22 mm (fpv24.com, pyrodrone.com). The
-      real one sweeps its front arms back (deadcat); here it is a true X
-    estimated: true X of the same wheelbase, arms' width, plates' outline, wiring
+      plates 2 and 2.5 mm, standoffs 30 and 22 mm (fpv24.com, pyrodrone.com); where
+      its motors are, its arms and its plates, on TBS's plans
+      (github.com/tbs-trappy/source_one, tag v5): the front arms are swept back
+      (deadcat)
+    estimated: wiring
     wheelbase: 320
     mass: 143.5
     propeller: 7.2
-    plates: {size: [150, 45], thickness: 2.0, gap: 30}
-    arm: {width: 14, thickness: 6}
-    arm_height: -13
+    plates: {size: [158.7, 36], thickness: 2.0, gap: 32,
+             middle: {size: [102.6, 42.5], forward: 30.1},
+             bottom: {size: [98.7, 42.5], forward: -28.2}}
+    # The plans' arms: 1828 mm2, their middle 98.9 (front) and 99.7 mm out (back).
+    arm: {width: 9.5, thickness: 6, root: 7, head: 20}
+    arm_height: -12
+    motors: {front: [77.2, 138.9], back: [112.7, 113.4]}
     legs: null
     escs: {mass: 13.8, size: [45, 37, 6], where: centre}
     wiring: 50
@@ -182,15 +197,18 @@ frames:
       Holybro X650: wheelbase 650 mm, plates 160 x 160 x 2 mm, arms 20 mm tubes,
       landing gear 16 and 10 mm tubes, 2000 g the whole kit without battery
       (air-rc.com, mybotshop.de); less its four motors (150 g), ESCs (12 g with
-      wires) and propellers (20 g), 1270 g of frame, wiring and power board
-    estimated: the split of the kit's weight, plates' gap, tubes' walls, landing gear
+      wires) and propellers (20 g), 1270 g of frame, wiring and power board; on
+      Holybro's drawing (docs.holybro.com, Dimensions), 29 mm between the plates'
+      faces, skids of 326 mm 317.76 mm apart, and the floor 329 mm under the plates'
+      middle (220.51 + 2 + 90 + 2 + 29 / 2)
+    estimated: the split of the kit's weight, tubes' walls
     wheelbase: 650
     mass: 1150
     propeller: 16
-    plates: {size: [160, 160], thickness: 2.0, gap: 34}
+    plates: {size: [160, 160], thickness: 2.0, gap: 31}   # 29 and a plate
     arm: {diameter: 20, wall: 1.0}
     arm_height: 0
-    legs: {height: 250, half_track: 145, skid: 280, diameter: 16, skid_diameter: 10}
+    legs: {height: 329, half_track: 158.9, skid: 326, diameter: 16, skid_diameter: 10}
     escs: {mass: 48, size: [34, 17, 5], where: arms}
     wiring: 120
     look:
@@ -212,7 +230,8 @@ frames:
       joints: {front: 1a1b1d, back: 1a1b1d}
       foam: 9c2741
 
-# A motor and a propeller its maker tested together. bench: throttle [%], V, A, rpm,
+# A motor and a propeller its maker tested together. size: across, and high up to where
+# the propeller sits (not its thread). bench: throttle [%], V, A, rpm,
 # thrust [g] and, when measured, torque [N m].
 pairs:
   v2207_kv1750_t5147:
@@ -220,8 +239,9 @@ pairs:
     source: >-
       T-Motor V2207 V2 (ligpower.com/product/v2207-v2-fpv-motor.html): data and the
       bench test with the T5147; propeller 4.4 g, 5.1 x 4.7 in, 3 blades (getfpv.com)
+    estimated: the bell's height, 18.5 of its 31.35 mm, on a picture
     motor: {kv: 1750, winding: 0.059, no_load: 1.1, max_current: 36.6, cells: [5, 6],
-            mass: 35.1, size: [27.5, 31.35]}
+            mass: 35.1, size: [27.5, 18.5]}
     propeller: {inches: 5.1, mass: 4.4}
     bench:
       - [50, 23.74, 6.76, 18107, 620.19]
@@ -232,10 +252,10 @@ pairs:
       - [100, 22.26, 36.64, 29021, 1681.04]
     look:
       source: >-
-        T-Motor's pictures of the V2207 V2 (getfpv.com): its height above holds the
-        threaded shaft; 12N14P
-      estimated: the bell's height, on a picture; blades' width
-      motor: {body: 18.5, stator: [22, 7], poles: [12, 14], shaft: 5, spokes: 6,
+        T-Motor's pictures of the V2207 V2 (getfpv.com); 12N14P; its height, its
+        threaded shaft included, from the page above
+      estimated: blades' width
+      motor: {height: 31.35, stator: [22, 7], poles: [12, 14], shaft: 5, spokes: 6,
               base: lobes, shell: 12694f, ring: b4b6b4}
       propeller: {pitch: 4.7, blades: 3, chord: 0.30, fix: nut, made: plastic,
                   colour: 2a2e33}
@@ -245,8 +265,9 @@ pairs:
     source: >-
       T-Motor V2207 V2 (ligpower.com/product/v2207-v2-fpv-motor.html): data and the
       bench test with the T5146; propeller 5.0 g, 5.1 x 4.6 in, 3 blades (getfpv.com)
+    estimated: the bell's height, 18.5 of its 31.35 mm, on a picture
     motor: {kv: 1950, winding: 0.050, no_load: 1.3, max_current: 45.8, cells: [5, 6],
-            mass: 35.2, size: [27.5, 31.35]}
+            mass: 35.2, size: [27.5, 18.5]}
     propeller: {inches: 5.1, mass: 5.0}
     bench:
       - [50, 23.65, 9.54, 19750, 748.66]
@@ -257,8 +278,8 @@ pairs:
       - [100, 21.91, 44.09, 30751, 1798.78]
     look:
       source: as the KV1750's; the T5146, of 4.6 in of pitch
-      estimated: the bell's height, on a picture; blades' width
-      motor: {body: 18.5, stator: [22, 7], poles: [12, 14], shaft: 5, spokes: 6,
+      estimated: blades' width
+      motor: {height: 31.35, stator: [22, 7], poles: [12, 14], shaft: 5, spokes: 6,
               base: lobes, shell: 12694f, ring: b4b6b4}
       propeller: {pitch: 4.6, blades: 3, chord: 0.35, fix: nut, made: plastic,
                   colour: 2a2e33}
@@ -269,8 +290,9 @@ pairs:
       T-Motor F90 KV1300 (ligpower.com/product/f90-fpv-motor.html): data and the
       bench test with the Gemfan 7042; propeller 5.48 g, 7 x 4.2 in, 2 blades
       (getfpv.com)
+    estimated: the bell's height, 20.3 of its 34.7 mm, on a picture
     motor: {kv: 1300, winding: 0.076, no_load: 0.95, max_current: 45.1, cells: [5, 6],
-            mass: 46.6, size: [33.4, 34.7]}
+            mass: 46.6, size: [33.4, 20.3]}
     propeller: {inches: 7.0, mass: 5.48}
     bench:
       - [30, 24.24, 1.78, 8506, 319.66]
@@ -283,10 +305,10 @@ pairs:
       - [100, 23.54, 41.26, 21357, 2116.55]
     look:
       source: >-
-        T-Motor's picture of the F90 (getfpv.com): its height above holds the
-        threaded shaft; 2806.5, 12N14P
-      estimated: the bell's height, on a picture; blades' width
-      motor: &f90 {body: 20.3, stator: [28, 6.5], poles: [12, 14], shaft: 5,
+        T-Motor's picture of the F90 (getfpv.com); 2806.5, 12N14P; its height, its
+        threaded shaft included, from the page above
+      estimated: blades' width
+      motor: &f90 {height: 34.7, stator: [28, 6.5], poles: [12, 14], shaft: 5,
                    spokes: 5, base: lobes, shell: 4a4e52, ring: 1f2123}
       propeller: {pitch: 4.2, blades: 2, chord: 0.23, fix: nut, made: plastic,
                   colour: 41464c}
@@ -296,8 +318,9 @@ pairs:
     source: >-
       T-Motor F90 KV1300 (ligpower.com/product/f90-fpv-motor.html): data and the
       bench test with the HQ 70403; propeller 9.27 g, 7 x 4 in, 3 blades (getfpv.com)
+    estimated: the bell's height, 20.3 of its 34.7 mm, on a picture
     motor: {kv: 1300, winding: 0.076, no_load: 0.95, max_current: 45.1, cells: [5, 6],
-            mass: 46.6, size: [33.4, 34.7]}
+            mass: 46.6, size: [33.4, 20.3]}
     propeller: {inches: 7.0, mass: 9.27}
     bench:
       - [30, 24.24, 2.14, 8192, 353.46]
@@ -310,7 +333,7 @@ pairs:
       - [100, 23.48, 45.11, 19617, 2360.61]
     look:
       source: as the pair before; the HQ 7x4x3, three blades of 4 in of pitch
-      estimated: the bell's height, on a picture; blades' width
+      estimated: blades' width
       motor: *f90
       propeller: {pitch: 4.0, blades: 3, chord: 0.29, fix: nut, made: plastic,
                   colour: 1b1e21}
@@ -319,10 +342,10 @@ pairs:
     name: AIR2216II KV920 + T1045
     source: >-
       T-Motor Air Gear 450II data sheet (AIR2216II KV920, T1045): data, propeller
-      13 g, 10 x 4.5 in, 2 blades, and the bench test at 16 V
-    estimated: motor's outer size
+      13 g, 10 x 4.5 in, 2 blades, and the bench test at 16 V; 27.7 x 31 mm on
+      T-Motor's drawing (ligpower.com)
     motor: {kv: 920, winding: 0.115, no_load: 0.8, max_current: 17, cells: [3, 4],
-            mass: 64, size: [28, 30]}
+            mass: 64, size: [27.7, 31]}
     propeller: {inches: 10.0, mass: 13}
     bench:
       - [30, 16, 1.44, 4042, 210, 0.03]
@@ -335,11 +358,10 @@ pairs:
       - [100, 16, 16.37, 9857, 1332, 0.18]
     look:
       source: >-
-        T-Motor's drawing of the AIR2216II (ligpower.com): 27.7 mm across, 31 mm high
-        without its thread, three spokes; the T1045 screws itself on, in nylon with
-        glass fibre
+        T-Motor's drawing of the AIR2216II (ligpower.com): three spokes; the T1045
+        screws itself on, in nylon with glass fibre
       estimated: blades' width
-      motor: {body: 30, stator: [22, 16], poles: [12, 14], shaft: 6, spokes: 3,
+      motor: {stator: [22, 16], poles: [12, 14], shaft: 6, spokes: 3,
               base: disc, shell: 232528, ring: 17181a}
       propeller: {pitch: 4.5, blades: 2, chord: 0.24, fix: self, made: plastic,
                   colour: 1d2023}
@@ -364,7 +386,7 @@ pairs:
         T-Motor's drawing and picture of the MN3508 (store.tmotor.com): six spokes,
         the propeller under a plate of 20 mm with two screws; 12N14P
       estimated: blades' width
-      motor: {body: 26.5, stator: [35, 8], poles: [12, 14], shaft: 4, spokes: 6,
+      motor: {stator: [35, 8], poles: [12, 14], shaft: 4, spokes: 6,
               base: disc, shell: 8d9196, ring: 232427}
       propeller: {pitch: 4.8, blades: 2, chord: 0.17, fix: plate, made: carbon,
                   colour: 1d2023}
@@ -391,7 +413,7 @@ pairs:
         T-Motor's data sheet of the MN4006 (18N24P, black, getfpv.com); the propeller
         held as the MN3508's
       estimated: its spokes, as the MN3508's; blades' width
-      motor: {body: 21, stator: [40, 6], poles: [18, 24], shaft: 4, spokes: 6,
+      motor: {stator: [40, 6], poles: [18, 24], shaft: 4, spokes: 6,
               base: disc, shell: 2a2c2f, ring: 17181a}
       propeller: {pitch: 5.0, blades: 2, chord: 0.18, fix: plate, made: carbon,
                   colour: 1d2023}
@@ -483,9 +505,11 @@ builds:
   5 inch:
     {frame: tbs_source_one_5, pair: v2207_kv1750_t5147,
      battery: {part: tattu_rline_1300_6s, shelf: top, forward: 0}}
+  # Its motors are 18 mm behind the middle, on average: so is the battery, or as near
+  # as the propellers behind let it (front motors 5 % over the mean, back ones under).
   7 inch:
     {frame: tbs_source_one_7, pair: f90_kv1300_gf7042,
-     battery: {part: tattu_6000_6s, shelf: top, forward: 0}}
+     battery: {part: tattu_6000_6s, shelf: top, forward: -0.015}}
   10 inch:
     {frame: holybro_x500_v2, pair: air2216_kv920_t1045,
      battery: {part: tattu_5200_4s, shelf: bottom, forward: 0},

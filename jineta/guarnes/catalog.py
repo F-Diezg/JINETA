@@ -12,6 +12,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 
 from jineta.core import strict
@@ -47,18 +48,39 @@ class Legs:
 
 
 @dataclass(frozen=True)
+class Plate:
+    """A plate under the arms of a flat frame or over them: its size, and how far
+    ahead of the middle its own is [m]."""
+
+    size: Size
+    forward: float
+
+
+@dataclass(frozen=True)
 class Frame(Part):
-    """A quadrotor in X [m, kg]. `arm`: (outer diameter, wall) of a tube or (width,
-    thickness) of a flat one (`flat`); `arm_height`: its middle above the plates'."""
+    """A quadrotor in X [m, kg]. `plate`: the top one, and the bottom one of a frame of
+    tubes; `gap`: between the middles of the outer two. `arm`: (outer diameter, wall)
+    of a tube or (width, thickness) of a flat one (`flat`), from `root` out of the
+    middle to under its motor, where a flat one has a square head of side `head`;
+    `arm_height`: its middle above the plates'. `motors`: forward (or back) and aside
+    of the middle, those in front and those behind.
+
+    A flat frame (phase 22c) holds its arms between two plates, `middle` over them and
+    `bottom` under them."""
 
     inches: float = 0.0
     wheelbase: float = 0.0
+    motors: tuple[tuple[float, float], tuple[float, float]] = ((0.0, 0.0),) * 2
     mass: float = 0.0
     propeller: float = 0.0  # the largest diameter
     plate: Size = (0.0, 0.0, 0.0)
+    middle: Plate | None = None
+    bottom: Plate | None = None
     gap: float = 0.0
     arm: tuple[float, float] = (0.0, 0.0)
     flat: bool = False
+    root: float = 0.0
+    head: float = 0.0
     arm_height: float = 0.0
     legs: Legs | None = None
     esc_mass: float = 0.0  # all of them
@@ -66,6 +88,11 @@ class Frame(Part):
     escs_on_arms: bool = False
     wiring: float = 0.0
     look: dict = field(default_factory=dict, compare=False, repr=False)
+
+    def motor(self, x: int, y: int) -> np.ndarray:
+        """Where the motor ahead (x = 1) or behind (-1), on the right (y = 1) or on
+        the left (-1), is: [forward, right] of the middle."""
+        return np.array([x, y]) * self.motors[0 if x > 0 else 1]
 
 
 @dataclass(frozen=True)
@@ -118,6 +145,34 @@ def _about(key: str, data: dict, where: str) -> dict[str, str]:
 ABOUT = ["name", "source"]
 
 
+def _motors(given: Any, wheelbase: float, where: str) -> tuple:
+    """The motors in front and behind, [forward, aside] each: a square when they are
+    not given, and as far from the middle as the maker's wheelbase says when they
+    are."""
+    if given is None:
+        side = wheelbase / 2.0 / np.sqrt(2.0)
+        return ((side, side),) * 2
+    f = strict.keys(given, where, ["front", "back"])
+    pairs = []
+    for end in ("front", "back"):
+        x, y = strict.vector(f[end], 2, f"{where}.{end}") * MM
+        if not (min(x, y) > 0.0 and abs(np.hypot(x, y) * 2.0 / wheelbase - 1) < 0.01):
+            raise strict.FileError(
+                f"{where}.{end}: must be positive and half a wheelbase from the middle"
+            )
+        pairs.append((float(x), float(y)))
+    return tuple(pairs)
+
+
+def _plate(data: Any, thickness: float, where: str) -> Plate:
+    f = strict.keys(data, where, ["size", "forward"])
+    length, width = strict.vector(f["size"], 2, f"{where}.size") * MM
+    if not min(length, width) > 0.0:
+        raise strict.FileError(f"{where}.size: every side must be > 0")
+    forward = strict.number(f["forward"], f"{where}.forward") * MM
+    return Plate((float(length), float(width), thickness), forward)
+
+
 def _frame(key: str, data: Any) -> Frame:
     w = f"frames.{key}"
     f = strict.keys(
@@ -125,13 +180,18 @@ def _frame(key: str, data: Any) -> Frame:
         w,
         [*ABOUT, "inches", "wheelbase", "mass", "propeller", "plates", "arm",
          "arm_height", "legs", "escs", "wiring", "look"],
-        ["estimated"],
+        ["estimated", "motors"],
     )  # fmt: skip
-    plates = strict.keys(f["plates"], f"{w}.plates", ["size", "thickness", "gap"])
-    length, width = strict.vector(plates["size"], 2, f"{w}.plates.size") * MM
     flat = "width" in f["arm"]
-    names = ["width", "thickness"] if flat else ["diameter", "wall"]
-    arm = strict.keys(f["arm"], f"{w}.arm", names)
+    lower = ["middle", "bottom"] if flat else []
+    plates = strict.keys(
+        f["plates"], f"{w}.plates", ["size", "thickness", "gap", *lower]
+    )
+    length, width = strict.vector(plates["size"], 2, f"{w}.plates.size") * MM
+    section = ["width", "thickness"] if flat else ["diameter", "wall"]
+    more = ["root", "head"] if flat else []
+    given = strict.keys(f["arm"], f"{w}.arm", [*section, *more])
+    arm = {n: strict.positive(given[n], f"{w}.arm.{n}") * MM for n in given}
     legs = None
     if f["legs"] is not None:
         names = ["height", "half_track", "skid", "diameter", "skid_diameter"]
@@ -145,16 +205,21 @@ def _frame(key: str, data: Any) -> Frame:
         return strict.positive(f[name], f"{w}.{name}")
 
     thickness = strict.positive(plates["thickness"], f"{w}.plates.thickness") * MM
+    wheelbase = positive("wheelbase") * MM
     return Frame(
         **_about(key, f, w),
         inches=positive("inches"),
-        wheelbase=positive("wheelbase") * MM,
+        wheelbase=wheelbase,
+        motors=_motors(f.get("motors"), wheelbase, f"{w}.motors"),
         mass=positive("mass") * G,
         propeller=positive("propeller") * INCH,
         plate=(float(length), float(width), thickness),
+        **{n: _plate(plates[n], thickness, f"{w}.plates.{n}") for n in lower},
         gap=strict.positive(plates["gap"], f"{w}.plates.gap") * MM,
-        arm=tuple(strict.positive(v, f"{w}.arm.{n}") * MM for n, v in arm.items()),
+        arm=(arm[section[0]], arm[section[1]]),
         flat=flat,
+        root=arm.get("root", 0.3 * float(min(length, width))),
+        head=arm.get("head", 0.0),
         arm_height=strict.number(f["arm_height"], f"{w}.arm_height") * MM,
         legs=legs,
         esc_mass=strict.positive(escs["mass"], f"{w}.escs.mass") * G,

@@ -54,11 +54,6 @@ const piece = (make, detail, ...of) =>
 
 // ---- the parts --------------------------------------------------------------------------
 
-/** Where a propeller is drawn: on its motor, held by its nut, or where the physics has
- * it (see jineta/guarnes/look.py). */
-export const hubOf = (look, rotor) =>
-  look.propeller.fix === "nut" ? rotor.at[2] - look.motor.body - 0.0031 : rotor.hub;
-
 /** The parts of a drone: { ref, at, make(detail), hit }. `ref` is what the hangar
  * selects; `turns`, the rotor it turns with; `hit`, a plain solid to point at. */
 export function partsOf(look) {
@@ -73,19 +68,14 @@ export function partsOf(look) {
     },
     { ref: "frame", at: look.autopilot.at, make: (d) => piece(autopilot, d, look.autopilot) },
   ];
-  if (look.esc) {
-    // On the plate above the arms; the physics has it a little lower.
-    const z = Math.min(look.esc.at[2], -f.arm_height - f.arm[1] / 2 - thick - look.esc.size[2] / 2);
-    parts.push({ ref: "frame", at: [look.esc.at[0], look.esc.at[1], z], make: (d) => piece(controllers, d, look.esc) });
-  }
+  if (look.esc) parts.push({ ref: "frame", at: look.esc.at, make: (d) => piece(controllers, d, look.esc) });
   look.rotors.forEach((rotor, k) => {
-    const hub = hubOf(look, rotor);
     parts.push(
       { ref: "pair", at: rotor.at, make: (d) => piece(motor, d, m).base, hit: { tube: [m.diameter / 2, m.body], at: [0, 0, -m.body / 2] } },
       { ref: "pair", at: rotor.at, turns: k, make: (d) => piece(motor, d, m).bell },
       {
         ref: "pair",
-        at: [rotor.at[0], rotor.at[1], hub],
+        at: [rotor.at[0], rotor.at[1], rotor.hub],
         turns: k,
         make: (d) => piece(propeller, d, b, rotor.spin),
         hit: { box: [b.diameter, 0.11 * b.diameter, 0.004] },

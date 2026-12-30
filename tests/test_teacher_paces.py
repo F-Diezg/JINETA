@@ -1,7 +1,8 @@
 """The automatic teacher at each drone's own pace (phase 20, step 3): what it
 knows of a drone is its measured hover thrust and nothing else; every drone reads
 its own schedule; the stronger fly faster and as safely; none flies slower than
-before; past the finish a slow drone never speeds up again."""
+before; past the finish a slow drone never speeds up again, and every drone levels
+off gently enough to come to rest, whatever its motors' lag (phase 22c)."""
 
 import dataclasses
 
@@ -12,7 +13,9 @@ from jineta.campo.course import load_course
 from jineta.core.environment import GRAVITY
 from jineta.escuadron.control import BatchVelocityController
 from jineta.escuadron.referee import CRASHED, FINISHED
-from jineta.picadero.drone import load_drone
+from jineta.guarnes.build import assemble, contents, recipe_from_dict
+from jineta.guarnes.catalog import catalog
+from jineta.picadero.drone import drone_from_dict, load_drone
 from jineta.picadero.env import CourseEnv
 from jineta.picadero.finish import StopAfterFinish
 from jineta.picadero.plan import plan_path
@@ -24,7 +27,7 @@ from jineta.picadero.schedule import (
     teacher_family,
     teacher_schedule,
 )
-from jineta.picadero.teacher import AutoTeacher
+from jineta.picadero.teacher import MEASURE_SEED, AutoTeacher, teacher_lab
 from jineta.picadero.training import fly
 from jineta.picadero.world import realism_for
 
@@ -204,3 +207,56 @@ def test_the_drawn_iris_stop_without_touching_the_wall():
     lap = fly(AutoTeacher(env), env, seed=777)
     assert not np.any((lap["status"] == CRASHED) & lap["crossed"])
     assert np.mean(lap["status"] == FINISHED) >= 0.96
+
+
+def rates_asked(teacher, env, monkeypatch):
+    """The body rates of the teacher's command for drones tilted 5 degrees in roll
+    and pitch and turned 5 in yaw from what its velocity loop asks for."""
+    small = np.radians(5.0) / 2.0
+    states = np.zeros((env.n, 13))
+    states[:, 6:10] = [1.0, small, small, small]
+    states[:, 6:10] /= np.linalg.norm(states[:, 6:10], axis=1)[:, None]
+    level = np.tile([1.0, 0.0, 0.0, 0.0], (env.n, 1))
+    asked = {}
+    monkeypatch.setattr(env.estimator, "estimate", states)
+    monkeypatch.setattr(teacher, "commands", lambda states: (None, None, None))
+    monkeypatch.setattr(
+        teacher.velocity, "update", lambda *_: (level, np.full(env.n, 20.0))
+    )
+    monkeypatch.setattr(
+        type(env.limits), "actions", lambda self, thrust, rates: asked.update(r=rates)
+    )
+    env.episode_steps[:] = 1  # none of them has just restarted
+    teacher.act()
+    return asked["r"]
+
+
+@pytest.mark.parametrize("error, softer", [(0.03, 2.0 / 3.0), (None, 1.0)])
+def test_it_levels_off_more_gently_after_the_finish(error, softer, monkeypatch):
+    """Two thirds of the drone's gain in roll and pitch from the finish on, all of it
+    before and in yaw; the teacher that knows no thrust stays as it was."""
+    env = lab(X500, 3, error=error)
+    teacher = AutoTeacher(env)
+    env.reset(seed=4)
+    teacher.act()
+    teacher.progress[:] = [teacher.finish - 1, teacher.finish, teacher.finish + 40]
+    before, at, after = rates_asked(teacher, env, monkeypatch)
+    kp = X500.profile.gains.attitude.kp
+    np.testing.assert_allclose(before / kp, before[0] / kp[0], rtol=1e-9)
+    np.testing.assert_allclose(at / before, [softer, softer, 1.0])
+    np.testing.assert_allclose(after, at)
+
+
+def test_drones_of_slow_motors_come_to_rest():
+    """The hangar's 10 inch, its motors' lag 99 ms and up to twice that in the drawn
+    ones: of 256, seven never stopped after the finish; now every one does."""
+    made = assemble(recipe_from_dict(catalog().builds["10 inch"]))
+    drone = drone_from_dict(contents(made, "10 inch"))
+    env = CourseEnv(
+        FIRST, n=256, realism=teacher_lab(drone), profile=drone.profile,
+        stop=StopAfterFinish(),
+    )  # fmt: skip
+    laps = fly(AutoTeacher(env), env, seed=MEASURE_SEED)
+    crossed = laps["crossed"]
+    assert np.sum(crossed) >= 250
+    assert np.all(laps["status"][crossed] == FINISHED)

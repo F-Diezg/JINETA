@@ -61,8 +61,10 @@ before public distribution.
    10 inch. Drag the computer on the top plate and watch the centre of mass;
    press F: it goes under, over the battery, both turn red and the bar says why.
    Ctrl+Z. Click a Load, change its weight, then a 14 in motor: it says it does
-   not fit. Undo, save, press Fly, and Fly again in Course. Change a gain of that
-   file in Builder, save, and Hangar tells it was changed by hand.
+   not fit. Undo. A 5.1 in motor and the 6S 6000 mAh battery: "Nothing wrong", and a
+   grey note under it that the propeller is small. Undo twice, save, press Fly, and Fly
+   again in Course. Change a gain of that file in Builder, save, and Hangar tells that
+   its gains are not the parts' numbers.
    In Hangar, open each of the five sizes, turn it and bring it close: the carbon's
    weave, the windings inside the motors and the plates' openings are to be seen, and
    it turns smoothly. In Course, Fly shows the same drone, sixteen times; after a

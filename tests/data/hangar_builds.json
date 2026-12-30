@@ -3,60 +3,60 @@
   "name": "5 inch",
   "frame": "frd",
   "center_of_mass": [
-   -2.81611e-19,
-   2.81611e-19,
-   -0.012596
+   7.1808e-05,
+   0.0,
+   -0.0114394
   ],
   "vehicle": {
-   "source": "built in Jineta's hangar from Source One V5 5\", V2207 V2 KV1750 + T5147, Tattu R-Line 6S 1300 mAh, with Pixhawk 6C Mini. Team BlackSheep Source One V5 5\": wheelbase 226 mm, weight 123.5 g, arms 6 mm, plates 2 and 2.5 mm, standoffs 30 and 22 mm (racedayquads.com, getfpv.com); T-Motor V2207 V2 (ligpower.com/product/v2207-v2-fpv-motor.html): data and the bench test with the T5147; propeller 4.4 g, 5.1 x 4.7 in, 3 blades (getfpv.com); Tattu R-Line V6 1300 mAh 6S 160C (grepow.com) 203 g, 78 x 39.5 x 33 mm; Holybro Pixhawk 6C Mini (docs.px4.io) 39.2 g, 53.3 x 39 x 16.2 mm. Estimated: Source One V5 5\": arms' width, plates' outline, wiring and receiver; motors' lag, battery's resistance, rotor drag (jineta/guarnes); body drag: mass / 100 kg/m^2, PX4's default ballistic coefficient",
+   "source": "built in Jineta's hangar from Source One V5 5\", V2207 V2 KV1750 + T5147, Tattu R-Line 6S 1300 mAh, with Pixhawk 6C Mini. Team BlackSheep Source One V5 5\": wheelbase 226 mm, weight 123.5 g, arms 6 mm, plates 2 and 2.5 mm, standoffs 30 and 22 mm (racedayquads.com, getfpv.com); where its motors are, its arms and its plates, on TBS's plans (github.com/tbs-trappy/source_one, tag v5); T-Motor V2207 V2 (ligpower.com/product/v2207-v2-fpv-motor.html): data and the bench test with the T5147; propeller 4.4 g, 5.1 x 4.7 in, 3 blades (getfpv.com); Tattu R-Line V6 1300 mAh 6S 160C (grepow.com) 203 g, 78 x 39.5 x 33 mm; Holybro Pixhawk 6C Mini (docs.px4.io) 39.2 g, 53.3 x 39 x 16.2 mm. Estimated: Source One V5 5\": wiring and receiver; V2207 V2 KV1750 + T5147: the bell's height, 18.5 of its 31.35 mm, on a picture; motors' lag, battery's resistance, rotor drag (jineta/guarnes); body drag: mass / 100 kg/m^2, PX4's default ballistic coefficient",
    "mass": 0.5775,
    "inertia": [
     [
-     0.0013847,
+     0.00166379,
      0.0,
-     0.0
+     2.222e-06
     ],
     [
      0.0,
-     0.00158339,
+     0.00145289,
      0.0
     ],
     [
+     2.222e-06,
      0.0,
-     0.0,
-     0.00257734
+     0.00271143
     ]
    ],
    "rotors": [
     {
      "position": [
-      0.0799031,
-      0.0799031,
-      -0.02535
+      0.0726,
+      0.0866,
+      -0.0135
      ],
      "spin": "ccw"
     },
     {
      "position": [
-      -0.0799031,
-      -0.0799031,
-      -0.02535
+      -0.0726,
+      -0.0866,
+      -0.0135
      ],
      "spin": "ccw"
     },
     {
      "position": [
-      0.0799031,
-      -0.0799031,
-      -0.02535
+      0.0726,
+      -0.0866,
+      -0.0135
      ],
      "spin": "cw"
     },
     {
      "position": [
-      -0.0799031,
-      0.0799031,
-      -0.02535
+      -0.0726,
+      0.0866,
+      -0.0135
      ],
      "spin": "cw"
     }
@@ -78,28 +78,28 @@
    "source": "the arms of the Source One V5 5\"; sink and friction as the X500's; damping and slip speed kept where RK4 at 100 Hz is stable on the floor",
    "points": [
     [
-     0.0799031,
-     0.0799031,
+     0.0726,
+     0.0866,
      0.017
     ],
     [
-     0.0799031,
-     -0.0799031,
+     0.0726,
+     -0.0866,
      0.017
     ],
     [
-     -0.0799031,
-     0.0799031,
+     -0.0726,
+     0.0866,
      0.017
     ],
     [
-     -0.0799031,
-     -0.0799031,
+     -0.0726,
+     -0.0866,
      0.017
     ]
    ],
    "sink": 0.001,
-   "damping_ratio": 0.247,
+   "damping_ratio": 0.252,
    "friction": 1.0,
    "slip_speed": 0.2
   },
@@ -111,9 +111,9 @@
    "boxes": [
     {
      "size": [
-      0.15,
-      0.045,
-      0.032
+      0.1587,
+      0.036,
+      0.034
      ],
      "center": [
       0.0,
@@ -128,6 +128,40 @@
     },
     {
      "size": [
+      0.1026,
+      0.0425,
+      0.01
+     ],
+     "center": [
+      0.0301,
+      0.0,
+      0.012
+     ],
+     "divisions": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "size": [
+      0.0987,
+      0.0425,
+      0.01
+     ],
+     "center": [
+      -0.0282,
+      0.0,
+      0.012
+     ],
+     "divisions": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "size": [
       0.078,
       0.0395,
       0.033
@@ -135,7 +169,7 @@
      "center": [
       0.0,
       0.0,
-      -0.0325
+      -0.0335
      ],
      "divisions": [
       1,
@@ -147,67 +181,35 @@
    "spheres": [
     {
      "center": [
-      0.0249069,
-      0.0249069,
-      0.013
+      0.0259017,
+      0.0308965,
+      0.012
      ],
-     "radius": 0.0127602
+     "radius": 0.0168477
     },
     {
      "center": [
-      0.039845,
-      0.039845,
-      0.013
+      -0.0259017,
+      -0.0308965,
+      0.012
      ],
-     "radius": 0.0127602
+     "radius": 0.0168477
     },
     {
      "center": [
-      -0.0249069,
-      -0.0249069,
-      0.013
+      0.0259017,
+      -0.0308965,
+      0.012
      ],
-     "radius": 0.0127602
+     "radius": 0.0168477
     },
     {
      "center": [
-      -0.039845,
-      -0.039845,
-      0.013
+      -0.0259017,
+      0.0308965,
+      0.012
      ],
-     "radius": 0.0127602
-    },
-    {
-     "center": [
-      0.0249069,
-      -0.0249069,
-      0.013
-     ],
-     "radius": 0.0127602
-    },
-    {
-     "center": [
-      0.039845,
-      -0.039845,
-      0.013
-     ],
-     "radius": 0.0127602
-    },
-    {
-     "center": [
-      -0.0249069,
-      0.0249069,
-      0.013
-     ],
-     "radius": 0.0127602
-    },
-    {
-     "center": [
-      -0.039845,
-      0.039845,
-      0.013
-     ],
-     "radius": 0.0127602
+     "radius": 0.0168477
     }
    ]
   },
@@ -267,13 +269,13 @@
   },
   "px4": {
    "source": "designed, not flown: the fastest rate loop with a gain margin of 3 and a phase margin of 50 degrees (jineta/guarnes/tuning.py); tune a real drone's before flying it",
-   "MC_ROLLRATE_P": 0.03,
+   "MC_ROLLRATE_P": 0.039,
    "MC_PITCHRATE_P": 0.034,
-   "MC_YAWRATE_P": 0.025,
-   "MC_ROLLRATE_I": 0.172,
-   "MC_PITCHRATE_I": 0.195,
-   "MC_YAWRATE_I": 0.012,
-   "MC_ROLLRATE_D": 0.0005,
+   "MC_YAWRATE_P": 0.027,
+   "MC_ROLLRATE_I": 0.22,
+   "MC_PITCHRATE_I": 0.194,
+   "MC_YAWRATE_I": 0.013,
+   "MC_ROLLRATE_D": 0.0006,
    "MC_PITCHRATE_D": 0.0006,
    "IMU_GYRO_CUTOFF": 90.0,
    "IMU_DGYRO_CUTOFF": 50.0
@@ -298,60 +300,60 @@
   "name": "7 inch",
   "frame": "frd",
   "center_of_mass": [
-   -3.23686e-19,
-   3.23686e-19,
-   -0.0308417
+   -0.0132311,
+   1.61843e-19,
+   -0.0306251
   ],
   "vehicle": {
-   "source": "built in Jineta's hangar from Source One V5 7\", F90 KV1300 + GF 7042, Tattu 6S 6000 mAh, with Pixhawk 6C Mini. Team BlackSheep Source One V5 7\": wheelbase 320 mm, weight 143.5 g, arms 6 mm, plates 2 and 2.5 mm, standoffs 30 and 22 mm (fpv24.com, pyrodrone.com). The real one sweeps its front arms back (deadcat); here it is a true X; T-Motor F90 KV1300 (ligpower.com/product/f90-fpv-motor.html): data and the bench test with the Gemfan 7042; propeller 5.48 g, 7 x 4.2 in, 2 blades (getfpv.com); Tattu 6000 mAh 6S 35C (grepow.com) 885 g, 148 x 45 x 59 mm; Holybro Pixhawk 6C Mini (docs.px4.io) 39.2 g, 53.3 x 39 x 16.2 mm. Estimated: Source One V5 7\": true X of the same wheelbase, arms' width, plates' outline, wiring; motors' lag, battery's resistance, rotor drag (jineta/guarnes); body drag: mass / 100 kg/m^2, PX4's default ballistic coefficient",
+   "source": "built in Jineta's hangar from Source One V5 7\", F90 KV1300 + GF 7042, Tattu 6S 6000 mAh, with Pixhawk 6C Mini. Team BlackSheep Source One V5 7\": wheelbase 320 mm, weight 143.5 g, arms 6 mm, plates 2 and 2.5 mm, standoffs 30 and 22 mm (fpv24.com, pyrodrone.com); where its motors are, its arms and its plates, on TBS's plans (github.com/tbs-trappy/source_one, tag v5): the front arms are swept back (deadcat); T-Motor F90 KV1300 (ligpower.com/product/f90-fpv-motor.html): data and the bench test with the Gemfan 7042; propeller 5.48 g, 7 x 4.2 in, 2 blades (getfpv.com); Tattu 6000 mAh 6S 35C (grepow.com) 885 g, 148 x 45 x 59 mm; Holybro Pixhawk 6C Mini (docs.px4.io) 39.2 g, 53.3 x 39 x 16.2 mm. Estimated: Source One V5 7\": wiring; F90 KV1300 + GF 7042: the bell's height, 20.3 of its 34.7 mm, on a picture; motors' lag, battery's resistance, rotor drag (jineta/guarnes); body drag: mass / 100 kg/m^2, PX4's default ballistic coefficient",
    "mass": 1.33982,
    "inertia": [
     [
-     0.00412926,
+     0.00506132,
      0.0,
-     0.0
+     -7.1895e-05
     ],
     [
      0.0,
-     0.00571806,
+     0.00499173,
      0.0
     ],
     [
+     -7.1895e-05,
      0.0,
-     0.0,
-     0.00806098
+     0.00814568
     ]
    ],
    "rotors": [
     {
      "position": [
-      0.113137,
-      0.113137,
-      -0.0287
+      0.0772,
+      0.1389,
+      -0.0153
      ],
      "spin": "ccw"
     },
     {
      "position": [
-      -0.113137,
-      -0.113137,
-      -0.0287
+      -0.1127,
+      -0.1134,
+      -0.0153
      ],
      "spin": "ccw"
     },
     {
      "position": [
-      0.113137,
-      -0.113137,
-      -0.0287
+      0.0772,
+      -0.1389,
+      -0.0153
      ],
      "spin": "cw"
     },
     {
      "position": [
-      -0.113137,
-      0.113137,
-      -0.0287
+      -0.1127,
+      0.1134,
+      -0.0153
      ],
      "spin": "cw"
     }
@@ -373,28 +375,28 @@
    "source": "the arms of the Source One V5 7\"; sink and friction as the X500's; damping and slip speed kept where RK4 at 100 Hz is stable on the floor",
    "points": [
     [
-     0.113137,
-     0.113137,
+     0.0772,
+     0.1389,
      0.017
     ],
     [
-     0.113137,
-     -0.113137,
+     0.0772,
+     -0.1389,
      0.017
     ],
     [
-     -0.113137,
-     0.113137,
+     -0.1127,
+     0.1134,
      0.017
     ],
     [
-     -0.113137,
-     -0.113137,
+     -0.1127,
+     -0.1134,
      0.017
     ]
    ],
    "sink": 0.001,
-   "damping_ratio": 0.158,
+   "damping_ratio": 0.154,
    "friction": 1.0,
    "slip_speed": 0.2
   },
@@ -406,9 +408,9 @@
    "boxes": [
     {
      "size": [
-      0.15,
-      0.045,
-      0.032
+      0.1587,
+      0.036,
+      0.034
      ],
      "center": [
       0.0,
@@ -423,14 +425,48 @@
     },
     {
      "size": [
+      0.1026,
+      0.0425,
+      0.01
+     ],
+     "center": [
+      0.0301,
+      0.0,
+      0.012
+     ],
+     "divisions": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "size": [
+      0.0987,
+      0.0425,
+      0.01
+     ],
+     "center": [
+      -0.0282,
+      0.0,
+      0.012
+     ],
+     "divisions": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "size": [
       0.148,
       0.045,
       0.059
      ],
      "center": [
+      -0.015,
       0.0,
-      0.0,
-      -0.0455
+      -0.0465
      ],
      "divisions": [
       2,
@@ -442,67 +478,67 @@
    "spheres": [
     {
      "center": [
-      0.0280447,
-      0.0280447,
-      0.013
+      0.0181731,
+      0.0326974,
+      0.012
      ],
-     "radius": 0.0172315
+     "radius": 0.0141384
     },
     {
      "center": [
-      0.0499044,
-      0.0499044,
-      0.013
+      0.030779,
+      0.0553782,
+      0.012
      ],
-     "radius": 0.0172315
+     "radius": 0.0141384
     },
     {
      "center": [
-      -0.0280447,
-      -0.0280447,
-      0.013
+      -0.0265398,
+      -0.0267046,
+      0.012
      ],
-     "radius": 0.0172315
+     "radius": 0.0143602
     },
     {
      "center": [
-      -0.0499044,
-      -0.0499044,
-      0.013
+      -0.0451716,
+      -0.0454522,
+      0.012
      ],
-     "radius": 0.0172315
+     "radius": 0.0143602
     },
     {
      "center": [
-      0.0280447,
-      -0.0280447,
-      0.013
+      0.0181731,
+      -0.0326974,
+      0.012
      ],
-     "radius": 0.0172315
+     "radius": 0.0141384
     },
     {
      "center": [
-      0.0499044,
-      -0.0499044,
-      0.013
+      0.030779,
+      -0.0553782,
+      0.012
      ],
-     "radius": 0.0172315
+     "radius": 0.0141384
     },
     {
      "center": [
-      -0.0280447,
-      0.0280447,
-      0.013
+      -0.0265398,
+      0.0267046,
+      0.012
      ],
-     "radius": 0.0172315
+     "radius": 0.0143602
     },
     {
      "center": [
-      -0.0499044,
-      0.0499044,
-      0.013
+      -0.0451716,
+      0.0454522,
+      0.012
      ],
-     "radius": 0.0172315
+     "radius": 0.0143602
     }
    ]
   },
@@ -562,13 +598,13 @@
   },
   "px4": {
    "source": "designed, not flown: the fastest rate loop with a gain margin of 3 and a phase margin of 50 degrees (jineta/guarnes/tuning.py); tune a real drone's before flying it",
-   "MC_ROLLRATE_P": 0.021,
-   "MC_PITCHRATE_P": 0.03,
-   "MC_YAWRATE_P": 0.038,
-   "MC_ROLLRATE_I": 0.062,
-   "MC_PITCHRATE_I": 0.09,
-   "MC_YAWRATE_I": 0.019,
-   "MC_ROLLRATE_D": 0.0004,
+   "MC_ROLLRATE_P": 0.031,
+   "MC_PITCHRATE_P": 0.031,
+   "MC_YAWRATE_P": 0.043,
+   "MC_ROLLRATE_I": 0.093,
+   "MC_PITCHRATE_I": 0.094,
+   "MC_YAWRATE_I": 0.021,
+   "MC_ROLLRATE_D": 0.0006,
    "MC_PITCHRATE_D": 0.0006
   },
   "ranges": {
@@ -581,7 +617,7 @@
    "battery": {
     "part": "tattu_6000_6s",
     "shelf": "top",
-    "forward": 0.0,
+    "forward": -0.015,
     "right": 0.0
    },
    "loads": []
@@ -593,26 +629,26 @@
   "center_of_mass": [
    2.47577e-19,
    -2.47577e-19,
-   0.0142969
+   0.0141941
   ],
   "vehicle": {
-   "source": "built in Jineta's hangar from Holybro X500 V2, AIR2216II KV920 + T1045, Tattu 4S 5200 mAh, Jetson Orin Nano, with Pixhawk 6C Mini. Holybro X500 V2 (docs.holybro.com): wheelbase 500 mm, frame kit 610 g, plates 144 x 144 x 2 mm 28 mm apart, arms 16 mm tubes, landing gear 16 and 10 mm tubes; its skids, 0.25 m long at +-0.132 m, 0.227 m down, from PX4's Gazebo model x500_base; ESC as T-Motor's AIR 20A, 21 g; T-Motor Air Gear 450II data sheet (AIR2216II KV920, T1045): data, propeller 13 g, 10 x 4.5 in, 2 blades, and the bench test at 16 V; Tattu G-Tech 5200 mAh 4S 35C (grepow.com) 436.5 g, 133 x 45 x 33.5 mm; Holybro Pixhawk 6C Mini (docs.px4.io) 39.2 g, 53.3 x 39 x 16.2 mm; NVIDIA Jetson Orin Nano developer kit, 174 g (forums.developer.nvidia.com), 100 x 79 x 21 mm (mindkits.co.nz). Estimated: Holybro X500 V2: tubes' walls, wiring and power board; AIR2216II KV920 + T1045: motor's outer size; motors' lag, battery's resistance, rotor drag (jineta/guarnes); body drag: mass / 100 kg/m^2, PX4's default ballistic coefficient",
+   "source": "built in Jineta's hangar from Holybro X500 V2, AIR2216II KV920 + T1045, Tattu 4S 5200 mAh, Jetson Orin Nano, with Pixhawk 6C Mini. Holybro X500 V2 (docs.holybro.com): wheelbase 500 mm, frame kit 610 g, plates 144 x 144 x 2 mm 28 mm apart, arms 16 mm tubes, landing gear 16 and 10 mm tubes; its skids, 0.25 m long at +-0.132 m, 0.227 m down, from PX4's Gazebo model x500_base; ESC as T-Motor's AIR 20A, 21 g; T-Motor Air Gear 450II data sheet (AIR2216II KV920, T1045): data, propeller 13 g, 10 x 4.5 in, 2 blades, and the bench test at 16 V; 27.7 x 31 mm on T-Motor's drawing (ligpower.com); Tattu G-Tech 5200 mAh 4S 35C (grepow.com) 436.5 g, 133 x 45 x 33.5 mm; Holybro Pixhawk 6C Mini (docs.px4.io) 39.2 g, 53.3 x 39 x 16.2 mm; NVIDIA Jetson Orin Nano developer kit, 174 g (forums.developer.nvidia.com), 100 x 79 x 21 mm (mindkits.co.nz). Estimated: Holybro X500 V2: tubes' walls, wiring and power board; motors' lag, battery's resistance, rotor drag (jineta/guarnes); body drag: mass / 100 kg/m^2, PX4's default ballistic coefficient",
    "mass": 1.7517,
    "inertia": [
     [
-     0.0229742,
+     0.0229908,
      0.0,
      0.0
     ],
     [
      0.0,
-     0.0217096,
+     0.0217262,
      0.0
     ],
     [
      0.0,
      0.0,
-     0.0342416
+     0.0342411
     ]
    ],
    "rotors": [
@@ -620,7 +656,7 @@
      "position": [
       0.176777,
       0.176777,
-      -0.042
+      -0.043
      ],
      "spin": "ccw"
     },
@@ -628,7 +664,7 @@
      "position": [
       -0.176777,
       -0.176777,
-      -0.042
+      -0.043
      ],
      "spin": "ccw"
     },
@@ -636,7 +672,7 @@
      "position": [
       0.176777,
       -0.176777,
-      -0.042
+      -0.043
      ],
      "spin": "cw"
     },
@@ -644,7 +680,7 @@
      "position": [
       -0.176777,
       0.176777,
-      -0.042
+      -0.043
      ],
      "spin": "cw"
     }
@@ -658,8 +694,8 @@
     0.017517,
     0.017517
    ],
-   "motor_time_constant_up": 0.0995,
-   "motor_time_constant_down": 0.0995,
+   "motor_time_constant_up": 0.0993,
+   "motor_time_constant_down": 0.0993,
    "propeller_radius": 0.127
   },
   "landing_gear": {
@@ -820,67 +856,67 @@
    "spheres": [
     {
      "center": [
-      0.0717145,
-      0.0717145,
+      0.0717977,
+      0.0717977,
       0.0
      ],
-     "radius": 0.0160419
+     "radius": 0.0161238
     },
     {
      "center": [
-      0.0874685,
-      0.0874685,
+      0.0877178,
+      0.0877178,
       0.0
      ],
-     "radius": 0.0160419
+     "radius": 0.0161238
     },
     {
      "center": [
-      -0.0717145,
-      -0.0717145,
+      -0.0717977,
+      -0.0717977,
       0.0
      ],
-     "radius": 0.0160419
+     "radius": 0.0161238
     },
     {
      "center": [
-      -0.0874685,
-      -0.0874685,
+      -0.0877178,
+      -0.0877178,
       0.0
      ],
-     "radius": 0.0160419
+     "radius": 0.0161238
     },
     {
      "center": [
-      0.0717145,
-      -0.0717145,
+      0.0717977,
+      -0.0717977,
       0.0
      ],
-     "radius": 0.0160419
+     "radius": 0.0161238
     },
     {
      "center": [
-      0.0874685,
-      -0.0874685,
+      0.0877178,
+      -0.0877178,
       0.0
      ],
-     "radius": 0.0160419
+     "radius": 0.0161238
     },
     {
      "center": [
-      -0.0717145,
-      0.0717145,
+      -0.0717977,
+      0.0717977,
       0.0
      ],
-     "radius": 0.0160419
+     "radius": 0.0161238
     },
     {
      "center": [
-      -0.0874685,
-      0.0874685,
+      -0.0877178,
+      0.0877178,
       0.0
      ],
-     "radius": 0.0160419
+     "radius": 0.0161238
     }
    ]
   },
@@ -1297,26 +1333,26 @@
   "center_of_mass": [
    2.67358e-19,
    -2.67358e-19,
-   0.030602
+   0.0351184
   ],
   "vehicle": {
-   "source": "built in Jineta's hangar from Holybro X650, MN4006 KV380 + P15x5, Tattu 6S 10000 mAh, Jetson Orin Nano, with Pixhawk 6C Mini. Holybro X650: wheelbase 650 mm, plates 160 x 160 x 2 mm, arms 20 mm tubes, landing gear 16 and 10 mm tubes, 2000 g the whole kit without battery (air-rc.com, mybotshop.de); less its four motors (150 g), ESCs (12 g with wires) and propellers (20 g), 1270 g of frame, wiring and power board; T-Motor MN4006 KV380 data sheet: data and the bench test with the 15 x 5 CF, its volts from its watts over its amperes; propeller 21 g (store.tmotor.com, 15x5); Tattu 10000 mAh 6S 30C (tattuworld.com) 1357 g, 175 x 65 x 58 mm; Holybro Pixhawk 6C Mini (docs.px4.io) 39.2 g, 53.3 x 39 x 16.2 mm; NVIDIA Jetson Orin Nano developer kit, 174 g (forums.developer.nvidia.com), 100 x 79 x 21 mm (mindkits.co.nz). Estimated: Holybro X650: the split of the kit's weight, plates' gap, tubes' walls, landing gear; motors' lag, battery's resistance, rotor drag (jineta/guarnes); body drag: mass / 100 kg/m^2, PX4's default ballistic coefficient",
+   "source": "built in Jineta's hangar from Holybro X650, MN4006 KV380 + P15x5, Tattu 6S 10000 mAh, Jetson Orin Nano, with Pixhawk 6C Mini. Holybro X650: wheelbase 650 mm, plates 160 x 160 x 2 mm, arms 20 mm tubes, landing gear 16 and 10 mm tubes, 2000 g the whole kit without battery (air-rc.com, mybotshop.de); less its four motors (150 g), ESCs (12 g with wires) and propellers (20 g), 1270 g of frame, wiring and power board; on Holybro's drawing (docs.holybro.com, Dimensions), 29 mm between the plates' faces, skids of 326 mm 317.76 mm apart, and the floor 329 mm under the plates' middle (220.51 + 2 + 90 + 2 + 29 / 2); T-Motor MN4006 KV380 data sheet: data and the bench test with the 15 x 5 CF, its volts from its watts over its amperes; propeller 21 g (store.tmotor.com, 15x5); Tattu 10000 mAh 6S 30C (tattuworld.com) 1357 g, 175 x 65 x 58 mm; Holybro Pixhawk 6C Mini (docs.px4.io) 39.2 g, 53.3 x 39 x 16.2 mm; NVIDIA Jetson Orin Nano developer kit, 174 g (forums.developer.nvidia.com), 100 x 79 x 21 mm (mindkits.co.nz). Estimated: Holybro X650: the split of the kit's weight, tubes' walls; motors' lag, battery's resistance, rotor drag (jineta/guarnes); body drag: mass / 100 kg/m^2, PX4's default ballistic coefficient",
    "mass": 3.2442,
    "inertia": [
     [
-     0.0539526,
+     0.0619742,
      0.0,
      0.0
     ],
     [
      0.0,
-     0.0526294,
+     0.0596443,
      0.0
     ],
     [
      0.0,
      0.0,
-     0.0836209
+     0.0842363
     ]
    ],
    "rotors": [
@@ -1370,30 +1406,30 @@
    "source": "the skids of the Holybro X650; sink and friction as the X500's; damping and slip speed kept where RK4 at 100 Hz is stable on the floor",
    "points": [
     [
-     0.14,
-     0.145,
-     0.25
+     0.163,
+     0.1589,
+     0.329
     ],
     [
-     0.14,
-     -0.145,
-     0.25
+     0.163,
+     -0.1589,
+     0.329
     ],
     [
-     -0.14,
-     0.145,
-     0.25
+     -0.163,
+     0.1589,
+     0.329
     ],
     [
-     -0.14,
-     -0.145,
-     0.25
+     -0.163,
+     -0.1589,
+     0.329
     ]
    ],
    "sink": 0.001,
-   "damping_ratio": 0.5,
+   "damping_ratio": 0.454,
    "friction": 1.0,
-   "slip_speed": 0.299
+   "slip_speed": 0.43
   },
   "hitbox": {
    "source": "the parts' outlines (jineta/guarnes/build.py)",
@@ -1405,7 +1441,7 @@
      "size": [
       0.16,
       0.16,
-      0.036
+      0.033
      ],
      "center": [
       0.0,
@@ -1422,32 +1458,32 @@
      "size": [
       0.016,
       0.016,
-      0.227
+      0.3075
      ],
      "center": [
       0.0,
-      0.10875,
-      0.1315
+      0.119175,
+      0.17025
      ],
      "divisions": [
       1,
       1,
-      3
+      4
      ]
     },
     {
      "size": [
-      0.28,
+      0.326,
       0.01,
       0.01
      ],
      "center": [
       0.0,
-      0.145,
-      0.245
+      0.1589,
+      0.324
      ],
      "divisions": [
-      4,
+      5,
       1,
       1
      ]
@@ -1456,32 +1492,32 @@
      "size": [
       0.016,
       0.016,
-      0.227
+      0.3075
      ],
      "center": [
       0.0,
-      -0.10875,
-      0.1315
+      -0.119175,
+      0.17025
      ],
      "divisions": [
       1,
       1,
-      3
+      4
      ]
     },
     {
      "size": [
-      0.28,
+      0.326,
       0.01,
       0.01
      ],
      "center": [
       0.0,
-      -0.145,
-      0.245
+      -0.1589,
+      0.324
      ],
      "divisions": [
-      4,
+      5,
       1,
       1
      ]
@@ -1495,7 +1531,7 @@
      "center": [
       0.0,
       0.0,
-      0.047
+      0.0455
      ],
      "divisions": [
       2,
@@ -1512,7 +1548,7 @@
      "center": [
       0.0,
       0.0,
-      -0.0285
+      -0.027
      ],
      "divisions": [
       1,
@@ -1612,14 +1648,14 @@
   },
   "px4": {
    "source": "designed, not flown: the fastest rate loop with a gain margin of 3 and a phase margin of 50 degrees (jineta/guarnes/tuning.py); tune a real drone's before flying it",
-   "MC_ROLLRATE_P": 0.117,
-   "MC_PITCHRATE_P": 0.112,
+   "MC_ROLLRATE_P": 0.134,
+   "MC_PITCHRATE_P": 0.128,
    "MC_YAWRATE_P": 0.153,
-   "MC_ROLLRATE_I": 0.31,
-   "MC_PITCHRATE_I": 0.291,
+   "MC_ROLLRATE_I": 0.351,
+   "MC_PITCHRATE_I": 0.334,
    "MC_YAWRATE_I": 0.076,
-   "MC_ROLLRATE_D": 0.0066,
-   "MC_PITCHRATE_D": 0.0063,
+   "MC_ROLLRATE_D": 0.0075,
+   "MC_PITCHRATE_D": 0.0072,
    "IMU_GYRO_CUTOFF": 30.0
   },
   "ranges": {

@@ -71,7 +71,8 @@ def raw() -> dict:
 @pytest.mark.parametrize("name", BUILDS)
 def test_the_numbers_are_those_of_before(name):
     """Every number of the five drones' files (mass, inertia, rotors, gear, hitbox,
-    gains) as phase 22 left them, before there was anything to draw."""
+    gains) as they were last measured in flight: the numbers of phase 22c. Whoever
+    changes one on purpose flies them again and writes the file anew."""
     path = ROOT / "tests" / "data" / "hangar_builds.json"
     before = json.loads(path.read_text(encoding="utf-8"))[name]
 
@@ -101,7 +102,7 @@ def test_no_number_depends_on_how_a_part_looks():
         data["frames"][key]["look"] = copy.deepcopy(x650)
     for pair in data["pairs"].values():
         motor, propeller = pair["look"]["motor"], pair["look"]["propeller"]
-        motor.update(body=9.0, stator=[10, 2], spokes=9, shell="ff0000")
+        motor.update(height=90.0, stator=[10, 2], spokes=9, shell="ff0000")
         propeller.update(pitch=9.0, blades=5, chord=0.1, fix="self", made="carbon")
     other = read_catalog(data)
     for name, build in catalog().builds.items():
@@ -119,7 +120,7 @@ def test_it_is_drawn_where_the_physics_has_it(name):
         of.setdefault(solid.role, []).append(solid)
     pair = drone.power.pair
     motor, propeller = look["motor"], look["propeller"]
-    assert (motor["diameter"], motor["height"]) == pytest.approx(pair.motor_size)
+    assert (motor["diameter"], motor["body"]) == pytest.approx(pair.motor_size)
     assert propeller["diameter"] == pytest.approx(pair.diameter)
     for rotor, solid, flown in zip(
         look["rotors"], of["motor"], drone.params.rotors, strict=True
@@ -145,10 +146,11 @@ def test_it_is_drawn_where_the_physics_has_it(name):
 
 
 def test_a_motor_is_no_taller_than_its_maker_says():
-    """A bell reaches where the propeller sits; what is left of the height is the
-    shaft, which only the motors whose propeller is held by a nut have in it."""
+    """The physics has a motor up to where the propeller sits; what is left of its
+    maker's height is the shaft, on the motors whose propeller is held by a nut."""
     for power in catalog().pairs.values():
-        body, height = power.look["motor"]["body"], power.pair.motor_size[1]
+        body = power.pair.motor_size[1]
+        height = power.look["motor"].get("height", body)
         if power.look["propeller"]["fix"] == "nut":
             assert 0.010 < height - body < 0.016, power.key  # an M5 of about 12 mm
         else:

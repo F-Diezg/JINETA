@@ -9,10 +9,12 @@ number of its own.
 
     hangar:parts    the catalogue: what there is to choose from, and what it is
     hangar:open     {text} -> the recipe in a drone file, its name and comments, and
-                    the sections somebody changed by hand; recipe null: the file was
-                    not made here
+                    the sections whose numbers are not the parts' (`by_hand`: somebody
+                    changed them, or the catalogue has been corrected since); recipe
+                    null: the file was not made here
     hangar:judge    {name, recipe, comments} -> the file's text, what to draw of it,
-                    the numbers, every problem, what is estimated, what fits
+                    the numbers, every problem, what is worth knowing though it
+                    flies (`notes`), what is estimated, what fits
 """
 
 from functools import lru_cache
@@ -36,7 +38,7 @@ from jineta.guarnes.look import look_of
 from jineta.jinete.px4 import hover_thrust
 from jineta.picadero.drone import drone_from_dict
 
-BY_HAND = 2e-3  # a file's number this far from the parts' is somebody's
+BY_HAND = 2e-3  # a file's number this far from the parts' is not theirs
 
 
 # ---- the catalogue -----------------------------------------------------------------
@@ -251,6 +253,7 @@ def judge(app, arg) -> dict[str, Any]:
         numbers=_numbers(made),
         weights=_weights(made),
         problems=list(made.problems),
+        notes=list(made.notes),
         wrong=_wrong(made),
         estimated=[
             *dict.fromkeys(f"{p.name}: {p.estimated}" for p in sources if p.estimated),
