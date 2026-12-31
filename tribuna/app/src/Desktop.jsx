@@ -1,5 +1,5 @@
 import { AppShell, Button, Group, Modal, NavLink, Table, Text, Title } from "@mantine/core";
-import { IconBook, IconChevronRight, IconDrone, IconFileCode, IconFolder, IconHome,
+import { IconBook, IconBooks, IconChevronRight, IconDrone, IconFileCode, IconFolder, IconHome,
   IconPlayerPlay, IconRoute, IconStack2, IconWaveSine } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import Training, { defaults } from "./Training.jsx";
@@ -7,13 +7,14 @@ import Builder from "./Builder.jsx";
 import App from "./App.jsx";
 import CourseEditor, { KEYS } from "./editor/CourseEditor.jsx";
 import Hangar, { HANGAR_KEYS } from "./hangar/Hangar.jsx";
+import Library from "./Library.jsx";
 import { view } from "./store.js";
 import "./desktop.css";
 
-const screens = { Home: IconHome, Course: IconStack2, Hangar: IconDrone, Builder: IconFileCode, Preview: IconRoute,
+const screens = { Home: IconHome, Course: IconStack2, Hangar: IconDrone, Library: IconBooks, Builder: IconFileCode, Preview: IconRoute,
   Training: IconWaveSine, Run: IconPlayerPlay };
 const help = {
-  Guide: "Start in Course: take gates and obstacles from the palette, put them in the room and press Fly to see the teacher try it. Hangar puts a drone together from parts and tells what it weighs and can do. Builder has the same course, and the drone, as text. Save your changes, then check the pair and inspect the planned path in Preview. In Training, choose a budget and start a run. Open the run to watch laps and compare the final policy with the teacher.",
+  Guide: "Start in Course: take gates and obstacles from the palette, put them in the room and press Fly to see the teacher try it. Hangar puts a drone together from parts and tells what it weighs and can do. Library has real drones to compare and to fly. Builder has the same course, and the drone, as text. Save your changes, then check the pair and inspect the planned path in Preview. In Training, choose a budget and start a run. Open the run to watch laps and compare the final policy with the teacher.",
   Controls: "Drag to orbit · Scroll to zoom · R to frame the room · G to follow · H for collision spheres · T for the plan · P for panels. In Run, press Space to pause, arrows to change recording, C for the next course, K or L to change speed, Home or End to jump.",
   "Course keys": KEYS.replaceAll(" · ", "\n"),
   "Hangar keys": HANGAR_KEYS.replaceAll(" · ", "\n"),
@@ -29,6 +30,7 @@ function Home({ state, act }) {
   const start=[
     [IconStack2,"Build a course","Gates and obstacles in a 3D room","Course"],
     [IconDrone,"Build a drone","Frame, motors, battery and load","Hangar"],
+    [IconBooks,"Choose a real drone","Compare those that come with Jineta","Library"],
     [IconFileCode,"Open Builder","The course and the drone as text","Builder"],
     [IconWaveSine,"Train a policy","For the course and the drone open now","Training"],
     [IconPlayerPlay,"Open run","Watch a training's laps and its results","open"],
@@ -83,10 +85,11 @@ export default function Desktop() {
       });
       if (result.text) setDialog([action, result.text]);
       // Course, Hangar and Builder show the same pair: a file opened from one
-      // stays there (a new drone goes where it is made: Hangar or Builder).
+      // stays there (a new drone goes where it is made: Hangar or Builder), and so
+      // does one taken from the library, unless it is to be opened.
       const doc=result.document;
-      const stay=doc && (doc.kind==="course" ? ["Course","Builder"] :
-        doc.path ? ["Course","Hangar","Builder"] : []).includes(current());
+      const stay=!arg?.go && doc && (doc.kind==="course" ? ["Course","Builder"] :
+        doc.path ? ["Course","Hangar","Library","Builder"] : []).includes(current());
       if (result.screen && !stay) navigate(result.screen);
     }).catch(error => setDialog(["Desktop connection", String(error)]));
     return queue.current;
@@ -138,6 +141,7 @@ export default function Desktop() {
         {screen==="Training" && <Training {...props}/>}
         {screen==="Builder" && <Builder {...props}/>}
         {screen==="Home" && <Home {...props}/>}
+        {screen==="Library" && <Library {...props}/>}
         {screen==="Run" && <Button onClick={() => act("open")}>Open run</Button>}
         {screen==="Preview" && <Button onClick={() => act("preview")}>Preview course</Button>}
       </div>}</AppShell.Main>

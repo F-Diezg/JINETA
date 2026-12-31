@@ -5,14 +5,14 @@ from pathlib import Path
 from uuid import uuid4
 
 from taller.check import check, read, template
+from taller.library import DRONES, library
 from tribuna.preview import preview
 
 ROOT = Path(__file__).resolve().parents[1]
 YAML = "YAML (*.yaml;*.yml)"
 SAMPLES = {
     ROOT / "courses/first_course.yaml",
-    ROOT / "drones/x500.yaml",
-    ROOT / "drones/iris.yaml",
+    *(DRONES / entry.file for entry in library()),
 }
 
 
@@ -92,9 +92,10 @@ class Builder:
             ok=ok and not plan.startswith("refused"), plan=plan, lines="\n".join(lines)
         ), recording
 
-    def replace(self, app, kind, path=None, text=None):
+    def replace(self, app, kind, path=None, text=None, remember=True):
         """Another file in the pair, or a new one: `text` if given (a course
-        started in the course editor, a drone in the hangar), the template if not."""
+        started in the course editor, a drone in the hangar), the template if not.
+        `remember`: among the recent files."""
         if self.docs[kind].dirty and not app.window.create_confirmation_dialog(
             "Builder", f"Discard unsaved {kind} edits?"
         ):
@@ -104,7 +105,7 @@ class Builder:
             if path
             else Document(kind, None, text or template(kind, ROOT, "My " + kind), True)
         )
-        if path:
+        if path and remember:
             app.workspace.remember(kind, path)
         self.docs[kind] = doc
         # A drone made of parts goes back to the hangar; any other one is text.
@@ -121,6 +122,12 @@ class Builder:
         if verb == "open":
             path = app.choose("OPEN", folder, YAML)
             return self.replace(app, kind, path) if path else {}
+        if verb == "library":  # {key}: one of those that come with Jineta
+            files = {entry.key: entry.file for entry in library()}
+            if kind != "drone" or arg["key"] not in files:
+                raise ValueError("The library has no such drone.")
+            path = DRONES / files[arg["key"]]
+            return self.replace(app, kind, path, remember=False)
         if verb == "dirty":
             doc.dirty = bool(arg) or not doc.path
             return dict(inspection=None)

@@ -57,6 +57,15 @@ class Plate:
 
 
 @dataclass(frozen=True)
+class Cage:
+    """What holds the battery under a flat frame, and the drone stands on: a box
+    without its sides, its top under the bottom plate [m], and what it weighs [kg]."""
+
+    size: Size
+    mass: float
+
+
+@dataclass(frozen=True)
 class Frame(Part):
     """A quadrotor in X [m, kg]. `plate`: the top one, and the bottom one of a frame of
     tubes; `gap`: between the middles of the outer two. `arm`: (outer diameter, wall)
@@ -66,7 +75,7 @@ class Frame(Part):
     of the middle, those in front and those behind.
 
     A flat frame (phase 22c) holds its arms between two plates, `middle` over them and
-    `bottom` under them."""
+    `bottom` under them; it stands on its arms or, with a `cage` (phase 23), on it."""
 
     inches: float = 0.0
     wheelbase: float = 0.0
@@ -83,6 +92,7 @@ class Frame(Part):
     head: float = 0.0
     arm_height: float = 0.0
     legs: Legs | None = None
+    cage: Cage | None = None
     esc_mass: float = 0.0  # all of them
     esc_size: Size = (0.0, 0.0, 0.0)
     escs_on_arms: bool = False
@@ -180,7 +190,7 @@ def _frame(key: str, data: Any) -> Frame:
         w,
         [*ABOUT, "inches", "wheelbase", "mass", "propeller", "plates", "arm",
          "arm_height", "legs", "escs", "wiring", "look"],
-        ["estimated", "motors"],
+        ["estimated", "motors", "cage"],
     )  # fmt: skip
     flat = "width" in f["arm"]
     lower = ["middle", "bottom"] if flat else []
@@ -197,6 +207,15 @@ def _frame(key: str, data: Any) -> Frame:
         names = ["height", "half_track", "skid", "diameter", "skid_diameter"]
         given = strict.keys(f["legs"], f"{w}.legs", names)
         legs = Legs(*(strict.positive(given[n], f"{w}.legs.{n}") * MM for n in names))
+    cage = None
+    if f.get("cage") is not None:
+        if not flat or legs is not None:
+            raise strict.FileError(f"{w}.cage: only under a flat frame without legs")
+        given = strict.keys(f["cage"], f"{w}.cage", ["size", "mass"])
+        cage = Cage(
+            _size(given["size"], f"{w}.cage.size"),
+            strict.positive(given["mass"], f"{w}.cage.mass") * G,
+        )
     escs = strict.keys(f["escs"], f"{w}.escs", ["mass", "size", "where"])
     if escs["where"] not in ("arms", "centre"):
         raise strict.FileError(f"{w}.escs.where: must be arms or centre")
@@ -222,6 +241,7 @@ def _frame(key: str, data: Any) -> Frame:
         head=arm.get("head", 0.0),
         arm_height=strict.number(f["arm_height"], f"{w}.arm_height") * MM,
         legs=legs,
+        cage=cage,
         esc_mass=strict.positive(escs["mass"], f"{w}.escs.mass") * G,
         esc_size=_size(escs["size"], f"{w}.escs.size"),
         escs_on_arms=escs["where"] == "arms",

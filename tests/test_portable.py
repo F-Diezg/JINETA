@@ -7,19 +7,27 @@ from pathlib import Path
 from tools.build_windows import resources
 from tribuna.models import catalogue
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def test_resources(tmp_path):
     stage = tmp_path / "a path with spaces"
     resources(stage)
     models = stage / "tribuna/models"
-    assert [m.name for m in catalogue(models)] == ["x500"]
-    assert not (models / "iris.glb").exists()
+    assert sorted(m.name for m in catalogue(models)) == ["iris", "x500"]
+    terms = (models / "LICENSE-iris.txt").read_text(encoding="utf-8")
+    assert "Apache License" in terms and "BSD 3-Clause" in terms
+    for path in (ROOT / "drones").glob("*.yaml"):  # the whole library
+        assert (stage / "drones" / path.name).read_bytes() == path.read_bytes()
     for path in (
         "tribuna/web/index.html",
         "tribuna/web/assets/page.js",
         "tribuna/web/LICENSES.txt",
         "tribuna/models/LICENSE-x500.txt",
         "tribuna/models/x500.glb",
+        "tribuna/models/iris.glb",
+        "taller/library.yaml",
+        "taller/library_flights.json",
         "policies/teacher_x500_first.npz",
         "policies/thrust_iris_first.npz",
         "policies/thrust_x500_first.npz",

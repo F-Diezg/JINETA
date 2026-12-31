@@ -225,6 +225,7 @@ def look_of(made: "Assembly") -> dict[str, Any]:
                     diameter=legs.diameter,
                     skid_diameter=legs.skid_diameter,
                 ),
+                **({} if frame.cage is None else dict(cage=list(frame.cage.size))),
                 **frame.look,
             ),
             motor=motor,

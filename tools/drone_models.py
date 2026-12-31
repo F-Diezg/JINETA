@@ -1,15 +1,22 @@
 """Make the viewer's 3D drone models from PX4's Gazebo models (phase 18).
 
     python -m tools.drone_models --x500 <PX4-gazebo-models>
-                                 --iris <PX4-SITL_gazebo-classic>
+    python -m tools.drone_models --iris-body <rotors_simulator>
+                                 --iris-propellers <PX4-gazebo-models>
 
-Each argument is a clone of the repository (the commits in SOURCES; only
-models/x500_base, models/iris are read). It writes tribuna/models/: one .glb
+Each argument is a clone of the repository (at the commits in SOURCES). A drone
+not asked for keeps its model. It writes tribuna/models/: one .glb
 per drone and models.json, the catalogue the viewer reads (each model's
 source, licence, the rotors it was made for, its size). Needs trimesh,
 pycollada and fast-simplification (`pip install trimesh pycollada
 fast-simplification`): only this script uses them, so they are not in
 requirements.txt; the models it makes live in the repository.
+
+The Iris (phase 23): its body is RotorS's own mesh, of which PX4's `iris.stl` was a
+lighter copy, and its propellers are those PX4-gazebo-models keeps, the same files.
+Both repositories say their licence (LICENSE-iris.txt); PX4's, where the model came
+from until then, has none. Its meshes are placed with the drone file's own rotors
+(`Meshes`): no SDF is read.
 
 How a model is made:
 - Every visual of the Gazebo model (SDF) is placed where the SDF says: its
@@ -100,23 +107,47 @@ SOURCES = (
         skip=("NXP_FMUK66_FRONT", "NXP_FMUK66_TOP", "RDDRONE_FMUK66_TOP"),
         colours={"CarbonFiber": CARBON},
     ),
-    Source(
-        name="iris",
-        drone_file="drones/iris.yaml",
-        repository="https://github.com/PX4/PX4-SITL_gazebo-classic",
-        commit="9a5f626",
-        model="models/iris",
-        sdf="iris.sdf.jinja",
-        licence=(
-            "BSD, as the repository's package.xml says; the repository has no "
-            "licence file (DESIGN.md, loose end 88)"
-        ),
-        budget={
-            "iris.stl": 24_000,
-            "iris_prop_ccw.dae": 900,
-            "iris_prop_cw.dae": 900,
-        },
+)
+
+
+@dataclass(frozen=True)
+class Meshes:
+    """A drone's model from mesh files alone, each in its own link's axes (FLU, its
+    origin the link's): the body, and a propeller on each of the drone file's rotors."""
+
+    name: str
+    drone_file: str
+    source: str
+    licence: str
+    body: tuple[str, int]  # its file in the first clone, and its triangles
+    propellers: dict[int, str]  # by spin, their files in the second
+    propeller_triangles: int
+    colours: tuple[tuple[float, float, float], ...]  # the body's, each rotor's
+
+
+BLUE, GREY = GAZEBO_COLOURS["Gazebo/Blue"], GAZEBO_COLOURS["Gazebo/DarkGrey"]
+IRIS = Meshes(
+    name="iris",
+    drone_file="drones/iris.yaml",
+    source=(
+        "body: https://github.com/ethz-asl/rotors_simulator at cd813b7, "
+        "rotors_description/meshes/iris.dae; propellers: "
+        "https://github.com/PX4/PX4-gazebo-models at 46f42e7, "
+        "models/px4vision/meshes/iris_prop_ccw.dae and _cw.dae"
     ),
+    licence=(
+        "body: Apache 2.0 (rotors_description/package.xml: ASL 2.0), by Thomas "
+        "Gubler; propellers: BSD 3-Clause, Copyright (c) 2022, PX4 Autopilot for "
+        "Drones (LICENSE); simplified and coloured here (LICENSE-iris.txt)"
+    ),
+    body=("rotors_description/meshes/iris.dae", 24_000),
+    propellers={
+        1: "models/px4vision/meshes/iris_prop_ccw.dae",
+        -1: "models/px4vision/meshes/iris_prop_cw.dae",
+    },
+    propeller_triangles=900,
+    # The two in front blue, as PX4's Iris.
+    colours=(GREY, BLUE, GREY, BLUE, GREY),
 )
 
 
@@ -309,25 +340,82 @@ def build(source: Source, clone: Path) -> tuple[trimesh.Scene, dict]:
     return scene, entry
 
 
+def placed(source: Meshes, clones: tuple[Path, Path]) -> tuple[trimesh.Scene, dict]:
+    """The model of a drone from its meshes, and its entry in the catalogue."""
+    drone = load_drone(ROOT / source.drone_file)
+    com_flu = centre_of_mass_flu(ROOT / source.drone_file)
+    turn = np.eye(4)
+    turn[:3, :3] = FLU_TO_FRD
+    scene = trimesh.Scene()
+    scene.graph.update(frame_to="frame", frame_from=scene.graph.base_frame)
+    counted, reach = 0, 0.0
+
+    def add(path: Path, triangles: int, colour, node: str, shift) -> None:
+        nonlocal counted, reach
+        for k, (part, mesh, _) in enumerate(parts(path, triangles)):
+            mesh.apply_transform(turn)
+            mesh.apply_translation(shift)
+            if node != "frame":
+                reach = max(reach, float(np.max(np.hypot(*mesh.vertices[:, :2].T))))
+            mesh.visual = trimesh.visual.TextureVisuals(material=material(part, colour))
+            scene.add_geometry(mesh, geom_name=f"{node}_{k}", parent_node_name=node)
+            counted += len(mesh.faces)
+
+    file, triangles = source.body
+    add(clones[0] / file, triangles, source.colours[0], "frame", -FLU_TO_FRD @ com_flu)
+    rotors = drone.profile.params.rotors
+    for i, rotor in enumerate(rotors):
+        at = np.eye(4)
+        at[:3, 3] = rotor.position
+        node = f"rotor_{i}"
+        scene.graph.update(frame_to=node, frame_from=scene.graph.base_frame, matrix=at)
+        add(
+            clones[1] / source.propellers[rotor.spin],
+            source.propeller_triangles,
+            source.colours[i + 1],
+            node,
+            np.zeros(3),
+        )
+    entry = {
+        "file": f"{source.name}.glb",
+        "drone": drone.name,
+        "source": source.source,
+        "licence": source.licence,
+        "rotors": [[round(float(v), 6) for v in r.position] for r in rotors],
+        "spins": [int(r.spin) for r in rotors],
+        "propeller_radius": round(reach, 4),
+        "triangles": counted,
+    }
+    return scene, entry
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--x500", type=Path, required=True, help="PX4-gazebo-models")
-    parser.add_argument(
-        "--iris", type=Path, required=True, help="PX4-SITL_gazebo-classic"
-    )
+    parser.add_argument("--x500", type=Path, help="PX4-gazebo-models")
+    parser.add_argument("--iris-body", type=Path, help="rotors_simulator")
+    parser.add_argument("--iris-propellers", type=Path, help="PX4-gazebo-models")
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args(argv)
+    if (args.iris_body is None) != (args.iris_propellers is None):
+        parser.error("--iris-body and --iris-propellers go together")
     args.out.mkdir(parents=True, exist_ok=True)
-    catalogue = {}
-    for source, clone in zip(SOURCES, (args.x500, args.iris), strict=True):
-        scene, entry = build(source, clone)
+    path = args.out / "models.json"
+    known = path.read_text(encoding="utf-8") if path.is_file() else '{"models": {}}'
+    catalogue = json.loads(known)["models"]
+    made = {}
+    if args.x500:
+        (x500,) = SOURCES
+        made["x500"] = build(x500, args.x500)
+    if args.iris_body:
+        made["iris"] = placed(IRIS, (args.iris_body, args.iris_propellers))
+    for name, (scene, entry) in made.items():
         (args.out / entry["file"]).write_bytes(scene.export(file_type="glb"))
-        catalogue[source.name] = entry
+        catalogue[name] = entry
         size = (args.out / entry["file"]).stat().st_size
         print(f"{entry['file']}: {entry['triangles']} triangles, {size / 1e6:.2f} MB")
     note = "written by `python -m tools.drone_models`; see its docstring"
     text = json.dumps({"note": note, "models": catalogue}, indent=1)
-    (args.out / "models.json").write_text(text + "\n", encoding="utf-8")
+    path.write_text(text + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

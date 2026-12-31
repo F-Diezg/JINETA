@@ -196,6 +196,7 @@ def _weights(made: Assembly) -> list[dict[str, Any]]:
         ("pair", "4 propellers", 4 * pair.propeller_mass),
         ("frame", "ESCs", frame.esc_mass),
         ("frame", "Wiring", frame.wiring),
+        *([("frame", "Battery cage", frame.cage.mass)] if frame.cage else []),
         ("board", catalog().autopilot.name, catalog().autopilot.mass),
         ("battery", made.pack.name, made.pack.mass),
         *((f"load{i}", box.name, box.mass) for i, box in enumerate(made.loads)),

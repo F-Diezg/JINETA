@@ -143,6 +143,19 @@ function leg(p, { legs, floor, y, foam }, s, detail) {
   }
 }
 
+/** The battery's cage under a flat frame (phase 23): a printed box, open at its sides. */
+function cage(p, [length, width, height], top, detail) {
+  const [a, b, wall, bottom] = [length / 2, width / 2, 0.003, top - height];
+  p.add("nylon", block([-a, a], [-b, b], [top - wall, top], detail ? 0.004 : 0));
+  p.add("nylon", block([-a, a], [-b, b], [bottom, bottom + wall], detail ? 0.004 : 0));
+  const along = detail ? [-1, -0.33, 0.33, 1] : [-1, 1];
+  for (const x of along)
+    for (const s of [-1, 1]) {
+      const [cx, cy] = [x * (a - 0.005), s * (b - wall / 2)];
+      p.add("nylon", block([cx - 0.005, cx + 0.005], [cy - wall / 2, cy + wall / 2], [bottom + wall, top - wall]));
+    }
+}
+
 /** Where an arm's motor stands, how far from the middle and which way, z up. */
 const spokes = (rotors) => rotors.map(({ at: [x, y] }) => ({ x, y: -y, far: Math.hypot(x, y), turn: Math.atan2(-y, x) }));
 
@@ -171,8 +184,9 @@ export function frame(look, rotors, detail = 2) {
         p.add("shell:3c4249", bar([x, s * y, x < 0 ? armBottom : low], [x, s * y, high], 0.0025, [5, 8, 14][detail]), 1);
         if (detail === 2) p.screw(x, s * y, face + thick / 2 - 0.0006, 0.0026);
       }
-    // The camera's two plates, in front, with their windows.
-    if (detail) {
+    if (look.cage) cage(p, look.cage, -face - thick / 2, detail);
+    // The camera's two plates, in front, with their windows, where the top one goes.
+    if (detail && plate[0] / 2 > 0.079) {
       const [a, b] = [0.0565, 0.079];
       const h = high - low;
       const windows = [

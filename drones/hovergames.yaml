@@ -1,0 +1,105 @@
+# NXP's HoverGames drone (KIT-HGDRONEK66) with propellers of 11 inches: a quadrotor of
+# 2.2 kg on 500 mm, for teaching and competitions, flown with PX4.
+#
+# Phase 23's library: the drone of it whose numbers were measured best, on a pendulum and
+# in flight, by a thesis of TU Delft.
+#
+# Its largest speed is not published: here, 10000 rpm, which the thesis says its rotors
+# came near and never reached. So thrust-to-weight 2.89 is the most it can have.
+
+name: HoverGames
+frame: flu              # as PX4's X500, whose frame is this drone's (see the hitbox)
+center_of_mass: [0.0, 0.0, 0.00187]
+
+vehicle:
+  source: >-
+    System identification of the NXP HoverGames quadcopter, TU Delft
+    (repository.tudelft.nl, File_70f99a8b-aa7f-4cb1-a87f-a44dee0205d2): 2243 g ready to
+    fly (section 3.1), 25 cm from the middle to each rotor (3.2), inertia on a bifilar
+    pendulum (3.3), motor, moment and rotor drag constants (table 10.1), motors' lag
+    0.07 s speeding up (5.3), propellers APC 11 x 4.7 in (6.3.1). Slowing down it
+    identified 0.45 s and did not use it, since with it the model flew worse than the
+    drone: here, the same as speeding up. Estimated: the largest rotor speed, 10000 rpm,
+    which it came near and never reached; a square of rotors, as high as PX4's X500's; body
+    drag, mass / 100 kg/m^2, PX4's default ballistic coefficient
+  mass: 2.243
+  inertia: [0.028, 0.033, 0.038]
+  rotors:                       # in PX4's motor order
+    - {position: [0.17678, -0.17678, 0.06], spin: ccw}   # 0 front right
+    - {position: [-0.17678, 0.17678, 0.06], spin: ccw}   # 1 back left
+    - {position: [0.17678, 0.17678, 0.06], spin: cw}     # 2 front left
+    - {position: [-0.17678, -0.17678, 0.06], spin: cw}   # 3 back right
+  thrust_coefficient: 1.45e-5
+  moment_constant: 0.033
+  max_rotor_speed: 1047.2
+  rotor_drag_coefficient: 1.45e-4
+  body_drag_area: [0.02243, 0.02243, 0.02243]
+  motor_time_constant_up: 0.07
+  motor_time_constant_down: 0.07
+  propeller_radius: 0.1397
+
+landing_gear:
+  source: >-
+    the two skids of PX4's X500 (drones/x500.yaml), whose Gazebo model is drawn with this
+    drone's frame (PX4-gazebo-models at e5997f4, x500_base/meshes/NXP-HGD-CF.dae); slip
+    speed by the hangar's rule (jineta/guarnes/build.py, _gear)
+  points:
+    - [0.125, 0.132, -0.227]
+    - [0.125, -0.132, -0.227]
+    - [-0.125, 0.132, -0.227]
+    - [-0.125, -0.132, -0.227]
+  sink: 0.001
+  damping_ratio: 0.47
+  friction: 1.0
+  slip_speed: 0.392
+
+hitbox:
+  source: >-
+    the propellers' discs, and the collision boxes of PX4's X500 (drones/x500.yaml), whose
+    model is drawn with this drone's frame
+  rotors: {thickness: 0.00085}
+  boxes:
+    - {size: [0.35355, 0.35355, 0.05], center: [0.0, 0.0, 0.007], divisions: [3, 3, 1]}
+    - {size: [0.015, 0.0861, 0.2024], center: [0.0, -0.098, -0.123], divisions: [1, 1, 2]}
+    - {size: [0.015, 0.0861, 0.2024], center: [0.0, 0.098, -0.123], divisions: [1, 1, 2]}
+    - {size: [0.25, 0.015, 0.015], center: [0.0, -0.132, -0.2195], divisions: [3, 1, 1]}
+    - {size: [0.25, 0.015, 0.015], center: [0.0, 0.132, -0.2195], divisions: [3, 1, 1]}
+
+gains:
+  source: >-
+    by the hangar's rules (jineta/guarnes/build.py and tuning.py), as for a drone made
+    of parts: the rate loop no faster than its motors allow, and its attitude gain,
+    turning rate, tilt and thrust range; the rest, the Iris's
+  rate:
+    kp: [20.0, 20.0, 5.0]
+    ki: [26.7, 26.7, 2.5]
+    integral_limit: [10.0, 10.0, 2.0]
+  attitude:
+    kp: [6.0, 6.0, 1.25]
+    rate_limit: [2.5, 2.5, 1.5]
+  velocity:
+    kp: [1.8, 1.8, 4.0]
+    ki: [0.4, 0.4, 2.0]
+    integral_limit: [5.0, 5.0, 5.0]
+    max_tilt_deg: 26.0
+    thrust_range: [0.1, 0.9]
+
+px4:
+  source: >-
+    designed, not flown (jineta/guarnes/tuning.py): the fastest rate loop with a gain
+    margin of 3 and a phase margin of 50 degrees; a name left out keeps PX4's default
+  MC_ROLLRATE_P: 0.103
+  MC_PITCHRATE_P: 0.122
+  MC_YAWRATE_P: 0.068
+  MC_ROLLRATE_I: 0.25
+  MC_PITCHRATE_I: 0.301
+  MC_YAWRATE_I: 0.034
+  MC_ROLLRATE_D: 0.0043
+  MC_PITCHRATE_D: 0.0051
+  IMU_GYRO_CUTOFF: 30.0
+
+ranges:
+  source: >-
+    the narrowed ranges of phase 14b (jineta/picadero/randomization.py, NARROWED), held
+    by the rules of riendas/FIRST_FLIGHTS.md for any drone
+  preset: narrowed

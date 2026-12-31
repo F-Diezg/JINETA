@@ -40,6 +40,11 @@ and **Fly** takes it to the course; **Train** teaches a policy to fly it. New st
 from a drone of 5, 7, 10, 14 or 15 inches. Each part is drawn as the real one, from its
 sizes, and the drone looks the same wherever it flies.
 
+In **Library**, compare the real drones that come with Jineta, up to three side by side:
+a nano Crazyflie 2.1, a 5 inch racer, Holybro's X500 V2 and NXP's HoverGames, with PX4's X500 and
+Iris. Every number says whether its maker published it, somebody measured it or it is estimated
+here, and **Sources** where it is from. **Use** makes one the drone to fly and train.
+
 In **Builder**, the same course and the drone are text: edit a copy of the included course and drone or open
 your YAML files. Save, check the pair and preview the teacher's path.
 **Training** starts one independent job. Choose Custom and request 1 step
@@ -179,7 +184,7 @@ flowchart LR
   networks with backpropagation by hand, no PyTorch), checked against the
   optimal regulator of a double integrator.
 - **The viewer** (`tribuna`) draws the X500 and Iris with their 3D models
-  from PX4's Gazebo repositories, and the drones built in the hangar from their
+  from PX4's and RotorS's Gazebo repositories, and the drones built in the hangar from their
   parts (`tribuna/app/src/parts/`). Other shapes use the geometry in the
   recording. React and Mantine show the controls and lap list, Recharts
   plots the training log and react-three-fiber draws the scene with
@@ -218,6 +223,16 @@ training of each, 0.74 M steps, seed 0, in Claude's workspace):
 | 14 inch, 2.49 kg | 3.3 | 100 %, 6.36 s | 100 %, 6.30 s |
 | 15 inch, 3.24 kg | 2.8 | 97.7 %, 6.81 s | 96.5 %, 6.77 s |
 
+The library's real drones, the same way (`python -m taller library` compares them; the
+random courses are six, their mean with the teacher):
+
+| Drone | Thrust / weight | Teacher | Random courses | Policy |
+|---|---|---|---|---|
+| Crazyflie 2.1, 27 g | 2.1 | 100 %, 5.17 s | 99 % | 100 %, 5.13 s |
+| TII racer, 0.87 kg | 6.7 | 100 %, 4.92 s | 97 % | 100 %, 4.87 s |
+| Holybro X500 V2, 1.58 kg | 3.4 | 100 %, 6.63 s | 96 % | 99.2 %, 6.56 s |
+| HoverGames, 2.24 kg | 2.9 | 100 %, 6.71 s | 98 % | 100 %, 6.65 s |
+
 On 1024 drawn drones, 99.4 % of the X500s finish in 6.12 s knowing their
 thrust and 99.2 % in 6.81 s without it; the strongest third takes 5.61 s
 against 6.57 s (`python -m examples.thrust_report`). Through PX4 itself, in
@@ -241,6 +256,9 @@ classical controller with the same limits.
 - **A drone from the hangar is an estimate until it is measured.** Its thrust is the
   maker's, but how fast its motors answer and part of its inertia are worked out from
   sizes and masses, and its PX4 gains have never flown.
+- **An agile drone does not fly as one yet.** The racer has more than six times its weight in
+  thrust, but leans 37 degrees at most: leaning more, it is faster and the teacher does not
+  follow its path.
 - **The drone's thrust has to be measured well.** 5 % wrong costs the X500's
   policy up to 1 drone in 50, 10 % up to 1 in 8, and policies of other seeds up
   to 1 in 3. A real battery sags during the lap: how much is not known yet.
@@ -275,7 +293,7 @@ estribo/          desktop window, YAML files, training process and reports
 tools/            portable build, worker benchmark and 3D model conversion
 riendas/          from a policy to PX4: pilot, MAVLink offboard, stand-in,
                   SITL guide, PX4's logs
-taller/           the builder: files checked and started, `taller train`
+taller/           the builder: files checked and started, `taller train`, the library
 courses/, drones/ course and drone files (YAML)
 policies/         trained policies (.npz), each with its world
 examples/         runnable scripts (python -m examples.<name>)
@@ -349,7 +367,7 @@ also need Playwright and a local Chrome, Chromium or Edge executable.
 | 22 | The hangar: a drone built from parts, ready to fly and train ✅ |
 | 22b | Parts that look like what they are, wherever a drone is drawn ✅ |
 | 22c | Loose ends: a steadier X500, drones that stop, frames as their makers draw them ✅ |
-| 23 | A library of real drones (next) |
+| 23 | A library of real drones, compared, with the origin of every number ✅ |
 | 24 | The first real drone |
 
 ## License
@@ -357,8 +375,7 @@ also need Playwright and a local Chrome, Chromium or Edge executable.
 Jineta is MIT licensed. See [LICENSE](LICENSE) and the viewer's
 [third-party licences](tribuna/web/LICENSES.txt). The
 [model catalogue](tribuna/models/models.json) records the source and
-licence information for each drone. See the [X500 licence](tribuna/models/LICENSE-x500.txt).
+licence information for each drone. See the [X500 licence](tribuna/models/LICENSE-x500.txt)
+and the [Iris licences](tribuna/models/LICENSE-iris.txt).
 The hangar's battery model is adapted from Setuav Studio (MIT; see
 [its notice](jineta/guarnes/LICENSE-setuav.txt)).
-The upstream Iris package says BSD and its repository lacks a licence
-file (DESIGN, open item 88).

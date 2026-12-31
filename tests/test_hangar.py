@@ -128,7 +128,9 @@ def test_what_does_not_fit_is_dimmed(tmp_path, monkeypatch):
     assert "mn3508_kv380_p14x48" not in suits["pairs"]
     assert suits["batteries"] == ["tattu_3700_4s", "tattu_5200_4s"]
     suits = judged(app, builds(app)["5 inch"])["suits"]
-    assert suits["pairs"] == ["v2207_kv1750_t5147", "v2207_kv1950_t5146"]
+    assert suits["pairs"] == [
+        "v2207_kv1750_t5147", "v2207_kv1950_t5146", "f60prov_kv2020_t5147",
+    ]  # fmt: skip
     suits = judged(app, builds(app)["15 inch"])["suits"]
     assert suits["pairs"] == list(catalog().pairs)
     assert "tattu_10000_6s" in suits["batteries"]
@@ -203,6 +205,7 @@ def test_builder_sends_a_built_drone_to_the_hangar(tmp_path, monkeypatch):
 def test_the_licence_of_what_was_adapted_is_shown(tmp_path, monkeypatch):
     text = desktop(tmp_path, monkeypatch).command("licences")["text"]
     assert "Setuav contributors" in text and "CC BY 4.0" in text
+    assert "The Iris's 3D model" in text
 
 
 # ---- the screen -------------------------------------------------------------------

@@ -1,0 +1,235 @@
+{
+ "note": "written by `python -m tools.measure_library`; see its docstring",
+ "flown": 256,
+ "seed": 7,
+ "drones": {
+  "crazyflie": {
+   "first": {
+    "finished": 1.0,
+    "lap_time": 5.171
+   },
+   "random": [
+    {
+     "finished": 0.9688,
+     "lap_time": 5.328
+    },
+    {
+     "finished": 0.9961,
+     "lap_time": 4.244
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 4.637
+    },
+    {
+     "finished": 0.9922,
+     "lap_time": 5.499
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 5.251
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 3.404
+    }
+   ],
+   "quick": {
+    "finished": 1.0,
+    "lap_time": 5.128,
+    "steps": 737280,
+    "seed": 0
+   }
+  },
+  "tii_racer": {
+   "first": {
+    "finished": 1.0,
+    "lap_time": 4.916
+   },
+   "random": [
+    {
+     "finished": 0.9648,
+     "lap_time": 4.992
+    },
+    {
+     "finished": 0.9805,
+     "lap_time": 3.926
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 4.266
+    },
+    {
+     "finished": 0.8945,
+     "lap_time": 5.182
+    },
+    {
+     "finished": 0.957,
+     "lap_time": 4.968
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 3.14
+    }
+   ],
+   "quick": {
+    "finished": 1.0,
+    "lap_time": 4.867,
+    "steps": 737280,
+    "seed": 0
+   }
+  },
+  "x500_v2": {
+   "first": {
+    "finished": 1.0,
+    "lap_time": 6.63
+   },
+   "random": [
+    {
+     "finished": 0.9766,
+     "lap_time": 7.232
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 5.654
+    },
+    {
+     "finished": 0.8047,
+     "lap_time": 5.367
+    },
+    {
+     "finished": 0.9883,
+     "lap_time": 6.974
+    },
+    {
+     "finished": 0.9844,
+     "lap_time": 6.316
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 3.993
+    }
+   ],
+   "quick": {
+    "finished": 0.9922,
+    "lap_time": 6.562,
+    "steps": 737280,
+    "seed": 0
+   }
+  },
+  "hovergames": {
+   "first": {
+    "finished": 1.0,
+    "lap_time": 6.705
+   },
+   "random": [
+    {
+     "finished": 0.9922,
+     "lap_time": 7.337
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 5.605
+    },
+    {
+     "finished": 0.9141,
+     "lap_time": 5.362
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 6.998
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 6.435
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 4.058
+    }
+   ],
+   "quick": {
+    "finished": 1.0,
+    "lap_time": 6.65,
+    "steps": 737280,
+    "seed": 0
+   }
+  },
+  "x500": {
+   "first": {
+    "finished": 0.9727,
+    "lap_time": 6.454
+   },
+   "random": [
+    {
+     "finished": 0.9805,
+     "lap_time": 7.142
+    },
+    {
+     "finished": 0.9727,
+     "lap_time": 5.341
+    },
+    {
+     "finished": 0.9219,
+     "lap_time": 5.824
+    },
+    {
+     "finished": 0.9219,
+     "lap_time": 7.342
+    },
+    {
+     "finished": 0.7422,
+     "lap_time": 6.595
+    },
+    {
+     "finished": 0.9883,
+     "lap_time": 4.261
+    }
+   ],
+   "quick": {
+    "finished": 0.9727,
+    "lap_time": 6.452,
+    "steps": 737280,
+    "seed": 0
+   }
+  },
+  "iris": {
+   "first": {
+    "finished": 0.9961,
+    "lap_time": 5.764
+   },
+   "random": [
+    {
+     "finished": 0.8008,
+     "lap_time": 6.396
+    },
+    {
+     "finished": 0.8125,
+     "lap_time": 4.896
+    },
+    {
+     "finished": 0.7969,
+     "lap_time": 5.199
+    },
+    {
+     "finished": 0.957,
+     "lap_time": 6.43
+    },
+    {
+     "finished": 0.7109,
+     "lap_time": 5.709
+    },
+    {
+     "finished": 1.0,
+     "lap_time": 3.756
+    }
+   ],
+   "quick": {
+    "finished": 0.9922,
+    "lap_time": 5.784,
+    "steps": 737280,
+    "seed": 0
+   }
+  }
+ }
+}

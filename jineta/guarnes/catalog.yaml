@@ -98,6 +98,43 @@ frames:
     wiring: 50
     look: *source_one
 
+  hyperlite_floss_3:
+    name: Hyperlite Floss 3.0 with TII's prints
+    inches: 5
+    source: >-
+      Pyrodrone Hyperlite Floss 3.0 5": 69.5 g with its hardware, arms 5 mm
+      (pyrodrone.com); 215 mm between opposite propellers, as TII builds it (Bosello et
+      al., Race Against the Machine, arXiv 2311.02667, section III); the plate on top
+      and the battery's cage under it are the sizes of TII's printed parts
+      (nx_bottom.stl, battery-cage.stl) over its 60 mm standoffs
+      (github.com/tii-racing/drone-racing-dataset at df4a2e1, MIT)
+    estimated: >-
+      motors in a square, the plates over and under the arms, the arms' width, the
+      cage's weight (its print solid, in PLA), ESC's weight, wiring
+    wheelbase: 215
+    mass: 69.5
+    propeller: 5.1         # the one TII flies [in]
+    plates: {size: [93.5, 42.5], thickness: 1.5, gap: 61.5,
+             middle: {size: [60, 40], forward: 0}, bottom: {size: [60, 40], forward: 0}}
+    arm: {width: 8.5, thickness: 5, root: 10, head: 18}
+    arm_height: -27.5
+    legs: null
+    cage: {size: [83, 53.5, 46], mass: 39}
+    escs: {mass: 15, size: [45, 37, 6], where: centre}   # F55A PRO II 4in1
+    wiring: 40
+    look:
+      source: TII's printed parts, as above
+      estimated: the outlines, colours
+      arm_root: 11
+      plates:
+        top:
+          outline: [[46.7, 9, 6], [36, 21.2, 8], [-36, 21.2, 8], [-46.7, 9, 6]]
+          holes: [[24, 14, 3], [-24, 14, 3]]
+        middle: &floss_plate
+          outline: [[30, 9, 3], [21, 20, 4], [-21, 20, 4], [-30, 9, 3]]
+          holes: [[0, 0, 7], [15.3, 15.2, 3], [-15.3, 15.2, 3]]
+        bottom: *floss_plate
+
   holybro_x500_v2:
     name: Holybro X500 V2
     inches: 10
@@ -284,6 +321,32 @@ pairs:
       propeller: {pitch: 4.6, blades: 3, chord: 0.35, fix: nut, made: plastic,
                   colour: 2a2e33}
 
+  f60prov_kv2020_t5147:
+    name: F60 PRO V KV2020 + T5147
+    source: >-
+      T-Motor F60 PRO V KV2020 (store.tmotor.com, goods 1217): data and the bench test
+      with the T5147-3; 26.8 x 31.7 mm (team-blacksheep.com); propeller 4.4 g, 5.1 x
+      4.7 in, 3 blades (getfpv.com)
+    estimated: >-
+      the winding's resistance, as the V2207's KV1950 (nothing flown comes from it); the
+      bell's height, as the V2207's of the same 31 mm
+    motor: {kv: 2020, winding: 0.050, no_load: 1.25, max_current: 52.7, cells: [5, 6],
+            mass: 33.8, size: [26.8, 18.5]}
+    propeller: {inches: 5.1, mass: 4.4}
+    bench:
+      - [20, 25.2, 2.7, 12105, 265.1]
+      - [40, 25.2, 9.6, 18557, 667.1]
+      - [60, 25.0, 19.8, 22983, 1054.7]
+      - [80, 24.9, 33.7, 28069, 1636.1]
+      - [100, 24.6, 52.7, 31628, 2025.5]
+    look:
+      source: 12N14P, shaft of 4 mm (store.tmotor.com); its height as above
+      estimated: stator, spokes, colours, blades' width
+      motor: {height: 31.7, stator: [22, 7.5], poles: [12, 14], shaft: 4, spokes: 6,
+              base: lobes, shell: 2b2d30, ring: 8f9396}
+      propeller: {pitch: 4.7, blades: 3, chord: 0.30, fix: nut, made: plastic,
+                  colour: 2a2e33}
+
   f90_kv1300_gf7042:
     name: F90 KV1300 + GF 7042
     source: >-
@@ -429,6 +492,14 @@ batteries:
     rating: 160
     mass: 203
     size: [78, 39.5, 33]
+  tattu_rline_v5_1400_6s:
+    name: Tattu R-Line V5 6S 1400 mAh
+    source: Tattu R-Line V5 1400 mAh 6S 150C (gensace.de, getfpv.com) 222 g, 78 x 39 x 42 mm
+    cells: 6
+    capacity: 1400
+    rating: 150
+    mass: 222
+    size: [78, 39, 42]
   tattu_rline_1600_6s:
     name: Tattu R-Line 6S 1600 mAh
     source: Tattu R-Line V6 1600 mAh 6S 160C (grepow.com) 240 g, 77 x 37.5 x 40 mm

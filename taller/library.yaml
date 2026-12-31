@@ -1,0 +1,58 @@
+# The library (phase 23): the drones that come with Jineta, in the order it shows them.
+# Each is a drone file of drones/, where every number has its source. This sheet says
+# what a file cannot: what each is for, where each number compared comes from, why some
+# cannot be opened in the hangar and what is worth knowing of them.
+#
+# origins: published (by its maker or its authors), measured (on the real drone, by
+# somebody else), model (of somebody's simulator, not said how it was got), estimated
+# (here, by a rule) or calculated (here, from the other numbers).
+
+- file: crazyflie.yaml
+  use: Nano, to research and teach indoors
+  page: https://www.bitcraze.io/products/crazyflie-2-1/
+  origins: {mass: published, size: published, thrust: published, lag: measured,
+            inertia: published}
+  hangar: its frame is its circuit board, and its motors have brushes
+  note: >-
+    Its thrust is that of the bench's fastest row, at 94 % of the throttle; a full
+    battery gives some more
+
+- file: tii_racer.yaml
+  use: Racing, 5 inches, flown by itself and by people
+  page: https://github.com/tii-racing/drone-racing-dataset
+  origins: {mass: published, size: published, thrust: calculated, lag: estimated,
+            inertia: estimated}
+  note: >-
+    Its makers measured a thrust 7.5 times its weight. It leans and turns here as the
+    hangar's other drones, far less than a racer
+
+- file: x500_v2.yaml
+  use: PX4's development kit, 10 inches
+  page: https://docs.holybro.com/drone-development-kit/px4-development-kit-x500v2
+  origins: {mass: calculated, size: published, thrust: calculated, lag: estimated,
+            inertia: estimated}
+  note: >-
+    Its motors are T-Motor's of the same size and KV as the kit's, of which no bench test
+    was found
+
+- file: hovergames.yaml
+  use: Teaching and competitions, 11 inches
+  page: https://repository.tudelft.nl/file/File_70f99a8b-aa7f-4cb1-a87f-a44dee0205d2
+  origins: {mass: measured, size: measured, thrust: estimated, lag: measured,
+            inertia: measured}
+  hangar: its maker has not tested its motors with these propellers
+  note: >-
+    Its largest rotor speed is not published: 10000 rpm, the most it can be, so its real
+    thrust is less
+
+- file: x500.yaml
+  use: PX4's model of the X500, to fly in its simulator
+  page: https://github.com/PX4/PX4-gazebo-models
+  origins: {mass: model, size: model, thrust: model, lag: model, inertia: model}
+  hangar: it has a simulator's numbers, not parts
+
+- file: iris.yaml
+  use: PX4's first model, the 3DR Iris
+  page: https://github.com/PX4/PX4-SITL_gazebo-classic
+  origins: {mass: model, size: model, thrust: model, lag: model, inertia: model}
+  hangar: it has a simulator's numbers, not parts

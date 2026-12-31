@@ -57,6 +57,8 @@ def check_assets():
     from estribo.builder import ROOT, Builder
     from estribo.hangar import judge, parts
     from jineta.doma.policy import Agent
+    from jineta.picadero.drone import load_drone
+    from taller.library import DRONES, library
     from tribuna.models import catalogue
 
     report, _ = Builder().inspect()
@@ -66,8 +68,10 @@ def check_assets():
     first = parts(None, None)["builds"][0]
     if judge(None, first)["problems"]:
         raise ValueError("The hangar's first drone has something wrong.")
-    if "x500" not in {model.name for model in catalogue()}:
-        raise FileNotFoundError("X500 catalogue entry")
+    if {model.name for model in catalogue()} != {"x500", "iris"}:
+        raise FileNotFoundError("the drones' models")
+    for entry in library():
+        load_drone(DRONES / entry.file)
     for item in (
         "LICENSE",
         "tribuna/web/index.html",
@@ -76,6 +80,8 @@ def check_assets():
         "tribuna/web/LICENSES.txt",
         "tribuna/models/x500.glb",
         "tribuna/models/LICENSE-x500.txt",
+        "tribuna/models/iris.glb",
+        "tribuna/models/LICENSE-iris.txt",
         "jineta/guarnes/LICENSE-setuav.txt",
     ):
         if not (ROOT / item).is_file():
@@ -83,8 +89,6 @@ def check_assets():
     if getattr(sys, "frozen", False):
         if not (ROOT / "THIRD-PARTY.txt").exists():
             raise FileNotFoundError("THIRD-PARTY.txt")
-        if (ROOT / "tribuna/models/iris.glb").exists():
-            raise ValueError("Check Iris redistribution terms first.")
 
 
 def self_test():

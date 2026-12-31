@@ -36,9 +36,8 @@ run the following command and expect exit code 0.
 (Start-Process -FilePath .\Jineta.exe -ArgumentList '--self-test' -Wait -PassThru).ExitCode
 ```
 
-The portable edition draws the Iris from its shape while the original
-model's redistribution terms remain uncertain. It includes the X500 model
-with its BSD licence. Consult Help > Licences and review third-party terms
+The portable edition includes the X500's 3D model and the Iris's with their
+licences, and the library's drones. Consult Help > Licences and review third-party terms
 before public distribution.
 
 ## Acceptance checks on the target PC

@@ -40,8 +40,8 @@
   "iris": {
    "file": "iris.glb",
    "drone": "Iris",
-   "source": "https://github.com/PX4/PX4-SITL_gazebo-classic at 9a5f626, models/iris/iris.sdf.jinja",
-   "licence": "BSD, as the repository's package.xml says; the repository has no licence file (DESIGN.md, loose end 88)",
+   "source": "body: https://github.com/ethz-asl/rotors_simulator at cd813b7, rotors_description/meshes/iris.dae; propellers: https://github.com/PX4/PX4-gazebo-models at 46f42e7, models/px4vision/meshes/iris_prop_ccw.dae and _cw.dae",
+   "licence": "body: Apache 2.0 (rotors_description/package.xml: ASL 2.0), by Thomas Gubler; propellers: BSD 3-Clause, Copyright (c) 2022, PX4 Autopilot for Drones (LICENSE); simplified and coloured here (LICENSE-iris.txt)",
    "rotors": [
     [
      0.13,

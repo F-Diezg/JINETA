@@ -205,7 +205,7 @@ def _on(frame: Frame, place: Place, size, mass: float, name: str, role: str) -> 
 
 
 def _frame_solids(frame: Frame) -> list[Solid]:
-    """The frame, its wiring and ESCs: `frame.mass` + theirs."""
+    """The frame, its wiring and ESCs, and its cage: `frame.mass` + theirs."""
     length, width, thick = frame.plate
     z = frame.gap / 2.0
     solids = [Solid("Top plate", "box", frame.plate, (0.0, 0.0, -z), 0.0)]
@@ -290,6 +290,10 @@ def _frame_solids(frame: Frame) -> list[Solid]:
     weighed.append(
         Solid("Wiring", "box", inside, (0.0, 0.0, 0.0), frame.wiring, role="")
     )
+    if frame.cage is not None:
+        size = frame.cage.size
+        at = (0.0, 0.0, _shelf(frame, "bottom") + size[2] / 2.0)
+        weighed.append(Solid("Battery cage", "box", size, at, frame.cage.mass, role=""))
     if frame.escs_on_arms:
         for i, (at, yaw) in enumerate(ways):
             weighed.append(
@@ -385,6 +389,8 @@ def assemble(recipe: Recipe, parts: Catalog | None = None) -> Assembly:
     )
     loop = design(params)
     ground = frame.legs.height if frame.legs is not None else _shelf(frame, "bottom")
+    if frame.cage is not None:
+        ground += frame.cage.size[2]
     made = Assembly(
         recipe, frame, power, pack, tuple(loads), tuple(solids), body, params, loop,
         margins(params, loop), ground, (),
@@ -521,14 +527,16 @@ def _gear(made: Assembly) -> tuple[list[list[float]], float, float]:
     breaks beyond 2.8 / dt = 280 1/s (`jinete.contact`). A light drone on wide feet
     reaches that by the first, one on tall legs by the second: each is held to
     `MOST_ROCKING`."""
-    legs = made.frame.legs
-    feet = [
-        np.array([x * legs.skid / 2.0, y * legs.half_track])
-        if legs is not None
-        else made.frame.motor(x, y)
-        for x in (1, -1)
-        for y in (1, -1)
-    ]
+    legs, cage = made.frame.legs, made.frame.cage
+
+    def under(x: int, y: int) -> np.ndarray:
+        if legs is not None:
+            return np.array([x * legs.skid / 2.0, y * legs.half_track])
+        if cage is not None:
+            return np.array([x * cage.size[0] / 2.0, y * cage.size[1] / 2.0])
+        return made.frame.motor(x, y)
+
+    feet = [under(x, y) for x in (1, -1) for y in (1, -1)]
     points = [[*foot, made.ground] for foot in feet]
     mass, inertia = made.body.mass, np.diag(made.body.inertia)
     from_centre = np.mean((np.array(feet) - made.body.center[:2]) ** 2, axis=0)
@@ -562,7 +570,7 @@ def _hitbox(made: Assembly) -> dict[str, Any]:
     boxes += [
         (2.0 * s.half, s.position)
         for s in made.solids
-        if s.role in ("battery", "load", "leg")
+        if s.role in ("battery", "load", "leg") or s.name == "Battery cage"
     ]
     spheres = []
     # A sphere's radius covers the arm's section, and the ESC's on it.
@@ -617,6 +625,7 @@ def contents(made: Assembly, name: str) -> dict[str, Any]:
     points, damping, slip = _gear(made)
     loop, tuned = made.rate_loop.to_px4(), PX4RateParams().to_px4()
     kp = min(20.0, made.roll.crossover)
+    feet = "skids" if frame.legs else "battery cage" if frame.cage else "arms"
     attitude, velocity = IRIS_GAINS.attitude, IRIS_GAINS.velocity
     return {
         "name": name,
@@ -649,7 +658,7 @@ def contents(made: Assembly, name: str) -> dict[str, Any]:
         },
         "landing_gear": {
             "source": (
-                f"the {'skids' if frame.legs else 'arms'} of the {frame.name}; sink "
+                f"the {feet} of the {frame.name}; sink "
                 "and friction as the X500's; damping and slip speed kept where RK4 at "
                 "100 Hz is stable on the floor"
             ),

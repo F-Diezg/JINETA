@@ -29,7 +29,7 @@ their purpose (a course, a warehouse, an inspection route; a racing quadrotor, a
 heavier camera drone) and trains a drone for it, with the confidence that the
 simulated vehicle behaves like the real one.
 
-**Where it stands (end of phase 22c):**
+**Where it stands (end of phase 23):**
 - **The engine** (phases 1 to 9): a 6-DOF rigid body, a quadrotor with its autopilot, a
   fixed wing with its own, a Kalman filter; rooms with obstacles and gates read from
   course files, collisions, a referee that times the lap; and a batch engine that flies
@@ -46,14 +46,18 @@ simulated vehicle behaves like the real one.
 - **Towards PX4** (phases 14 and 20): `riendas` flies a policy over MAVLink, offboard;
   that policy finishes the first course through PX4 in software-in-the-loop, 9 of 9. No
   real drone has flown yet.
-- **A Windows program** (phases 13, 18, 19, 21, 22, 22b and 22c): `Jineta.exe` writes, checks
+- **A Windows program** (phases 13, 18, 19 and 21 to 23): `Jineta.exe` writes, checks
   and shows courses and drones, trains, and plays what was learned. Courses are built in
   3D with the mouse, and drones from their parts, 5 to 15 inches; each part is drawn as
   the real one, the same on every screen, with no effect on how it flies. The frames
   are those of their makers' plans.
+- **A library of real drones** (phase 23): a nano of 27 g, a racer of 5 inches (thrust 6.7
+  times its weight), PX4's development kit and a teaching drone of 11 inches, beside the
+  X500 and the Iris. Three of them side by side, every number with its origin; all fly the
+  first course with the teacher and with a policy of their own, nothing tuned by hand.
 
-Next, as agreed with the author: a library of real drones (23); the first real drone
-(24) waits until he has one. What each phase left, with its numbers, is in `HISTORY.md`.
+Next, as agreed with the author: the first real drone (24), which waits until he has one.
+Until then, the loose ends to do (section 7) are his to choose from. What each phase left, with its numbers, is in `HISTORY.md`.
 
 Name: *Jineta* is a working name until the project has its own.
 
@@ -128,7 +132,7 @@ code should be clear and every concept explained before it is used.
   Code, "Files: Insert Final Newline" and format-on-save with the Ruff formatter
   do the same automatically.
 - The full test run uses `pytest -n auto` on the author's computer and
-  `python -m pytest -n 2` on the two cores here. Phase 22c has 1747 tests.
+  `python -m pytest -n 2` on the two cores here. Phase 23 has 1795 tests.
   Install Gymnasium, pymavlink, Node.js, the page's packages and Playwright
   with Chrome or Chromium on the PATH to run all of them. The viewer's
   browser tests include 64 models drawn in software here. Wait for the
@@ -252,6 +256,20 @@ code should be clear and every concept explained before it is used.
   takes, phase 22c). The hangar's questions ("hangar:...", `estribo.hangar.QUESTIONS`) follow the
   editor's rule: they change nothing and take no lock, and the page works out no
   number.
+- **The library (phase 23, `taller.library`):** every drone file of `drones/` is in
+  `taller/library.yaml`, which says what a drone file cannot: what it is for, its page, the
+  origin of each number compared (`published`, `measured`, `model`, `estimated`,
+  `calculated`; a lap is `simulated`), why it does not open in the hangar (only a drone
+  made of catalogue parts does) and what is worth knowing. The drone file's format has
+  nothing new. `taller/library_flights.json` keeps how each flew
+  (`tools.measure_library`: the teacher on the first course and six random ones, 256
+  drawn drones, and a Quick training); a test flies two of them again, so a change that
+  moves them asks for a new measurement. A drone enters with the numbers its sources give
+  and the hangar's rules for what they leave out (gains, floor contact, motors' lag, rotor
+  drag); if it flies badly the author is told, and nothing is tuned. Those that come with
+  Jineta are never written over nor kept among the recent files.
+- **A cage under a flat frame (phase 23):** a frame's optional `cage` holds the battery and
+  is what the drone stands on.
 - **How a drone is drawn (phase 22b):** a drone has a `look`
   (`guarnes.look.look_of`), plain data in metres, FRD from the middle of its plates:
   where each part is and how large, from the same solids that are weighed, and what
@@ -664,11 +682,13 @@ jineta/
 ├── estribo/        # native shell, Builder documents, the course editor's
 │                   #   and the hangar's questions (editor.py, phase 21;
 │                   #   hangar.py, phase 22; their screens are in
-│                   #   tribuna/app/src/editor/ and hangar/), training
+│                   #   tribuna/app/src/editor/ and hangar/), the library's
+│                   #   (library.py, phase 23; Library.jsx), training
 │                   #   controller, job lifetime and portable runtime checks
 ├── tools/          # portable build and live worker benchmark,
-│                   #   drone_models (the 3D models from PX4's Gazebo models,
-│                   #   phase 18; trimesh, not in requirements.txt)
+│                   #   drone_models (the 3D models from Gazebo's, phase 18;
+│                   #   trimesh, not in requirements.txt), measure_library (how
+│                   #   the library's drones fly, phase 23)
 ├── riendas/        # from a policy to PX4 (phase 14): observation (what
 │                   #   the policy sees, for one drone), pilot (a policy flying
 │                   #   from state samples: lap, safety, commands, recording),
@@ -682,11 +702,13 @@ jineta/
 │                   #   FIRST_FLIGHTS.md (a protocol for a real drone)
 ├── taller/         # the builder (phase 15): check (course and drone files
 │                   #   checked and described), train (from the two files
-│                   #   to a policy, phase 17), __main__ (python -m taller)
+│                   #   to a policy, phase 17), library (the drones that come with
+│                   #   Jineta compared, phase 23), __main__ (python -m taller)
 ├── docs/demo/      # the demo video and its loop (phase 17)
 ├── tests/          # and tests/data (PX4's logged rate loop), tests/web
 ├── courses/        # course files (YAML)
-├── drones/         # drone files (YAML): iris.yaml (the template), x500.yaml
+├── drones/         # drone files (YAML): iris.yaml (the template), x500.yaml and
+│                   #   the library's (phase 23)
 ├── policies/       # trained policies kept in the repository (.npz)
 ├── examples/       # runnable scripts (python -m examples.<name>)
 ├── pyproject.toml  # pytest + ruff configuration
@@ -745,18 +767,11 @@ The engine, viewer and command-line trainer have no desktop dependency.
 | 22 | Hangar: a drone built from parts (frame, motors, propellers, battery, load) | ✅ Done |
 | 22b | Parts that look like what they are: carbon, motors, blades, wherever a drone is drawn | ✅ Done |
 | 22c | Loose ends: the ones worth fixing now, and the list put in order | ✅ Done |
-| 23 | A library of real drones, to fly, compare and start from | Next |
+| 23 | A library of real drones, to fly, compare and start from | ✅ Done |
 | 24 | The first real drone (21 until December 2026) | Waits until the author has one |
 
 Each phase's step plan is drawn up with the author at its start and written here.
 What the closed ones did, step by step, is in `HISTORY.md`, section 2.
-
-**Phases 23 and 24 — their order agreed with the author (December 2026).** The steps
-of each are drawn up with him at its start, as always.
-
-**Phase 23 — the library.** Real drones as drone files, every number with its
-source, to fly, compare and open in the hangar. What a maker does not publish
-(inertia, motor lag) is estimated as the hangar does it, and said so.
 
 **Phase 24 — the first real drone.** What phase 21 was until December 2026, with
 nothing changed but its place: `riendas/FIRST_FLIGHTS.md` and the loose ends that wait
@@ -769,7 +784,7 @@ it where it is, are still open (54).
 The decisions of the phase in course; those of the closed ones, with their reasons, are in
 `HISTORY.md`, section 3. What still holds of them is in section 3 here.
 
-None yet: phase 23's come here.
+None yet: the next phase's come here.
 
 ## 7. Current state
 
@@ -1252,6 +1267,15 @@ None yet: phase 23's come here.
   measured)`, `default_workers`, `default_out`, `measured_words`; `STEPS`
   (737 280), `MEASURED` (256), `SWARM` (64), the stages `1_teacher`,
   `2_training`, `3_policy` and `policy.npz`).
+  - `library.py` (phase 23) — `Entry(file, use, page, origins, hangar, note)` (`key`),
+    `read_library(data)`, `library()`, `flights()`, `size(drone)`,
+    `thrust_to_weight(drone)`, `rows(entry, drone, flown)`, `compared()`, `table()`;
+    `ORIGINS`, `FLOWN`, `COMPARED`, `DRONES`; `python -m taller library`.
+- `estribo/library.py` (phase 23) — "library:list"; `library-drone` ({key, go}) is
+  Builder's, which opens one of them. Its screen, `tribuna/app/src/Library.jsx`.
+- `tools/measure_library.py` (phase 23) — `courses()`, `flown(drone, course, n)`,
+  `trained(folder, drone, course)`; `python -m tools.measure_library [--only ...]
+  [--quick drone=run ...]` writes `taller/library_flights.json`.
 - `estribo/editor.py` — what the course editor asks (phase 21): `QUESTIONS`
   ("course:open", "course:judge", "course:pace", "course:drone", "course:random",
   "course:fly"), each `(app, arg)` → a reply; `contents(course)`,
@@ -1272,7 +1296,7 @@ None yet: phase 23's come here.
   `Margins`, `margins(params, px4, axis, step)`, `design(params)`,
   `max_tilt(crossover)`, `thrust_floor(thrust_to_weight)`. `catalog.py`:
   `read_catalog(data)`, `catalog()` -> `Catalog(frames, pairs, batteries, loads,
-  autopilot, builds)`; `Frame.motor(x, y)`, `Plate` (phase 22c). `build.py`: `Place`, `Load`, `Recipe` (`to_dict()`),
+  autopilot, builds)`; `Frame.motor(x, y)`, `Plate` (phase 22c), `Cage` (phase 23). `build.py`: `Place`, `Load`, `Recipe` (`to_dict()`),
   `recipe_from_dict`, `assemble(recipe)` -> `Assembly` (`solids`, `body`, `params`,
   `rate_loop`, `roll`, `problems`, `notes`, `thrust_to_weight`), `hover_shares`,
   `contents(made, name)`, `drone_yaml(data, comments)`. `look.py` (phase 22b):
@@ -1290,7 +1314,10 @@ None yet: phase 23's come here.
   has the field and the button both screens use; `window.nave` is what its keys and
   its test read of the camera.
 - `drones/iris.yaml` — the Iris as a drone file (the template; equal to the
-  code's); `drones/x500.yaml` — the Holybro X500 (phase 15).
+  code's); `drones/x500.yaml` — the Holybro X500 (phase 15), PX4's model of it.
+- Phase 23's: `drones/crazyflie.yaml` (Bitcraze's Crazyflie 2.1), `hovergames.yaml` (NXP's,
+  as TU Delft identified it), both by their numbers; `tii_racer.yaml` (TII's open racer) and
+  `x500_v2.yaml` (the kit, empty), both from the hangar.
 - `policies/first_course.npz` — the policy of phase 11 on the first course
   (3.235 s; trained on the author's computer).
 - `policies/px4_course.npz` — the first policy over PX4's rate loop (phase
@@ -1313,7 +1340,7 @@ None yet: phase 23's come here.
   examples.demo` (phase 17, filmed again in phase 18).
 - `tests/data/px4_sitl_rate_loop.npz` — PX4's rate loop logged in SITL
   (1105 cycles of a roll step, a yaw step and a lap; `riendas.px4log`).
-- Tests (1747 at the end of phase 22c, the page's JavaScript tests among them; how to
+- Tests (1795 at the end of phase 23, the page's JavaScript tests among them; how to
   run them all is in section 2). What each group checks is in `HISTORY.md`, section 5.
 - Examples (all run, `python -m examples.<name>`):
   - `projectile_drag.py` — vacuum vs drag.
@@ -1398,9 +1425,6 @@ None yet: phase 23's come here.
 
   **To do**, with its phase or whose it is:
 
-  9. [phase 23] An agile multirotor profile (thrust-to-weight around 5–10, as data with open
-     sources): the Iris (1.9) is enough to start, not to race. (Phase 15: a
-     drone file can hold one; the X500, the second drone, is slower: 1.69.)
   40. [a long training] The policy on random courses is undertrained (step 6: 1 of 20 test
       courses after 23 M steps): it needs more experience, and more courses per
       update, than Claude's workspace gives in a session; `python -m examples.train_random` on the
@@ -1428,9 +1452,6 @@ None yet: phase 23's come here.
   87. [the author, on Windows] Progress on every update and explicit replacement implemented.
       Linux tests cover refusal, rollback, backups and the final run axis.
       Replacing a run on Windows while the viewer has it open: loose end 92.
-  88. [phase 23] The Iris's 3D model (PX4-SITL_gazebo-classic, `models/iris`) comes
-      from a repository with no licence file; its `package.xml` says BSD.
-      The portable build omits iris.glb and uses the shape until verified.
   90. [a trial] The simulation is ~75 % of a training update and does not speed up
       with processes at 96 drones. The batch engine does more drone-steps
       a second with more drones (`HISTORY.md`, section 3, phase 10's table), so more
@@ -1451,7 +1472,24 @@ None yet: phase 23's come here.
   111. [a trial] The 14 and 15 inch still hit gates on random courses: of 96 drawn drones on each
       of 12 courses their teacher takes 92 and 89 % round, and on the hardest 71 and
       67 %. It is how they follow the path, not how they stop (phase 22c); a slower
-      schedule for drones that tilt slowly is to be tried.
+      schedule for drones that tilt slowly is to be tried. (Phase 23: the library's X500
+      V2, 1.58 kg on 10 inches, is the same: 80 % on the hardest of six.)
+  113. [a trial] An agile drone does not fly as one: the hangar's limits (37 degrees of lean,
+      2.5 rad/s) leave the TII racer 0.25 s from the Crazyflie on the first course, with
+      three times its thrust. Opened, it is faster and the teacher does not follow its path:
+      at 50 degrees and 5 rad/s, 88 % of 64 drawn drones in 4.02 s, and 0 to 100 % on four
+      random courses; at 60 and 8, 16 % in 3.48 s. (Measured on a draft of the drone, thrust
+      6.5.) The teacher has to learn to lean more first: an attitude that leads the path, or
+      a schedule that knows how fast a drone turns.
+  114. [the author, a picture] The hangar's X650 is not Holybro's: its MN4006 weigh 68 g and
+      the kit's motors 150. Their bench is a picture on docs.holybro.com (X650, Motor
+      Specifications) that could not be read; with it, the real one can be built.
+  115. [a trial] The hangar's battery sags too much for a racing pack: the TII racer comes
+      out at 6.66 times its weight and its makers read 7.5 on a load cell (9.6 with no sag).
+      Its resistance is estimated, and ratings over 45C count as 45C. A better one changes
+      how the 5 and 7 inch fly: to be measured before and after.
+  116. [the author, on Windows] The Library screen, the Iris's new 3D model and the portable
+      build with both have been checked on Linux only.
 
   **Waiting for the real drone** (phase 24):
 
@@ -1614,8 +1652,8 @@ None yet: phase 23's come here.
       its whole batch for that step.
   36. The action envelope stays the autopilot's (decided at the start of phase
       11): the policy beat the baseline within it. Widening it (PX4's
-      documentation suggests 720 deg/s for acro pilots) is for an agile profile
-      (loose end 9).
+      documentation suggests 720 deg/s for acro pilots) is for an agile drone
+      (loose end 113).
   37. The baseline is a robust pure-pursuit follower, not the classical optimum;
       a minimum-time trajectory through the gates with a tracking controller
       would set a harder time to beat. The sweep's robustness test (four copies
@@ -1745,10 +1783,18 @@ None yet: phase 23's come here.
       it, keep the numbers they had: they fly as before. The hangar says that those
       numbers are not the parts', and the other screens draw it from its shape. Any
       change in the hangar writes the new ones.
-- Next: phase 23 (the library), whose steps are drawn up with the author before any
-  code. New chat in the Project: "Seguimos con Jineta, fase 23: la biblioteca de
-  drones". The first real drone (24; `riendas/FIRST_FLIGHTS.md`) waits for a drone:
-  which one, which place and which positioning system decide everything else.
+  117. The library's Crazyflie flies PX4's rate loop here, and its own firmware's in reality;
+      its bench is of 2015. The HoverGames's largest rotor speed is not published: 10000
+      rpm, which it never reached, so its thrust (2.89 times its weight) is the most it can
+      have. The racer's frame has its maker's weight and TII's sizes, but its plates and arms
+      are estimated.
+  118. The licence of the Iris's body is what RotorS's `package.xml` declares (Apache 2.0): the
+      repository has no licence file of its own. Read by Claude, not by a lawyer.
+- Next: the first real drone (24; `riendas/FIRST_FLIGHTS.md`) waits for a drone: which
+  one, which place and which positioning system decide everything else. Until then, one
+  of the loose ends to do, as the author chooses; 113 (a teacher that leans more) is the
+  one that makes the library's racer worth having. New chat in the Project: "Seguimos con
+  Jineta: <topic>".
 
 ## 8. Working with Claude and Codex
 

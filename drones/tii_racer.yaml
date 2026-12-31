@@ -1,0 +1,129 @@
+# The racing drone of the Technology Innovation Institute (Abu Dhabi), 5 inches: an open
+# design, flown by itself and by people (Race Against the Machine, arXiv 2311.02667;
+# github.com/tii-racing/drone-racing-dataset). The agile one of phase 23's library.
+#
+# Built in Jineta's hangar from its bill of materials: open it there. What its makers
+# give is its weight, 870 g with the battery, its 215 mm, its parts, and a thrust 7.5
+# times its weight on a load cell. The load on top is what is left to 870 g. Here its
+# thrust-to-weight is 6.66: the hangar's battery sags more at full throttle than theirs
+# (its resistance is estimated), so this drone is a little weaker than the real one.
+# It leans and turns no more than any other drone of the hangar, far less than a racer.
+
+name: TII racer
+frame: frd
+center_of_mass: [1.24621e-19, -1.24621e-19, 0.000742388]
+vehicle:
+  source: 'built in Jineta''s hangar from Hyperlite Floss 3.0 with TII''s prints, F60 PRO V KV2020 + T5147,
+    Tattu R-Line V5 6S 1400 mAh, Orin NX, camera and electronics, with Pixhawk 6C Mini. Pyrodrone Hyperlite
+    Floss 3.0 5": 69.5 g with its hardware, arms 5 mm (pyrodrone.com); 215 mm between opposite propellers,
+    as TII builds it (Bosello et al., Race Against the Machine, arXiv 2311.02667, section III); the plate
+    on top and the battery''s cage under it are the sizes of TII''s printed parts (nx_bottom.stl, battery-cage.stl)
+    over its 60 mm standoffs (github.com/tii-racing/drone-racing-dataset at df4a2e1, MIT); T-Motor F60
+    PRO V KV2020 (store.tmotor.com, goods 1217): data and the bench test with the T5147-3; 26.8 x 31.7
+    mm (team-blacksheep.com); propeller 4.4 g, 5.1 x 4.7 in, 3 blades (getfpv.com); Tattu R-Line V5 1400
+    mAh 6S 150C (gensace.de, getfpv.com) 222 g, 78 x 39 x 42 mm; Holybro Pixhawk 6C Mini (docs.px4.io)
+    39.2 g, 53.3 x 39 x 16.2 mm; weighed and measured by whoever builds the drone. Estimated: Hyperlite
+    Floss 3.0 with TII''s prints: motors in a square, the plates over and under the arms, the arms'' width,
+    the cage''s weight (its print solid, in PLA), ESC''s weight, wiring; F60 PRO V KV2020 + T5147: the
+    winding''s resistance, as the V2207''s KV1950 (nothing flown comes from it); the bell''s height, as
+    the V2207''s of the same 31 mm; motors'' lag, battery''s resistance, rotor drag (jineta/guarnes);
+    body drag: mass / 100 kg/m^2, PX4''s default ballistic coefficient'
+  mass: 0.87
+  inertia:
+  - [0.0029025, 0.0, 0.0]
+  - [0.0, 0.00319236, 0.0]
+  - [0.0, 0.0, 0.00250716]
+  rotors:
+  - position: [0.076014, 0.076014, 0.0025]
+    spin: ccw
+  - position: [-0.076014, -0.076014, 0.0025]
+    spin: ccw
+  - position: [0.076014, -0.076014, 0.0025]
+    spin: cw
+  - position: [-0.076014, 0.076014, 0.0025]
+    spin: cw
+  thrust_coefficient: 1.81479e-06
+  moment_constant: 0.0122174
+  max_rotor_speed: 2797.66
+  rotor_drag_coefficient: 1.35117e-05
+  body_drag_area: [0.0087, 0.0087, 0.0087]
+  motor_time_constant_up: 0.0316
+  motor_time_constant_down: 0.0316
+  propeller_radius: 0.06477
+landing_gear:
+  source: the battery cage of the Hyperlite Floss 3.0 with TII's prints; sink and friction as the X500's;
+    damping and slip speed kept where RK4 at 100 Hz is stable on the floor
+  points:
+  - [0.0415, 0.02675, 0.0775]
+  - [0.0415, -0.02675, 0.0775]
+  - [-0.0415, 0.02675, 0.0775]
+  - [-0.0415, -0.02675, 0.0775]
+  sink: 0.001
+  damping_ratio: 0.5
+  friction: 1.0
+  slip_speed: 0.209
+hitbox:
+  source: the parts' outlines (jineta/guarnes/build.py)
+  rotors: {thickness: 0.008}
+  boxes:
+  - size: [0.0935, 0.0425, 0.063]
+    center: [0.0, 0.0, 0.0]
+    divisions: [1, 1, 1]
+  - size: [0.06, 0.04, 0.008]
+    center: [0.0, 0.0, 0.0275]
+    divisions: [1, 1, 1]
+  - size: [0.06, 0.04, 0.008]
+    center: [0.0, 0.0, 0.0275]
+    divisions: [1, 1, 1]
+  - size: [0.083, 0.0535, 0.046]
+    center: [0.0, 0.0, 0.0545]
+    divisions: [1, 1, 1]
+  - size: [0.078, 0.039, 0.042]
+    center: [0.0, 0.0, 0.0525]
+    divisions: [1, 1, 1]
+  - size: [0.0935, 0.0425, 0.045]
+    center: [0.0, 0.0, -0.054]
+    divisions: [1, 1, 1]
+  spheres:
+  - center: [0.0259558, 0.0259558, 0.0275]
+    radius: 0.0142347
+  - center: [-0.0259558, -0.0259558, 0.0275]
+    radius: 0.0142347
+  - center: [0.0259558, -0.0259558, 0.0275]
+    radius: 0.0142347
+  - center: [-0.0259558, 0.0259558, 0.0275]
+    radius: 0.0142347
+gains:
+  source: the Iris's (their units do not depend on the vehicle), but the rate loop no faster than this
+    drone's motors allow, and its attitude gain, tilt and turning rate (jineta/guarnes/tuning.py)
+  rate:
+    kp: [20.0, 20.0, 5.0]
+    ki: [26.7, 26.7, 2.5]
+    integral_limit: [10.0, 10.0, 2.0]
+  attitude:
+    kp: [6.0, 6.0, 1.25]
+    rate_limit: [2.5, 2.5, 1.5]
+  velocity:
+    kp: [1.8, 1.8, 4.0]
+    ki: [0.4, 0.4, 2.0]
+    integral_limit: [5.0, 5.0, 5.0]
+    max_tilt_deg: 37.0
+    thrust_range: [0.045, 0.9]
+px4: {source: 'designed, not flown: the fastest rate loop with a gain margin of 3 and a phase margin of
+    50 degrees (jineta/guarnes/tuning.py); tune a real drone''s before flying it', MC_ROLLRATE_P: 0.066,
+  MC_PITCHRATE_P: 0.072, MC_YAWRATE_P: 0.022, MC_ROLLRATE_I: 0.384, MC_PITCHRATE_I: 0.417, MC_YAWRATE_I: 0.011,
+  MC_ROLLRATE_D: 0.0013, MC_PITCHRATE_D: 0.0014, IMU_GYRO_CUTOFF: 90.0, IMU_DGYRO_CUTOFF: 50.0}
+ranges: {source: 'the narrowed ranges of phase 14b; the largest speed is a full battery''s, and 0.9 of
+    it is left with 4 % of the charge', preset: narrowed}
+build:
+  frame: hyperlite_floss_3
+  pair: f60prov_kv2020_t5147
+  battery: {part: tattu_rline_v5_1400_6s, shelf: bottom, forward: 0.0, right: 0.0}
+  loads:
+  - part: own
+    name: Orin NX, camera and electronics
+    mass: 0.2925
+    size: [0.0935, 0.0425, 0.045]
+    shelf: top
+    forward: 0.0
+    right: 0.0

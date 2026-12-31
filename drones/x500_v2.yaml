@@ -1,0 +1,121 @@
+# The Holybro X500 V2, PX4's development kit, with nothing on board but its battery and
+# its autopilot. Phase 23's library.
+#
+# Built in Jineta's hangar: open it there. Its motors are T-Motor's AIR2216II KV920, of
+# the size and KV of the kit's Holybro 2216 KV920, of which no bench test was found.
+# drones/x500.yaml is another drone: PX4's Gazebo model of an X500, with two thirds of this thrust.
+
+name: Holybro X500 V2
+frame: frd
+center_of_mass: [2.74882e-19, -2.74882e-19, 0.0185719]
+vehicle:
+  source: 'built in Jineta''s hangar from Holybro X500 V2, AIR2216II KV920 + T1045, Tattu 4S 5200 mAh,
+    with Pixhawk 6C Mini. Holybro X500 V2 (docs.holybro.com): wheelbase 500 mm, frame kit 610 g, plates
+    144 x 144 x 2 mm 28 mm apart, arms 16 mm tubes, landing gear 16 and 10 mm tubes; its skids, 0.25 m
+    long at +-0.132 m, 0.227 m down, from PX4''s Gazebo model x500_base; ESC as T-Motor''s AIR 20A, 21
+    g; T-Motor Air Gear 450II data sheet (AIR2216II KV920, T1045): data, propeller 13 g, 10 x 4.5 in,
+    2 blades, and the bench test at 16 V; 27.7 x 31 mm on T-Motor''s drawing (ligpower.com); Tattu G-Tech
+    5200 mAh 4S 35C (grepow.com) 436.5 g, 133 x 45 x 33.5 mm; Holybro Pixhawk 6C Mini (docs.px4.io) 39.2
+    g, 53.3 x 39 x 16.2 mm. Estimated: Holybro X500 V2: tubes'' walls, wiring and power board; motors''
+    lag, battery''s resistance, rotor drag (jineta/guarnes); body drag: mass / 100 kg/m^2, PX4''s default
+    ballistic coefficient'
+  mass: 1.5777
+  inertia:
+  - [0.0225895, 0.0, 0.0]
+  - [0.0, 0.0212704, 0.0]
+  - [0.0, 0.0, 0.0340056]
+  rotors:
+  - position: [0.176777, 0.176777, -0.043]
+    spin: ccw
+  - position: [-0.176777, -0.176777, -0.043]
+    spin: ccw
+  - position: [0.176777, -0.176777, -0.043]
+    spin: cw
+  - position: [-0.176777, 0.176777, -0.043]
+    spin: cw
+  thrust_coefficient: 1.2297e-05
+  moment_constant: 0.0139762
+  max_rotor_speed: 1041.05
+  rotor_drag_coefficient: 0.000101859
+  body_drag_area: [0.015777, 0.015777, 0.015777]
+  motor_time_constant_up: 0.101
+  motor_time_constant_down: 0.101
+  propeller_radius: 0.127
+landing_gear:
+  source: the skids of the Holybro X500 V2; sink and friction as the X500's; damping and slip speed kept
+    where RK4 at 100 Hz is stable on the floor
+  points:
+  - [0.125, 0.132, 0.227]
+  - [0.125, -0.132, 0.227]
+  - [-0.125, 0.132, 0.227]
+  - [-0.125, -0.132, 0.227]
+  sink: 0.001
+  damping_ratio: 0.5
+  friction: 1.0
+  slip_speed: 0.319
+hitbox:
+  source: the parts' outlines (jineta/guarnes/build.py)
+  rotors: {thickness: 0.008}
+  boxes:
+  - size: [0.144, 0.144, 0.03]
+    center: [0.0, 0.0, 0.0]
+    divisions: [2, 2, 1]
+  - size: [0.016, 0.016, 0.207]
+    center: [0.0, 0.099, 0.1185]
+    divisions: [1, 1, 3]
+  - size: [0.25, 0.01, 0.01]
+    center: [0.0, 0.132, 0.222]
+    divisions: [4, 1, 1]
+  - size: [0.016, 0.016, 0.207]
+    center: [0.0, -0.099, 0.1185]
+    divisions: [1, 1, 3]
+  - size: [0.25, 0.01, 0.01]
+    center: [0.0, -0.132, 0.222]
+    divisions: [4, 1, 1]
+  - size: [0.133, 0.045, 0.0335]
+    center: [0.0, 0.0, 0.03175]
+    divisions: [2, 1, 1]
+  spheres:
+  - center: [0.0717977, 0.0717977, 0.0]
+    radius: 0.0161238
+  - center: [0.0877178, 0.0877178, 0.0]
+    radius: 0.0161238
+  - center: [-0.0717977, -0.0717977, 0.0]
+    radius: 0.0161238
+  - center: [-0.0877178, -0.0877178, 0.0]
+    radius: 0.0161238
+  - center: [0.0717977, -0.0717977, 0.0]
+    radius: 0.0161238
+  - center: [0.0877178, -0.0877178, 0.0]
+    radius: 0.0161238
+  - center: [-0.0717977, 0.0717977, 0.0]
+    radius: 0.0161238
+  - center: [-0.0877178, 0.0877178, 0.0]
+    radius: 0.0161238
+gains:
+  source: the Iris's (their units do not depend on the vehicle), but the rate loop no faster than this
+    drone's motors allow, and its attitude gain, tilt and turning rate (jineta/guarnes/tuning.py)
+  rate:
+    kp: [20.0, 20.0, 5.0]
+    ki: [26.7, 26.7, 2.5]
+    integral_limit: [10.0, 10.0, 2.0]
+  attitude:
+    kp: [6.0, 6.0, 1.25]
+    rate_limit: [2.5, 2.5, 1.5]
+  velocity:
+    kp: [1.8, 1.8, 4.0]
+    ki: [0.4, 0.4, 2.0]
+    integral_limit: [5.0, 5.0, 5.0]
+    max_tilt_deg: 26.0
+    thrust_range: [0.0871, 0.9]
+px4: {source: 'designed, not flown: the fastest rate loop with a gain margin of 3 and a phase margin of
+    50 degrees (jineta/guarnes/tuning.py); tune a real drone''s before flying it', MC_ROLLRATE_P: 0.107,
+  MC_PITCHRATE_P: 0.103, MC_YAWRATE_P: 0.134, MC_ROLLRATE_I: 0.283, MC_PITCHRATE_I: 0.276, MC_YAWRATE_I: 0.067,
+  MC_ROLLRATE_D: 0.0065, MC_PITCHRATE_D: 0.0062, IMU_GYRO_CUTOFF: 30.0}
+ranges: {source: 'the narrowed ranges of phase 14b; the largest speed is a full battery''s, and 0.9 of
+    it is left with 6 % of the charge', preset: narrowed}
+build:
+  frame: holybro_x500_v2
+  pair: air2216_kv920_t1045
+  battery: {part: tattu_5200_4s, shelf: bottom, forward: 0.0, right: 0.0}
+  loads: []

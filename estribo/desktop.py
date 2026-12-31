@@ -4,7 +4,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
-from estribo import editor, hangar, training
+from estribo import editor, hangar, library, training
 from estribo.builder import Builder
 from estribo.jobs import Job
 from estribo.runtime import preferences
@@ -13,8 +13,18 @@ from taller.progress import write_json
 from tribuna.server import Source
 
 ROOT = Path(__file__).resolve().parents[1]
-QUESTIONS = {**editor.QUESTIONS, **hangar.QUESTIONS}  # they change nothing
-SECTIONS = ("Home", "Course", "Hangar", "Builder", "Preview", "Training", "Run")
+# The screens' questions: they change nothing.
+QUESTIONS = {**editor.QUESTIONS, **hangar.QUESTIONS, **library.QUESTIONS}
+SECTIONS = (
+    "Home",
+    "Course",
+    "Hangar",
+    "Library",
+    "Builder",
+    "Preview",
+    "Training",
+    "Run",
+)
 MENUS = {
     "File": {
         "New course": "new-course",
@@ -119,7 +129,7 @@ class Desktop:
     def command(self, action: str, arg: Any = None) -> dict[str, Any]:
         """A consistent reply for success, a dismissed dialog or an error."""
         try:
-            if action in QUESTIONS:  # the course editor's and the hangar's
+            if action in QUESTIONS:
                 return QUESTIONS[action](self, arg)
             with self.lock:
                 reply = self._dispatch(action, arg) or {}
@@ -196,6 +206,8 @@ class Desktop:
                 + "\n"
                 + (ROOT / "tribuna/web/LICENSES.txt").read_text(encoding="utf-8")
                 + (ROOT / "tribuna/models/LICENSE-x500.txt").read_text(encoding="utf-8")
+                + "\n"
+                + (ROOT / "tribuna/models/LICENSE-iris.txt").read_text(encoding="utf-8")
                 + "\n"
                 + (ROOT / "jineta/guarnes/LICENSE-setuav.txt").read_text(
                     encoding="utf-8"

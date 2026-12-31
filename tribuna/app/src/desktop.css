@@ -81,4 +81,17 @@
 .hangar .row .grams { color:#b9bdc0; font-variant-numeric:tabular-nums; }
 .desk .group { margin:24px 0 10px; padding-bottom:5px; border-bottom:1px solid var(--line);
   font:600 13px/16px Bahnschrift,Segoe UI,system-ui,sans-serif; }
+/* The library (phase 23): a list, and up to three drones side by side. */
+.library { display:grid; grid-template-columns:218px minmax(0,1fr); gap:28px; }
+.library .item { width:100%; margin-bottom:3px; }
+.library table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:13px; line-height:17px; }
+.library col:first-child { width:150px; }
+.library th, .library td { padding:6px 0 6px 14px; text-align:right; vertical-align:top; font-weight:400;
+  border-bottom:1px solid #2b2f32; overflow-wrap:anywhere; }
+.library thead th { font:600 14px/18px Bahnschrift,Segoe UI,system-ui,sans-serif; border-bottom-color:var(--line); }
+.library tbody th { padding-left:0; text-align:left; color:#b9bdc0; }
+.library td { font-variant-numeric:tabular-nums; }
+.library .origin { display:block; font-size:11px; line-height:14px; color:#969b9f; }
+.library .origin[data-origin=estimated] { color:#d6b26a; }
+.library td.words { font-size:12px; line-height:16px; color:#b9bdc0; }
 @media (max-width:1050px) { .editor .bar .wide { display:none; } }

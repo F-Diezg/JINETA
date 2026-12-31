@@ -141,6 +141,11 @@ drones (23); the first real drone (24) waits until he has one.
 rest after the finish, the frames of 5, 7 and 15 inches are their makers' plans, the
 hangar tells a propeller too small for its frame, and the loose ends are in three lists.
 
+**End of phase 23:** a library of six drones, four of them new and real, compared on a
+screen of their own with the origin of every number; the agile one the project lacked
+(loose end 9), which flies no faster than the others lean; and the Iris's 3D model made
+again from sources whose licence is said (88), so that the portable build has it.
+
 ## 2. The phases, step by step
 
 What each phase was meant to deliver, as planned (its result, in its own entry):
@@ -2948,9 +2953,73 @@ inch 99.9 and 100, 10 inch 93.7 and 95.0, 14 inch 92.3 both, 15 inch 88.3 and 88
 
 22 deliberate mistakes: 20 caught at once, 2 after getting their tests.
 
+**Phase 23 — the library** (December 2026). Real drones as drone files, every number with
+its source, to fly, compare and open in the hangar. The list, the screen (on a sketch) and
+the steps were approved by the author before any code, with three choices of his: the agile
+drone keeps the hangar's limits; the Iris's model is made again; the X650 is left as a loose
+end (114). What was done:
+
+1. ✅ **Flown before and after.** The five sizes, the X500 and the Iris with the teacher on
+   three courses (48 drawn drones), and the seven policies kept (64): every file, result and
+   lap time the same, bit for bit, at the end of the phase.
+2. ✅ **The sheet** (`taller/library.yaml`, `taller.library`): the origins are in it and not
+   in the drone files, as the plan had it, so that their format did not have to change.
+3. ✅ **By their numbers**: the Crazyflie 2.1 (Bitcraze's data sheet, model and bench; its
+   lag, identified in flight) and the HoverGames (a thesis of TU Delft: pendulum and
+   flight). A check nobody had fitted: it hovers at 5881 rpm, and the thesis reads 5900.
+4. ✅ **From the hangar**: TII's racer (three new parts: Floss 3.0 with TII's printed cage,
+   F60 PRO V KV2020 with the T5147, R-Line V5 1400) and the X500 V2 empty. Reading its
+   paper again closed three doubts of the plan: the 870 g have the battery in, the thrust
+   was measured (7.5 times the weight) and the frame weighs 69.5 g.
+5. ✅ **The Iris's 3D model** (88): its body from RotorS (Apache 2.0), of which PX4's was a
+   simplified copy (0.001 mm apart on average, 1.7 at most), and its propellers from
+   PX4-gazebo-models (BSD 3-Clause), the same files byte for byte. It looks the same.
+6. ✅ **The Library screen**: up to three side by side; Use, open, sources.
+7. ✅ **Flown** (256 drawn drones; six random courses, seed 7; Quick, seed 0, in Claude's
+   workspace), nothing tuned:
+
+   | Drone | Thrust / weight | Teacher, first course | Random courses, mean (hardest) | Policy |
+   |---|---|---|---|---|
+   | Crazyflie 2.1, 27 g | 2.10 | 100 %, 5.17 s | 99 % (97) | 100 %, 5.13 s |
+   | TII racer, 870 g | 6.66 | 100 %, 4.92 s | 97 % (89) | 100 %, 4.87 s |
+   | X500 V2, 1.58 kg | 3.45 | 100 %, 6.63 s | 96 % (80) | 99.2 %, 6.56 s |
+   | HoverGames, 2.24 kg | 2.89 | 100 %, 6.71 s | 98 % (91) | 100 %, 6.65 s |
+   | X500 (PX4's model) | 1.69 | 97.3 %, 6.45 s | 92 % (74) | 97.3 %, 6.45 s |
+   | Iris (PX4's model) | 1.90 | 99.6 %, 5.76 s | 85 % (71) | 99.2 %, 5.78 s |
+
+27 deliberate mistakes: 24 caught at once; two after the test of the hangar's files looked
+at the floor contact and the hitbox too; the last was code that did nothing, removed.
+
 ## 3. Decision log
 
 The newest phase first.
+
+Phase 23 (the library):
+- **A drone enters if its thrust and its weight were measured by somebody**, and what else
+  is missing can be estimated as the hangar does. Left out: ModalAI's Starling 2, the best
+  for indoors (no curve of thrust published); Agilicious (38 N and 39 ms, but no inertia
+  nor arms in its paper); Holybro's S500 V2 (no bench, too like the X500); AscTec's
+  Hummingbird (RotorS gives the Firefly and the Iris the same thrust constant: not
+  measured on it).
+- **The agile drone keeps the hangar's limits** (the author's choice, on the numbers of
+  loose end 113): opened, it is faster and crashes.
+- **What the hangar cannot build is not made up**: the Crazyflie and the HoverGames open as
+  text, and the screen says why. The rule of the catalogue (a propeller its maker tested on
+  the motor) stands.
+- **The X500 V2's motors are T-Motor's** of the same size and KV, and its note says so: no
+  bench of Holybro's was found.
+- **The racer keeps the hangar's 6.66 and not the 7.5 measured**: a file from the hangar is
+  what its parts say. The difference is the battery's sag (115).
+- **The Crazyflie's thrust is its bench's and not that of its maker's model**, with which it
+  could not lift the 15 g its data sheet allows. Its largest speed is the bench's fastest
+  row (94 % of the throttle): nothing is extrapolated.
+- **The HoverGames's lag slowing down is the one speeding up** (0.07 s): the thesis
+  identified 0.45 s and did not use it, as it made the model fly worse than the drone.
+- **Its body and skids are those of PX4's X500**, whose Gazebo model is drawn with this
+  drone's frame (`NXP-HGD-CF.dae`).
+- **The racer stands on its battery's cage**, a new optional part of a flat frame, since its
+  battery hangs under it (TII's printed parts say how large).
+- **The Iris's SDF is no longer read**: the meshes are placed with the drone file's rotors.
 
 Phase 22c (loose ends; the plan and its two changes approved by the author):
 - **The X500's slip speed is the hangar's rule, not the least that works.** 0.3 m/s
@@ -5028,6 +5097,16 @@ With the numbers they had; the open ones are in `DESIGN.md`, section 7.
       326 mm, plates 29 mm apart. The catalogue had estimated 250, 290, 280 and 34.
       The AIR2216II is 27.7 x 31 mm (estimated 28 x 30) (phase 22c).
 
+  9. (Closed in phase 23: `drones/tii_racer.yaml`, 6.66; how to fly it as such is 113.)
+      An agile multirotor profile (thrust-to-weight around 5–10, as data with open
+     sources): the Iris (1.9) is enough to start, not to race. (Phase 15: a
+     drone file can hold one; the X500, the second drone, is slower: 1.69.)
+  88. (Closed in phase 23, step 5: made again from RotorS's body, Apache 2.0, and
+      PX4-gazebo-models' propellers, BSD 3-Clause; the portable build has it.)
+      The Iris's 3D model (PX4-SITL_gazebo-classic, `models/iris`) comes
+      from a repository with no licence file; its `package.xml` says BSD.
+      The portable build omits iris.glb and uses the shape until verified.
+
 ## 5. What each group of tests checks
 
 As it was at the end of phase 22c.
@@ -5585,6 +5664,10 @@ As it was at the end of phase 22c.
     come to rest (with its paces); the frames against their makers' plans, propellers
     on their motors, neighbours that touch, the note of a small propeller and the
     power it is about (with the hangar's).
+  - the library (phase 23): its drones (23) against what the files do not repeat (the
+    Crazyflie's bench and load, the speed the HoverGames hovers at, the racer's weight,
+    bench and cage), their loops, standing still, taking off; its sheet, its numbers by
+    hand, two of its flights again, its questions and its screen (19).
 
 ## 6. Where each phase was written and tried
 
@@ -5678,3 +5761,6 @@ As it was at the end of phase 22c.
 - Phase 22c written and checked in Claude's workspace (December 2026): TBS's plans and
   Holybro's drawing read again; the measures before and after, and the trainings, run
   there. Not tried on Windows yet.
+- Phase 23 written and checked in Claude's workspace (December 2026): the makers' pages, the
+  papers and the repositories read there; the six Quick trainings and the flights run there.
+  Not tried on Windows yet (loose end 116).

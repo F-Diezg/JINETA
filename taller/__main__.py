@@ -5,10 +5,12 @@ train a policy from them (phase 17).
     python -m taller new course courses/warehouse.yaml
     python -m taller new drone drones/my_quad.yaml
     python -m taller train courses/first_course.yaml drones/x500.yaml
+    python -m taller library
 
 `check` exits with 1 when something is wrong (so a script can stop on it);
 `new` never writes over a file; `train` (`taller.train`) checks the files,
-plans, learns from the automatic teacher and measures, or says why not.
+plans, learns from the automatic teacher and measures, or says why not;
+`library` (phase 23) compares the drones that come with Jineta.
 """
 
 import argparse
@@ -23,6 +25,7 @@ if __name__ == "__main__":
 from jineta.picadero.teacher import DEMONSTRATORS
 from taller import train
 from taller.check import check, template
+from taller.library import table
 from taller.results import PRESETS
 from taller.train import SWARM
 
@@ -64,8 +67,12 @@ def main(argv: list[str] | None = None) -> int:
         help="the policy does not see its drone's thrust: every drone flies the "
         "weakest one's lap (as before phase 20)",
     )
+    commands.add_parser("library", help="compare the drones that come with Jineta")
     args = parser.parse_args(argv)
 
+    if args.command == "library":
+        print(table())
+        return 0
     if args.command == "train":
         if args.steps is None:
             args.steps = PRESETS[args.preset]

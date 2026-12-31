@@ -91,8 +91,11 @@ def test_the_propellers_are_propellers(key):
 
 
 def test_the_winding_alone_would_be_too_strong():
-    """Why the resistance is fitted: the datasheet's is less than half of it."""
-    for pair in PAIRS.values():
+    """Why the resistance is fitted: the datasheet's is less than half of it. (Where
+    there is a datasheet's: of the F60 PRO V nobody publishes it.)"""
+    published = [p for p in catalog().pairs.values() if "winding" not in p.estimated]
+    assert len(published) == len(PAIRS) - 1
+    for pair in (power.pair for power in published):
         assert 2.0 < pair.resistance / pair.winding < 3.2
 
 

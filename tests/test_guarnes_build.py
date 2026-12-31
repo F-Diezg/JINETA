@@ -93,7 +93,7 @@ def _wrong(path, value):
 
 
 F, P, B = "holybro_x500_v2", "air2216_kv920_t1045", "tattu_5200_4s"
-S = "tbs_source_one_5"
+S, T = "tbs_source_one_5", "hyperlite_floss_3"
 
 
 @pytest.mark.parametrize(
@@ -108,6 +108,9 @@ S = "tbs_source_one_5"
         (("frames", S, "plates", "middle"), None, f"frames.{S}.plates"),
         (("frames", S, "plates", "bottom", "size"), [0, 9], "plates.bottom.size"),
         (("frames", S, "arm", "head"), 0, f"frames.{S}.arm.head"),
+        (("frames", T, "cage", "mass"), 0, f"frames.{T}.cage.mass"),
+        (("frames", T, "cage", "size"), [83, 0, 46], f"frames.{T}.cage.size"),
+        (("frames", F, "cage"), {"size": [9, 9, 9], "mass": 1}, f"frames.{F}.cage"),
         (("pairs", P, "bench", 0), [30, 16], rf"pairs.{P}.bench\[0\]"),
         (("pairs", P, "motor", "kv"), 400, f"pairs.{P}"),
         (("batteries", B, "cells"), 0, f"batteries.{B}.cells"),

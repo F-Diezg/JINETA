@@ -1,0 +1,106 @@
+# Bitcraze's Crazyflie 2.1: a nano quadrotor of 27 g, for research and teaching indoors.
+#
+# Phase 23's library. Its maker publishes what it weighs, a bench test of its thrust and
+# a model of it for a simulator; its motors' lag was measured by others.
+#
+# Thrust-to-weight 2.10 at the fastest row of the bench (94 % of the throttle, on a battery
+# of 3.3 V): a full battery gives some more. That bench is of 2015, with the propellers
+# of 45 mm of then; newer ones give up to 15 % more thrust (bitcraze.io, September 2023).
+# Bitcraze's model has a smaller thrust coefficient, 1.28192e-8: with it the drone could
+# not lift the 15 g of load its data sheet allows, so the bench's is used.
+#
+# The real one does not fly PX4's rate loop but its own firmware's.
+
+name: Crazyflie 2.1
+frame: frd              # from the centre of mass, taken half way up
+
+vehicle:
+  source: >-
+    mass: Bitcraze's data sheet of the Crazyflie 2.1 (rev. 3), 27 g ready to fly;
+    inertia, moment constant and where the rotors are: Bitcraze's model
+    (github.com/bitcraze/crazyflie-simulation at 6d807a5, simulator_files/gazebo/
+    crazyflie/model.sdf); thrust and speed: Bitcraze's bench (bitcraze.io, "PWM to
+    thrust", 16 rows of the whole drone, a quarter to each rotor), k_T by least squares
+    and the largest speed that of its fastest row, 23882 rpm; motors' lag: 0.072 s,
+    identified in flight (Eschmann et al., arXiv 2404.07837, section IV-A), the same up
+    and down; propellers of 45 mm (bitcraze.io, October 2022). Estimated: rotor drag, by
+    size (jineta/guarnes/powertrain.py, ROTOR_DRAG); body drag, mass / 100 kg/m^2, PX4's
+    default ballistic coefficient; how high the centre of mass is
+  mass: 0.027
+  inertia: [1.657171e-5, 1.6655602e-5, 2.9261652e-5]
+  rotors:                       # in PX4's motor order
+    - {position: [0.031, 0.031, -0.008], spin: ccw}    # 0 front right
+    - {position: [-0.031, -0.031, -0.008], spin: ccw}  # 1 back left
+    - {position: [0.031, -0.031, -0.008], spin: cw}    # 2 front left
+    - {position: [-0.031, 0.031, -0.008], spin: cw}    # 3 back right
+  thrust_coefficient: 2.21755e-08
+  moment_constant: 0.005964552
+  max_rotor_speed: 2500.92
+  rotor_drag_coefficient: 5.66417e-07
+  body_drag_area: [0.00027, 0.00027, 0.00027]
+  motor_time_constant_up: 0.072
+  motor_time_constant_down: 0.072
+  propeller_radius: 0.0225
+
+landing_gear:
+  source: >-
+    the feet of its four motor mounts, 21 mm under the rotors (Bitcraze's model); sink
+    and friction as the X500's; damping and slip speed by the hangar's rule
+    (jineta/guarnes/build.py, _gear), so that RK4 at 100 Hz is stable on the floor
+  points:
+    - [0.031, 0.031, 0.013]
+    - [0.031, -0.031, 0.013]
+    - [-0.031, 0.031, 0.013]
+    - [-0.031, -0.031, 0.013]
+  sink: 0.001
+  damping_ratio: 0.419
+  friction: 1.0
+  slip_speed: 0.2
+
+hitbox:
+  source: >-
+    the propellers' discs, and the box between its motors down to its feet, 29 mm high
+    (Bitcraze's data sheet)
+  rotors: {thickness: 0.004}
+  boxes:
+    - {size: [0.07, 0.07, 0.029], center: [0.0, 0.0, -0.0015], divisions: [2, 2, 1]}
+
+gains:
+  source: >-
+    by the hangar's rules (jineta/guarnes/build.py and tuning.py), as for a drone made
+    of parts: the rate loop no faster than its motors allow, and its attitude gain,
+    turning rate, tilt and thrust range; the rest, the Iris's
+  rate:
+    kp: [20.0, 20.0, 5.0]
+    ki: [26.7, 26.7, 2.5]
+    integral_limit: [10.0, 10.0, 2.0]
+  attitude:
+    kp: [6.0, 6.0, 1.25]
+    rate_limit: [2.5, 2.5, 1.5]
+  velocity:
+    kp: [1.8, 1.8, 4.0]
+    ki: [0.4, 0.4, 2.0]
+    integral_limit: [5.0, 5.0, 5.0]
+    max_tilt_deg: 37.0
+    thrust_range: [0.1, 0.9]
+
+px4:
+  source: >-
+    designed, not flown (jineta/guarnes/tuning.py): the fastest rate loop with a gain
+    margin of 3 and a phase margin of 50 degrees; a name left out keeps PX4's default
+  MC_ROLLRATE_P: 0.122
+  MC_PITCHRATE_P: 0.122
+  MC_YAWRATE_P: 0.035
+  MC_ROLLRATE_I: 0.918
+  MC_PITCHRATE_I: 0.913
+  MC_YAWRATE_I: 0.017
+  MC_ROLLRATE_D: 0.0053
+  MC_PITCHRATE_D: 0.0053
+  IMU_GYRO_CUTOFF: 90.0
+  IMU_DGYRO_CUTOFF: 50.0
+
+ranges:
+  source: >-
+    the narrowed ranges of phase 14b (jineta/picadero/randomization.py, NARROWED), held
+    by the rules of riendas/FIRST_FLIGHTS.md for any drone
+  preset: narrowed

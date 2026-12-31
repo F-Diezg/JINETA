@@ -1,6 +1,5 @@
 """Build an isolated, portable directory on Windows and test before zipping."""
 
-import json
 import shutil
 import subprocess
 import sys
@@ -52,17 +51,17 @@ def notices():
 
 
 def resources(stage):
-    """Only redistribute models with confirmed terms."""
+    """What the program reads, and the terms of what others made."""
     stage.mkdir(parents=True)
     for folder in ("courses", "drones", "policies", "tribuna/web"):
         if folder == "tribuna/web":
             shutil.copytree(ROOT / folder, stage / folder)
         else:
             (stage / folder).mkdir()
+    drones = sorted(path.name for path in (ROOT / "drones").glob("*.yaml"))
     for file in (
         "courses/first_course.yaml",
-        "drones/iris.yaml",
-        "drones/x500.yaml",
+        *(f"drones/{name}" for name in drones),
         "LICENSE",
         "README.md",
     ):
@@ -80,11 +79,18 @@ def resources(stage):
     folder = stage / "tribuna/models"
     folder.mkdir()
     original = ROOT / "tribuna/models"
-    for file in ("x500.glb", "LICENSE-x500.txt"):
+    for file in (
+        "models.json",
+        "x500.glb",
+        "LICENSE-x500.txt",
+        "iris.glb",
+        "LICENSE-iris.txt",
+    ):
         shutil.copy2(original / file, folder / file)
-    entry = json.loads((original / "models.json").read_text(encoding="utf-8"))
-    entry["models"] = {"x500": entry["models"]["x500"]}
-    (folder / "models.json").write_text(json.dumps(entry), encoding="utf-8")
+    # The library's sheet of its drones is read from its package's folder.
+    (stage / "taller").mkdir()
+    for file in ("library.yaml", "library_flights.json"):
+        shutil.copy2(ROOT / "taller" / file, stage / "taller")
     # The hangar's parts are read from its package's folder (guarnes.catalog).
     folder = stage / "jineta/guarnes"
     folder.mkdir(parents=True)

@@ -52,9 +52,14 @@ def test_the_catalogue_says_where_each_model_comes_from(models):
     assert sorted(models) == ["iris", "x500"]
     assert models["x500"].drone == "X500" and models["iris"].drone == "Iris"
     assert "PX4-gazebo-models at e5997f4" in models["x500"].source
-    assert "PX4-SITL_gazebo-classic at 9a5f626" in models["iris"].source
+    assert "rotors_simulator at cd813b7" in models["iris"].source
+    assert "PX4-gazebo-models at 46f42e7" in models["iris"].source
     assert "BSD 3-Clause" in models["x500"].licence
-    assert "loose end 88" in models["iris"].licence
+    assert "Apache 2.0" in models["iris"].licence
+    assert "BSD 3-Clause" in models["iris"].licence
+    terms = (MODELS / "LICENSE-iris.txt").read_text(encoding="utf-8")
+    assert "Version 2.0, January 2004" in terms and "PX4 Autopilot for Drones" in terms
+    assert "END OF TERMS AND CONDITIONS" in terms and "simplified" in terms
     licence = (MODELS / "LICENSE-x500.txt").read_text(encoding="utf-8")
     assert "Rudis Laboratories" in licence and "BSD 3-Clause" in licence
     for model in models.values():
